@@ -27,18 +27,23 @@ List all articles for the group. Returns joined location and category names.
 
 **Query parameters** (all optional):
 - `search` - filter by commercial_name or common_name (case-insensitive substring match)
-- `category_id` - filter by category UUID
-- `location_id` - filter by location UUID
+- `category_id` - filter by a single category UUID
+- `category_ids` - comma-separated category UUIDs; takes precedence over `category_id`
+- `location_id` - filter by a single location UUID
+- `location_ids` - comma-separated location UUIDs; takes precedence over `location_id`
 - `status` - filter by status (e.g. `ok`, `incoming`, `under_repair`)
 - `mine` - `true` to only show articles linked to the user's bookings or issue reports
 - `with_availability` - `true` to enrich each article with current booking context (who has it, when it's coming back)
-- `date` - ISO date (e.g. `2026-06-15`), used with `with_availability=true`. Defaults to today. Shows booking state as of this date.
+- `date` - ISO date (e.g. `2026-06-15`), used with `with_availability=true`. Defaults to today. Shows booking state and `is_available_on` as of this date.
 
 When `with_availability=true`, each article includes:
 - `current_booking_id` - UUID of the active booking (confirmed/approved/picked_up) overlapping the date, or null
 - `current_booking_status` - booking status (`confirmed`, `approved`, `picked_up`), or empty
 - `current_booking_end_date` - when the booking ends, or null
 - `current_booking_team_name` - name of the team using it, or null
+- `is_available_on` - whether the article is bookable for the requested date. This
+  also accounts for reservations in `draft` and `submitted` bookings, unlike the
+  `current_booking_*` display fields.
 
 Article `approval_level` values:
 - `none` - freely bookable
@@ -188,7 +193,7 @@ Results are grouped by commercial_name + location. Same product in different loc
 **Response** `200`
 
 ### `PUT /api/v0/articles/{id}/status`
-Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses are set automatically via the issues system (`POST /api/v0/issues`), not via this endpoint. The `lost` status has been removed - use `archived` for confirmed-gone articles.
+Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses are set automatically via the issues system (`POST /api/v0/issues`), not via this endpoint. `lost` is not settable through this endpoint; it may be set by the return flow. Use `archived` for confirmed-gone articles.
 
 `expected_available_date` is only valid for `incoming` and `under_repair` statuses. When set, the article becomes bookable for date ranges starting on or after this date.
 
@@ -767,10 +772,10 @@ List all categories for the group, ordered by sort_order.
 
 Product images are shared per product type + location (`commercial_name + location_id`). Multiple images per product, stored in `product_images` table with metadata (title, description, format, sharing, attribution). Issue images are standalone, referenced by UUID in article event metadata.
 
-Images are stored as WebP on a Docker volume. Two variants per image: source (2560px longest edge, 2048px for square, q85) and thumbnail (400px height, q75). Thumbnail width varies by format (landscape 533×400, portrait 300×400, square 400×400). On-demand JPEG conversion for download.
+Images are stored as WebP on a Docker volume. Up to three variants per image: source (2560px longest edge, 2048px for square, q85), thumbnail (400px height, q75), and square (512×512 blurred cover, q75). Thumbnail width varies by format (landscape 533×400, portrait 300×400, square 400×400). Square-format images have no separate square variant - their 1:1 thumbnail is used instead. On-demand JPEG conversion for download.
 
 ### 🔒 `POST /api/v0/images/product`
-Upload a product image. Multipart form upload. Accepts JPEG, PNG, WebP, HEIC up to 25MB. Client crops via cropperjs; server validates ratio, strips EXIF, generates source + thumbnail WebP. Appends to `image_ids` on all articles matching commercial_name + location_id. Upload permission controlled by `image_upload_role` group setting.
+Upload a product image. Multipart form upload. Accepts JPEG, PNG, WebP, HEIC up to 25MB. Client crops via cropperjs; server validates ratio, strips EXIF, generates source + thumbnail WebP plus a 512×512 square variant for landscape/portrait images. Appends to `image_ids` on all articles matching commercial_name + location_id. Upload permission controlled by `image_upload_role` group setting.
 
 **Form fields**:
 - `file` - image file (pre-cropped by client)
@@ -866,6 +871,11 @@ Serve the source image. Returns `image/webp` with immutable cache headers.
 
 ### `GET /api/v0/images/{uuid}_thumb.webp`
 Serve the thumbnail.
+
+### `GET /api/v0/images/{uuid}_square.webp`
+Serve a 512×512 square variant with a blurred, cover-cropped copy of the image behind the contained original. Generated at upload for landscape/portrait product images; generated lazily and cached to disk for images uploaded before the variant existed.
+
+For square-format product images (or any source that is already 1:1), this URL serves the existing `{uuid}_thumb.webp` instead - no duplicate `_square.webp` file is created.
 
 ### `GET /api/v0/images/{uuid}.webp?format=jpeg`
 Convert and serve as JPEG (quality 85) with `Content-Disposition: attachment` for download.

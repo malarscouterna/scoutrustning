@@ -2,7 +2,9 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import * as m from '#lib/paraglide/messages.js';
+	import { cart } from '#lib/stores/cart.svelte.ts';
 	import DevPersonaSwitcher from '#lib/components/DevPersonaSwitcher.svelte';
 	import FloatingCart from '#lib/components/FloatingCart.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
@@ -10,6 +12,10 @@
 
 
 	let { children, data } = $props();
+
+	onMount(() => {
+		cart.hydrate();
+	});
 
 	interface Section { label: string; href: string }
 

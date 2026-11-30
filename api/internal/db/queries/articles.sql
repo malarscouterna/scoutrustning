@@ -6,8 +6,8 @@ FROM articles a
 JOIN locations l ON a.location_id = l.id
 JOIN categories c ON a.category_id = c.id
 WHERE a.group_id = @group_id
-    AND (sqlc.narg('category_id')::uuid IS NULL OR a.category_id = sqlc.narg('category_id'))
-    AND (sqlc.narg('location_id')::uuid IS NULL OR a.location_id = sqlc.narg('location_id'))
+    AND (COALESCE(array_length(@category_ids::uuid[], 1), 0) = 0 OR a.category_id = ANY(@category_ids))
+    AND (COALESCE(array_length(@location_ids::uuid[], 1), 0) = 0 OR a.location_id = ANY(@location_ids))
     AND (COALESCE(array_length(@statuses::text[], 1), 0) = 0 OR a.status = ANY(@statuses))
     AND (sqlc.narg('search')::text IS NULL OR a.common_name ILIKE '%' || sqlc.narg('search') || '%' OR a.commercial_name ILIKE '%' || sqlc.narg('search') || '%')
 ORDER BY c.sort_order, c.name, a.commercial_name, a.common_name;
@@ -91,13 +91,37 @@ ORDER BY c.sort_order, c.name, a.commercial_name, a.common_name;
 
 -- name: ListArticlesWithAvailability :many
 -- Returns articles enriched with current booking context for a given date.
+-- is_available_on treats every reserving booking status as blocking (draft,
+-- submitted, confirmed, approved, picked_up), matching AvailableArticles and
+-- AvailableArticlesExcludingBooking. current_booking_* stays limited to
+-- confirmed/approved/picked_up holders for display purposes.
 SELECT a.*,
     l.name AS location_name,
     c.name AS category_name,
     cur_booking.id AS current_booking_id,
     COALESCE(cur_booking.status, '') AS current_booking_status,
     cur_booking.end_date AS current_booking_end_date,
-    cur_team.name AS current_booking_team_name
+    cur_team.name AS current_booking_team_name,
+    CASE WHEN (
+        (
+            a.status IN ('ok', 'reported_usable')
+            OR (a.status IN ('incoming', 'under_repair')
+                AND a.expected_available_date IS NOT NULL
+                AND a.expected_available_date <= @as_of_date)
+        )
+        AND NOT EXISTS (
+            SELECT 1
+            FROM booking_items bi
+            JOIN bookings b ON bi.booking_id = b.id
+            WHERE bi.article_id = a.id
+                AND b.group_id = a.group_id
+                AND b.status IN ('draft', 'submitted', 'confirmed', 'approved', 'picked_up')
+                AND b.start_date <= @as_of_date
+                AND b.end_date >= @as_of_date
+                AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
+                AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
+        )
+    ) THEN TRUE ELSE FALSE END AS is_available_on
 FROM articles a
 JOIN locations l ON a.location_id = l.id
 JOIN categories c ON a.category_id = c.id
@@ -117,8 +141,8 @@ LEFT JOIN LATERAL (
 ) cur_booking ON true
 LEFT JOIN teams cur_team ON cur_booking.used_by_team_id = cur_team.id
 WHERE a.group_id = @group_id
-    AND (sqlc.narg('category_id')::uuid IS NULL OR a.category_id = sqlc.narg('category_id'))
-    AND (sqlc.narg('location_id')::uuid IS NULL OR a.location_id = sqlc.narg('location_id'))
+    AND (COALESCE(array_length(@category_ids::uuid[], 1), 0) = 0 OR a.category_id = ANY(@category_ids))
+    AND (COALESCE(array_length(@location_ids::uuid[], 1), 0) = 0 OR a.location_id = ANY(@location_ids))
     AND (COALESCE(array_length(@statuses::text[], 1), 0) = 0 OR a.status = ANY(@statuses))
     AND (sqlc.narg('search')::text IS NULL OR a.common_name ILIKE '%' || sqlc.narg('search') || '%' OR a.commercial_name ILIKE '%' || sqlc.narg('search') || '%')
 ORDER BY c.sort_order, c.name, a.commercial_name, a.common_name;

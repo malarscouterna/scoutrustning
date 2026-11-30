@@ -45,6 +45,11 @@ RETURNING *;
 -- Counts how many product_images rows reference the same file on disk.
 SELECT COUNT(*) FROM product_images WHERE file_id = @file_id;
 
+-- name: GetProductImageFormatByFileID :one
+-- Returns the declared format for a file on disk. Used to skip generating a
+-- square variant for images that are already square.
+SELECT format FROM product_images WHERE file_id = @file_id LIMIT 1;
+
 -- name: ListProductImagesByUploader :many
 -- Returns original uploads (not references) by a specific user with usage counts.
 SELECT pi.*, u.name AS uploaded_by_name, g.name AS uploaded_by_group,

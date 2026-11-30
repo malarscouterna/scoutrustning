@@ -232,10 +232,11 @@ Issue report images are separate - attached to article events, documenting speci
 - Accept JPEG, PNG, HEIC up to 25MB raw
 - Convert server-side to WebP using libvips (handles all input formats, EXIF rotation, metadata stripping)
 - Strip all EXIF data (privacy: GPS, device info). No EXIF fields are preserved - the DB already captures who uploaded, when, and in what context
-- Two variants per image:
+- Up to three variants per image:
   - Source: 2560px longest edge (2048px for square), WebP quality 85 (~0.4–1MB) - for detail views
-  - Thumbnail: 400px height (width varies by format), WebP quality 75 (~25–50KB) - for cards and lists
-- Stored on disk as `{uuid}.webp` / `{uuid}_thumb.webp` in a Docker volume
+  - Thumbnail: 400px height (width varies by format), WebP quality 75 (~25–50KB) - for lists
+  - Square: 512×512 blurred-cover WebP, quality 75 - for square cards; omitted for square-format images, which reuse the thumbnail
+- Stored on disk as `{uuid}.webp` / `{uuid}_thumb.webp` / `{uuid}_square.webp` in a Docker volume
 - Referenced by UUID in the database
 
 **Product images** enforce a 4:3 landscape crop via a client-side crop UI (e.g. cropperjs) before upload. This ensures consistent card/list layouts.
@@ -459,7 +460,7 @@ package_items (original):
 |---|---|---|
 | id | uuid | PK |
 | group_id | text | FK → groups |
-| file_id | uuid | UUID of the image files on disk (`{file_id}.webp`, `{file_id}_thumb.webp`). Multiple rows can reference the same file_id (shared images). |
+| file_id | uuid | UUID of the image files on disk (`{file_id}.webp`, `{file_id}_thumb.webp`, `{file_id}_square.webp`). Multiple rows can reference the same file_id (shared images). |
 | title | text | |
 | description | text | |
 | format | text | `landscape`, `portrait`, `square` — determines pixel dimensions |
@@ -469,7 +470,7 @@ package_items (original):
 | uploaded_by | text | FK → users |
 | created_at | timestamptz | |
 
-Images are stored on disk as `{file_id}.webp` (source) and `{file_id}_thumb.webp` (thumbnail) in a Docker volume. The `image_ids` column on articles (array of product_image UUIDs) is shared across all articles with the same `commercial_name + location_id`. Upload permission is controlled by `group_settings.image_upload_role`.
+Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (thumbnail) and, for non-square formats, `{file_id}_square.webp` (512×512 square card variant) in a Docker volume. The `image_ids` column on articles (array of product_image UUIDs) is shared across all articles with the same `commercial_name + location_id`. Upload permission is controlled by `group_settings.image_upload_role`.
 
 ### group_settings
 | Column | Type | Notes |
@@ -744,6 +745,7 @@ CSV column mapping:
 #### Step 3: Article browsing (all users) ✅
 - API: Public article list/search (read-only, scoped to group)
 - Frontend: Browse page with category/location filters, search, grouped by product + location
+- **UPDATE (2026-11-27)**: The browse page now has URL-backed filters for multi-select category/location/status, approval level and availability, plus an inventory date picker. Views can be grouped by category/location or flat, sorted by name/category/location/approval, and shown as a list or image grid. Managers keep the archived toggle and bulk actions. Print and CSV export use the current filter state. While a booking is active, availability follows the booking's dates and the approval filter defaults to items pre-approved for that team. Article list endpoints accept `category_ids`/`location_ids`, and `with_availability=true` returns `is_available_on`, which treats draft and submitted reservations as blocking.
 
 #### Step 4: Booking - create & submit ✅
 - API: Create draft booking, add/remove items, set used-by (unit/external/personal), submit
@@ -956,6 +958,8 @@ This is not part of the scoutrustning deployment or release cycle.
 ### Category-based image grid browse and booking flow
 
 A more visual browse and booking experience: user first picks a category (e.g. "Sova", "Mat", "Friluftsliv"), then sees an image grid of all products in that category. Selecting a product opens availability and booking. More intuitive than the current list-based browse, especially for users unfamiliar with the inventory. Requires good image coverage across articles to be effective.
+
+**UPDATE (2026-11-27)**: The image grid and category filtering are now available on the existing `/browse` page as an alternative view; a separate category-first landing flow is still an idea.
 
 ## Open / TBD
 
