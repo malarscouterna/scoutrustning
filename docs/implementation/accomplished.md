@@ -4,6 +4,12 @@ A living log of completed work — what was built, when, and why. Major features
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2026-11-30
+
+### Booking edit form after abandoning create mode
+
+The `/book` page now renders its create/edit implementation in a child component keyed by the booking id. Switching from the create form to editing an existing booking therefore remounts the form with the server's booking data instead of reusing empty create-mode state. Edit fields also initialize directly from the loaded booking, so the form is populated before effects run.
+
 ## 2026-11-27
 
 ### Equipment filters and views
