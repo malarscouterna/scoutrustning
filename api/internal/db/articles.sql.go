@@ -610,19 +610,19 @@ FROM articles a
 JOIN locations l ON a.location_id = l.id
 JOIN categories c ON a.category_id = c.id
 WHERE a.group_id = $1
-    AND ($2::uuid IS NULL OR a.category_id = $2)
-    AND ($3::uuid IS NULL OR a.location_id = $3)
+    AND (COALESCE(array_length($2::uuid[], 1), 0) = 0 OR a.category_id = ANY($2))
+    AND (COALESCE(array_length($3::uuid[], 1), 0) = 0 OR a.location_id = ANY($3))
     AND (COALESCE(array_length($4::text[], 1), 0) = 0 OR a.status = ANY($4))
     AND ($5::text IS NULL OR a.common_name ILIKE '%' || $5 || '%' OR a.commercial_name ILIKE '%' || $5 || '%')
 ORDER BY c.sort_order, c.name, a.commercial_name, a.common_name
 `
 
 type ListArticlesParams struct {
-	GroupID    string      `json:"group_id"`
-	CategoryID pgtype.UUID `json:"category_id"`
-	LocationID pgtype.UUID `json:"location_id"`
-	Statuses   []string    `json:"statuses"`
-	Search     pgtype.Text `json:"search"`
+	GroupID     string        `json:"group_id"`
+	CategoryIds []pgtype.UUID `json:"category_ids"`
+	LocationIds []pgtype.UUID `json:"location_ids"`
+	Statuses    []string      `json:"statuses"`
+	Search      pgtype.Text   `json:"search"`
 }
 
 type ListArticlesRow struct {
@@ -653,8 +653,8 @@ type ListArticlesRow struct {
 func (q *Queries) ListArticles(ctx context.Context, arg ListArticlesParams) ([]ListArticlesRow, error) {
 	rows, err := q.db.Query(ctx, listArticles,
 		arg.GroupID,
-		arg.CategoryID,
-		arg.LocationID,
+		arg.CategoryIds,
+		arg.LocationIds,
 		arg.Statuses,
 		arg.Search,
 	)
@@ -815,7 +815,27 @@ SELECT a.id, a.group_id, a.commercial_name, a.common_name, a.category_id, a.loca
     cur_booking.id AS current_booking_id,
     COALESCE(cur_booking.status, '') AS current_booking_status,
     cur_booking.end_date AS current_booking_end_date,
-    cur_team.name AS current_booking_team_name
+    cur_team.name AS current_booking_team_name,
+    CASE WHEN (
+        (
+            a.status IN ('ok', 'reported_usable')
+            OR (a.status IN ('incoming', 'under_repair')
+                AND a.expected_available_date IS NOT NULL
+                AND a.expected_available_date <= $1)
+        )
+        AND NOT EXISTS (
+            SELECT 1
+            FROM booking_items bi
+            JOIN bookings b ON bi.booking_id = b.id
+            WHERE bi.article_id = a.id
+                AND b.group_id = a.group_id
+                AND b.status IN ('draft', 'submitted', 'confirmed', 'approved', 'picked_up')
+                AND b.start_date <= $1
+                AND b.end_date >= $1
+                AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
+                AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
+        )
+    ) THEN TRUE ELSE FALSE END AS is_available_on
 FROM articles a
 JOIN locations l ON a.location_id = l.id
 JOIN categories c ON a.category_id = c.id
@@ -835,20 +855,20 @@ LEFT JOIN LATERAL (
 ) cur_booking ON true
 LEFT JOIN teams cur_team ON cur_booking.used_by_team_id = cur_team.id
 WHERE a.group_id = $2
-    AND ($3::uuid IS NULL OR a.category_id = $3)
-    AND ($4::uuid IS NULL OR a.location_id = $4)
+    AND (COALESCE(array_length($3::uuid[], 1), 0) = 0 OR a.category_id = ANY($3))
+    AND (COALESCE(array_length($4::uuid[], 1), 0) = 0 OR a.location_id = ANY($4))
     AND (COALESCE(array_length($5::text[], 1), 0) = 0 OR a.status = ANY($5))
     AND ($6::text IS NULL OR a.common_name ILIKE '%' || $6 || '%' OR a.commercial_name ILIKE '%' || $6 || '%')
 ORDER BY c.sort_order, c.name, a.commercial_name, a.common_name
 `
 
 type ListArticlesWithAvailabilityParams struct {
-	AsOfDate   pgtype.Date `json:"as_of_date"`
-	GroupID    string      `json:"group_id"`
-	CategoryID pgtype.UUID `json:"category_id"`
-	LocationID pgtype.UUID `json:"location_id"`
-	Statuses   []string    `json:"statuses"`
-	Search     pgtype.Text `json:"search"`
+	AsOfDate    pgtype.Date   `json:"as_of_date"`
+	GroupID     string        `json:"group_id"`
+	CategoryIds []pgtype.UUID `json:"category_ids"`
+	LocationIds []pgtype.UUID `json:"location_ids"`
+	Statuses    []string      `json:"statuses"`
+	Search      pgtype.Text   `json:"search"`
 }
 
 type ListArticlesWithAvailabilityRow struct {
@@ -878,15 +898,20 @@ type ListArticlesWithAvailabilityRow struct {
 	CurrentBookingStatus   string             `json:"current_booking_status"`
 	CurrentBookingEndDate  pgtype.Date        `json:"current_booking_end_date"`
 	CurrentBookingTeamName pgtype.Text        `json:"current_booking_team_name"`
+	IsAvailableOn          bool               `json:"is_available_on"`
 }
 
 // Returns articles enriched with current booking context for a given date.
+// is_available_on treats every reserving booking status as blocking (draft,
+// submitted, confirmed, approved, picked_up), matching AvailableArticles and
+// AvailableArticlesExcludingBooking. current_booking_* stays limited to
+// confirmed/approved/picked_up holders for display purposes.
 func (q *Queries) ListArticlesWithAvailability(ctx context.Context, arg ListArticlesWithAvailabilityParams) ([]ListArticlesWithAvailabilityRow, error) {
 	rows, err := q.db.Query(ctx, listArticlesWithAvailability,
 		arg.AsOfDate,
 		arg.GroupID,
-		arg.CategoryID,
-		arg.LocationID,
+		arg.CategoryIds,
+		arg.LocationIds,
 		arg.Statuses,
 		arg.Search,
 	)
@@ -924,6 +949,7 @@ func (q *Queries) ListArticlesWithAvailability(ctx context.Context, arg ListArti
 			&i.CurrentBookingStatus,
 			&i.CurrentBookingEndDate,
 			&i.CurrentBookingTeamName,
+			&i.IsAvailableOn,
 		); err != nil {
 			return nil, err
 		}

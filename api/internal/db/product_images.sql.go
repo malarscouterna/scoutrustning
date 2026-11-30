@@ -94,6 +94,19 @@ func (q *Queries) GetProductImage(ctx context.Context, id pgtype.UUID) (GetProdu
 	return i, err
 }
 
+const getProductImageFormatByFileID = `-- name: GetProductImageFormatByFileID :one
+SELECT format FROM product_images WHERE file_id = $1 LIMIT 1
+`
+
+// Returns the declared format for a file on disk. Used to skip generating a
+// square variant for images that are already square.
+func (q *Queries) GetProductImageFormatByFileID(ctx context.Context, fileID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getProductImageFormatByFileID, fileID)
+	var format string
+	err := row.Scan(&format)
+	return format, err
+}
+
 const insertProductImage = `-- name: InsertProductImage :one
 INSERT INTO product_images (id, file_id, group_id, uploaded_by, title, description, format, shared, attribution, is_reference)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)

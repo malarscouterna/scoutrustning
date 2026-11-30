@@ -43,6 +43,7 @@
 	let metaMap = $state<Map<string, ImageMeta>>(new Map());
 	let galleryEl = $state<HTMLElement | null>(null);
 	let lightbox: any = null;
+	let destroyed = false;
 	let brokenIds = $state<Set<string>>(new Set());
 
 	// Edit state
@@ -119,7 +120,7 @@
 			next.set(editingMeta.file_id, updated);
 			metaMap = next;
 			editingMeta = null;
-		} catch (e: any) {
+		} catch (e) {
 			editError = translateError(e);
 		} finally {
 			saving = false;
@@ -157,8 +158,9 @@
 
 	onMount(() => {
 		if (!galleryEl || !browser) return;
-		init();
+		void init();
 		return () => {
+			destroyed = true;
 			lightbox?.destroy();
 			lightbox = null;
 		};
@@ -167,6 +169,7 @@
 	async function init() {
 		const { default: PhotoSwipeLightbox } = await import('photoswipe/lightbox');
 		await import('photoswipe/style.css');
+		if (destroyed || !galleryEl) return;
 
 		const lb = new PhotoSwipeLightbox({
 			gallery: galleryEl!,
@@ -242,7 +245,7 @@
 	</div>
 {:else}
 	<div bind:this={galleryEl} class="flex gap-2 overflow-x-auto pb-1 scroll-smooth snap-x snap-mandatory">
-		{#each imageIds as imgId, i}
+		{#each imageIds as imgId, i (imgId)}
 			{@const meta = metaMap.get(imgId)}
 			{@const dims = getDimensions(imgId)}
 			{@const broken = brokenIds.has(imgId)}

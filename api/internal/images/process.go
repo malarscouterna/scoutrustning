@@ -1,6 +1,7 @@
 package images
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -14,7 +15,12 @@ const (
 	SourceQuality       = 85
 	ThumbHeight         = 400
 	ThumbQuality        = 75
-	MaxUploadSize       = 25 << 20 // 25MB
+	// Square product cards (grid tiles on the browse page) need a square
+	// variant even for landscape/portrait images. The source is contained
+	// over a blurred, cover-cropped copy of itself so no content is lost.
+	SquareThumbSize    = 512
+	SquareThumbQuality = 75
+	MaxUploadSize      = 25 << 20 // 25MB
 	// Logos are small, simple graphics - 25MB (sized for product/issue photos) is
 	// an oversized allowance that likely signals a wrong file was picked.
 	LogoMaxUploadSize = 5 << 20 // 5MB
@@ -34,10 +40,18 @@ var formatThumb = map[string][2]int{
 	"square":    {400, 400},
 }
 
+// ErrAlreadySquare is returned by ProcessSquareThumbnail when the source image
+// already has a 1:1 aspect ratio. Callers should serve the existing thumbnail
+// instead of creating a padded square variant.
+var ErrAlreadySquare = errors.New("image is already square")
+
 type ProcessResult struct {
 	ID        string
 	Source    []byte
 	Thumbnail []byte
+	// Square is the 512x512 blurred-cover variant. It is nil for square-format
+	// product images, which already have a square thumbnail.
+	Square []byte
 }
 
 func InitVips() {
@@ -84,7 +98,90 @@ func ProcessProductImage(r io.Reader, format string) (*ProcessResult, error) {
 		maxEdge = SourceMaxEdgeSquare
 	}
 
-	return encodeVariants(img, thumb[0], thumb[1], maxEdge)
+	result, err := encodeVariants(img, thumb[0], thumb[1], maxEdge)
+	if err != nil {
+		return nil, err
+	}
+
+	// Square-format images already fill a 1:1 thumbnail; no padded variant
+	// needed. Every other format gets a 512x512 blurred-cover variant.
+	if format != "square" {
+		square, err := generateSquareVariant(img)
+		if err != nil {
+			return nil, fmt.Errorf("square variant: %w", err)
+		}
+		result.Square = square
+	}
+
+	return result, nil
+}
+
+// ProcessSquareThumbnail builds a 512x512 blurred-cover square variant from an
+// already-processed source image (e.g. {id}.webp). It returns ErrAlreadySquare
+// when the source is 1:1, in which case the caller should serve the thumbnail.
+func ProcessSquareThumbnail(data []byte) ([]byte, error) {
+	img, err := vips.NewImageFromBuffer(data)
+	if err != nil {
+		return nil, fmt.Errorf("decode image: %w", err)
+	}
+	defer img.Close()
+
+	if err := img.AutoRotate(); err != nil {
+		return nil, fmt.Errorf("auto-rotate: %w", err)
+	}
+
+	if img.Width() == img.Height() {
+		return nil, ErrAlreadySquare
+	}
+
+	img.RemoveMetadata()
+	return generateSquareVariant(img)
+}
+
+// generateSquareVariant composes a contained copy of img over a blurred,
+// cover-cropped, slightly darkened/desaturated copy of itself. This fills the
+// square canvas with related colour instead of letterbox bars.
+func generateSquareVariant(img *vips.ImageRef) ([]byte, error) {
+	// Background: cover-crop to fill 512x512, blur heavily, then darken and
+	// desaturate a little so the sharp foreground stands out.
+	bg, err := img.Copy()
+	if err != nil {
+		return nil, fmt.Errorf("copy for square background: %w", err)
+	}
+	defer bg.Close()
+
+	if err := bg.ThumbnailWithSize(SquareThumbSize, SquareThumbSize, vips.InterestingCentre, vips.SizeBoth); err != nil {
+		return nil, fmt.Errorf("resize square background: %w", err)
+	}
+	if err := bg.GaussianBlur(18); err != nil {
+		return nil, fmt.Errorf("blur square background: %w", err)
+	}
+	if err := bg.Modulate(0.85, 0.9, 0); err != nil {
+		return nil, fmt.Errorf("modulate square background: %w", err)
+	}
+
+	// Foreground: fit within 512x512 without cropping or upscaling.
+	fg, err := img.Copy()
+	if err != nil {
+		return nil, fmt.Errorf("copy for square foreground: %w", err)
+	}
+	defer fg.Close()
+
+	if err := fg.ThumbnailWithSize(SquareThumbSize, SquareThumbSize, vips.InterestingNone, vips.SizeDown); err != nil {
+		return nil, fmt.Errorf("resize square foreground: %w", err)
+	}
+
+	x := (SquareThumbSize - fg.Width()) / 2
+	y := (SquareThumbSize - fg.Height()) / 2
+	if err := bg.Composite(fg, vips.BlendModeOver, x, y); err != nil {
+		return nil, fmt.Errorf("composite square foreground: %w", err)
+	}
+
+	data, err := encodeWebp(bg, SquareThumbQuality)
+	if err != nil {
+		return nil, fmt.Errorf("encode square webp: %w", err)
+	}
+	return data, nil
 }
 
 // ProcessIssueImage loads an image, strips EXIF, auto-rotates, and produces source + thumbnail WebP. No crop — thumbnail is resized to fit within 400px height.
@@ -171,10 +268,7 @@ func encodeVariants(img *vips.ImageRef, thumbW, thumbH, maxEdge int) (*ProcessRe
 		return nil, fmt.Errorf("resize source: %w", err)
 	}
 
-	sourceBytes, _, err := sourceImg.ExportWebp(&vips.WebpExportParams{
-		Quality:  SourceQuality,
-		Lossless: false,
-	})
+	sourceBytes, err := encodeWebp(sourceImg, SourceQuality)
 	if err != nil {
 		return nil, fmt.Errorf("encode source webp: %w", err)
 	}
@@ -190,10 +284,7 @@ func encodeVariants(img *vips.ImageRef, thumbW, thumbH, maxEdge int) (*ProcessRe
 		return nil, fmt.Errorf("resize thumb: %w", err)
 	}
 
-	thumbBytes, _, err := thumbImg.ExportWebp(&vips.WebpExportParams{
-		Quality:  ThumbQuality,
-		Lossless: false,
-	})
+	thumbBytes, err := encodeWebp(thumbImg, ThumbQuality)
 	if err != nil {
 		return nil, fmt.Errorf("encode thumb webp: %w", err)
 	}
@@ -203,6 +294,18 @@ func encodeVariants(img *vips.ImageRef, thumbW, thumbH, maxEdge int) (*ProcessRe
 		Source:    sourceBytes,
 		Thumbnail: thumbBytes,
 	}, nil
+}
+
+// encodeWebp encodes an image as lossy WebP at the given quality.
+func encodeWebp(img *vips.ImageRef, quality int) ([]byte, error) {
+	data, _, err := img.ExportWebp(&vips.WebpExportParams{
+		Quality:  quality,
+		Lossless: false,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 func resizeLongestEdge(img *vips.ImageRef, maxEdge int) error {

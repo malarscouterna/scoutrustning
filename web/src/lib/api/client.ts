@@ -55,6 +55,8 @@ export interface Article {
 	current_booking_status: string | null;
 	current_booking_end_date: string | null;
 	current_booking_team_name: string | null;
+	/** Server-computed availability for the requested `date` (with_availability only). */
+	is_available_on?: boolean;
 }
 
 export interface Location {
@@ -395,11 +397,13 @@ async function requestMut<T>(path: string, method: string, body: unknown, opts: 
 export function createApiClient(opts: FetchOptions = {}) {
 	return {
 		getMe: () => request<{ member_id: string; group_id: string; group_name: string; name: string; email: string; picture: string | null; notification_email: string | null; teams: { team_id: string; team_name: string; team_type: string; access_level: string }[]; max_access: string }>('/me', opts),
-		listArticles: (params?: { search?: string; category_id?: string; location_id?: string; status?: string; mine?: boolean; with_availability?: boolean; date?: string }) => {
+		listArticles: (params?: { search?: string; category_id?: string; location_id?: string; category_ids?: string[]; location_ids?: string[]; status?: string; mine?: boolean; with_availability?: boolean; date?: string }) => {
 			const query = new URLSearchParams();
 			if (params?.search) query.set('search', params.search);
-			if (params?.category_id) query.set('category_id', params.category_id);
-			if (params?.location_id) query.set('location_id', params.location_id);
+			if (params?.category_ids?.length) query.set('category_ids', params.category_ids.join(','));
+			else if (params?.category_id) query.set('category_id', params.category_id);
+			if (params?.location_ids?.length) query.set('location_ids', params.location_ids.join(','));
+			else if (params?.location_id) query.set('location_id', params.location_id);
 			if (params?.status) query.set('status', params.status);
 			if (params?.mine) query.set('mine', 'true');
 			if (params?.with_availability) query.set('with_availability', 'true');

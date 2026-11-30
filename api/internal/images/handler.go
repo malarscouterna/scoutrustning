@@ -3,6 +3,7 @@ package images
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -130,16 +131,16 @@ func (h *Handler) UploadProduct(w http.ResponseWriter, r *http.Request) {
 	fileID.Scan(result.ID)
 
 	piRow, err := h.Q.InsertProductImage(r.Context(), db.InsertProductImageParams{
-		ID:              fileID,
-		FileID:          fileID,
-		GroupID:         claims.GroupID,
-		UploadedBy:      claims.MemberID,
-		Title:           title,
-		Description:     description,
-		Format:          format,
-		Shared:          shared,
-		Attribution:     attribution,
-		IsReference:     false,
+		ID:          fileID,
+		FileID:      fileID,
+		GroupID:     claims.GroupID,
+		UploadedBy:  claims.MemberID,
+		Title:       title,
+		Description: description,
+		Format:      format,
+		Shared:      shared,
+		Attribution: attribution,
+		IsReference: false,
 	})
 	if err != nil {
 		slog.Error("failed to insert product_images row", "error", err)
@@ -337,16 +338,16 @@ func (h *Handler) AddFromShared(w http.ResponseWriter, r *http.Request) {
 	var newID pgtype.UUID
 	newID.Scan(uuid.New().String())
 	piRow, err := h.Q.InsertProductImage(r.Context(), db.InsertProductImageParams{
-		ID:              newID,
-		FileID:          source.FileID,
-		GroupID:         claims.GroupID,
-		UploadedBy:      claims.MemberID,
-		Title:           req.Title,
-		Description:     req.Description,
-		Format:          source.Format,
-		Shared:          false,
-		Attribution:     source.Attribution,
-		IsReference:     true,
+		ID:          newID,
+		FileID:      source.FileID,
+		GroupID:     claims.GroupID,
+		UploadedBy:  claims.MemberID,
+		Title:       req.Title,
+		Description: req.Description,
+		Format:      source.Format,
+		Shared:      false,
+		Attribution: source.Attribution,
+		IsReference: true,
 	})
 	if err != nil {
 		slog.Error("failed to insert product_images row from shared", "error", err)
@@ -711,14 +712,31 @@ func (h *Handler) Serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id := strings.TrimSuffix(name, "_thumb")
+	id, variant := parseImageVariant(name)
 	if !validImageID.MatchString(id) {
 		http.NotFound(w, r)
 		return
 	}
 
 	path := filepath.Join(h.ImageDir, filename)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	if variant == "square" {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			generated, err := h.ensureSquareVariant(r, id)
+			if err != nil {
+				if errors.Is(err, ErrAlreadySquare) {
+					// Already square: the existing thumbnail is the square
+					// representation. Serve it directly, no copy on disk.
+					path = filepath.Join(h.ImageDir, id+"_thumb.webp")
+				} else {
+					slog.Error("failed to generate square variant", "id", id, "error", err)
+					http.NotFound(w, r)
+					return
+				}
+			} else {
+				path = generated
+			}
+		}
+	} else if _, err := os.Stat(path); os.IsNotExist(err) {
 		http.NotFound(w, r)
 		return
 	}
@@ -744,6 +762,82 @@ func (h *Handler) Serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/webp")
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	http.ServeFile(w, r, path)
+}
+
+// parseImageVariant splits "{id}_thumb"/"{id}_square" into the file id and
+// variant name. Bare ids are the source variant.
+func parseImageVariant(name string) (id, variant string) {
+	switch {
+	case strings.HasSuffix(name, "_thumb"):
+		return strings.TrimSuffix(name, "_thumb"), "thumb"
+	case strings.HasSuffix(name, "_square"):
+		return strings.TrimSuffix(name, "_square"), "square"
+	default:
+		return name, "source"
+	}
+}
+
+// ensureSquareVariant makes sure {id}_square.webp exists, generating it lazily
+// from the source for images uploaded before square variants existed. It
+// returns ErrAlreadySquare when the source is 1:1 (including square-format
+// product images), in which case the caller should serve {id}_thumb.webp.
+func (h *Handler) ensureSquareVariant(r *http.Request, id string) (string, error) {
+	finalPath := filepath.Join(h.ImageDir, id+"_square.webp")
+
+	// Another request may have generated it while we were waiting.
+	if _, err := os.Stat(finalPath); err == nil {
+		return finalPath, nil
+	}
+
+	// Square-format product images already have a 1:1 thumbnail; skip the
+	// padded variant. Missing metadata (issue images, legacy data) falls
+	// through to the dimension check below.
+	var fileID pgtype.UUID
+	if err := fileID.Scan(id); err == nil {
+		if format, err := h.Q.GetProductImageFormatByFileID(r.Context(), fileID); err == nil && format == "square" {
+			return "", ErrAlreadySquare
+		}
+	}
+
+	data, err := os.ReadFile(filepath.Join(h.ImageDir, id+".webp"))
+	if err != nil {
+		return "", err
+	}
+
+	square, err := ProcessSquareThumbnail(data)
+	if err != nil {
+		return "", err
+	}
+
+	if err := writeFileAtomic(finalPath, square); err != nil {
+		return "", err
+	}
+	return finalPath, nil
+}
+
+// writeFileAtomic writes data to path via a temp file in the same directory
+// followed by a rename. Concurrent writers race safely: each temp file is
+// complete before the atomic rename, and the last one wins.
+func writeFileAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpPath, path)
 }
 
 // getImageIds reads the current image_ids array for an article group.
@@ -774,14 +868,32 @@ func (h *Handler) saveFiles(result *ProcessResult) error {
 	if err := os.MkdirAll(h.ImageDir, 0755); err != nil {
 		return err
 	}
+
 	sourcePath := filepath.Join(h.ImageDir, result.ID+".webp")
+	thumbPath := filepath.Join(h.ImageDir, result.ID+"_thumb.webp")
+	squarePath := filepath.Join(h.ImageDir, result.ID+"_square.webp")
+
+	cleanup := func() {
+		os.Remove(sourcePath)
+		os.Remove(thumbPath)
+		os.Remove(squarePath)
+	}
+
 	if err := os.WriteFile(sourcePath, result.Source, 0644); err != nil {
+		cleanup()
 		return err
 	}
-	thumbPath := filepath.Join(h.ImageDir, result.ID+"_thumb.webp")
 	if err := os.WriteFile(thumbPath, result.Thumbnail, 0644); err != nil {
-		os.Remove(sourcePath)
+		cleanup()
 		return err
+	}
+	// Square variants are omitted for square-format images (their thumbnail
+	// is already 1:1).
+	if len(result.Square) > 0 {
+		if err := os.WriteFile(squarePath, result.Square, 0644); err != nil {
+			cleanup()
+			return err
+		}
 	}
 	return nil
 }
@@ -789,6 +901,7 @@ func (h *Handler) saveFiles(result *ProcessResult) error {
 func (h *Handler) deleteFiles(fileID string) {
 	os.Remove(filepath.Join(h.ImageDir, fileID+".webp"))
 	os.Remove(filepath.Join(h.ImageDir, fileID+"_thumb.webp"))
+	os.Remove(filepath.Join(h.ImageDir, fileID+"_square.webp"))
 }
 
 func detectMIME(data []byte) bool {

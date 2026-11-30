@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,6 +52,33 @@ func (h *ArticleHandler) Routes() chi.Router {
 	return r
 }
 
+// parseUUIDList reads comma-separated IDs from the plural query param, falling
+// back to the singular param used by older callers.
+func parseUUIDList(values url.Values, plural, singular string) ([]pgtype.UUID, error) {
+	raw := values.Get(plural)
+	if raw == "" {
+		raw = values.Get(singular)
+	}
+	if raw == "" {
+		return []pgtype.UUID{}, nil
+	}
+
+	parts := strings.Split(raw, ",")
+	ids := make([]pgtype.UUID, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		id, err := parseUUID(part)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
 func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 
@@ -79,24 +107,16 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 		statuses = strings.Split(v, ",")
 	}
 
-	var categoryID pgtype.UUID
-	if v := r.URL.Query().Get("category_id"); v != "" {
-		id, err := parseUUID(v)
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, "invalid category_id")
-			return
-		}
-		categoryID = id
+	categoryIDs, err := parseUUIDList(r.URL.Query(), "category_ids", "category_id")
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "invalid category_id")
+		return
 	}
 
-	var locationID pgtype.UUID
-	if v := r.URL.Query().Get("location_id"); v != "" {
-		id, err := parseUUID(v)
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, "invalid location_id")
-			return
-		}
-		locationID = id
+	locationIDs, err := parseUUIDList(r.URL.Query(), "location_ids", "location_id")
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "invalid location_id")
+		return
 	}
 
 	var search pgtype.Text
@@ -116,12 +136,12 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 			asOfDate = pgtype.Date{Time: t, Valid: true}
 		}
 		articles, err := h.Q.ListArticlesWithAvailability(r.Context(), db.ListArticlesWithAvailabilityParams{
-			GroupID:    claims.GroupID,
-			AsOfDate:   asOfDate,
-			CategoryID: categoryID,
-			LocationID: locationID,
-			Statuses:   statuses,
-			Search:     search,
+			GroupID:     claims.GroupID,
+			AsOfDate:    asOfDate,
+			CategoryIds: categoryIDs,
+			LocationIds: locationIDs,
+			Statuses:    statuses,
+			Search:      search,
 		})
 		if err != nil {
 			slog.Error("failed to list articles with availability", "error", err)
@@ -133,11 +153,11 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	articles, err := h.Q.ListArticles(r.Context(), db.ListArticlesParams{
-		GroupID:    claims.GroupID,
-		Statuses:   statuses,
-		CategoryID: categoryID,
-		LocationID: locationID,
-		Search:     search,
+		GroupID:     claims.GroupID,
+		Statuses:    statuses,
+		CategoryIds: categoryIDs,
+		LocationIds: locationIDs,
+		Search:      search,
 	})
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to list articles")

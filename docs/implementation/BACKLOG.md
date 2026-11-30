@@ -120,9 +120,9 @@ Grouped return UI for quantity-tracked items: one row per product group with cou
 
 Only allow pickup on or after the booking's start date. Browse/inventory should distinguish "reserved for today but not yet picked up" from "currently checked out".
 
-## Browse page - date picker for time-travel view
+## Browse - server-side filtering for very large inventories
 
-Add a date picker to view inventory state at any date. The API already supports a `date` param.
+The browse page still loads every non-archived article for the group (including descriptions and manager notes) and applies approval/availability filtering client-side. At the documented ~5,000-article upper bound this is fine, and it keeps filter toggles instant. If a group's inventory or payload grows much larger, consider server-side approval filtering, a lighter list response, and/or pagination.
 
 ## Seed script - date sprawl
 
@@ -209,10 +209,6 @@ Articles would get an `article_group_id` FK instead of duplicating shared fields
 ## ~~Availability filter - access-level-aware "show locked items"~~ → Done
 
 Implemented in the access levels feature. Approval badges on the availability picker now reflect the selected team's access level: `low`-approval items show "Kräver godkännande" only for `view`/`book` teams (trusted+ auto-confirms). `high` always shows the badge. Badges update reactively when the team picker changes.
-
-## Browse - sort and filter by approval level
-
-Add a visible sort/filter for approval level in the browse view. The default view should surface items the current user is pre-approved for first (none for book+, none+low for trusted+), then low-approval items, then high-approval items. Requires knowing the user's effective access level and sorting server-side or client-side. Currently approval level is shown as a badge per group row (no/amber/red). Proper sorting and filtering is the next step.
 
 ## Bokningar page - sort by status then start date
 

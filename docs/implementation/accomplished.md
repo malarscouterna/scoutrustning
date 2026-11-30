@@ -4,6 +4,12 @@ A living log of completed work — what was built, when, and why. Major features
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2026-11-27
+
+### Equipment filters and views
+
+The equipment page now shares its filter/view model with the issues page: all state lives in the URL, the collapsible panel carries chips for multi-select category, location and status plus approval and availability filters, and grouping (category/location/none), sorting (name/approval/category/location) and list/grid views are switchable. Inventory browsing shows every non-archived status, including lost, while an active booking defaults the approval filter to items pre-approved for that booking's team (none always, low for trusted+, never high); managers and other inventory browsers start on "All". Availability filtering uses an inventory date picker (today by default) in inventory mode and the cart's date range in booking mode; the API's `is_available_on` field treats draft and submitted reservations as blocking, matching the add-item path. Grid cards are square and use a server-generated `_square.webp` (blurred cover fill), with the title and the non-redundant category/location line below the image, an approval dot and the quantity/individual availability count on the image, and an explicit image zoom button for the cover. Full approval wording and both category/location are in the details. Details open in a full-width panel directly below the clicked row, with the card overlay hidden and the first/card image skipped in the gallery. Square images reuse their existing thumbnail instead of generating a duplicate variant. Print produces a grouped inventory sheet and CSV exports one row per physical article. The API's article list endpoints now accept multiple category and location IDs.
+
 ## 2026-11-24
 
 ### Article links with health checking

@@ -19,7 +19,7 @@ Browser → cropperjs (crop) → SvelteKit proxy → Go API → process (govips)
 ```
 
 - Upload: `POST /api/v0/images/product` and `POST /api/v0/images/issue`
-- Serve: `GET /api/v0/images/{uuid}.webp` and `GET /api/v0/images/{uuid}_thumb.webp`
+- Serve: `GET /api/v0/images/{uuid}.webp`, `GET /api/v0/images/{uuid}_thumb.webp`, and `GET /api/v0/images/{uuid}_square.webp`
 - Storage: Docker volume mounted at `/data/images` in the API container
 - Processing: govips (libvips CGO wrapper) - handles JPEG, PNG, HEIC input; outputs WebP
 
@@ -30,7 +30,7 @@ Browser → cropperjs (crop) → SvelteKit proxy → Go API → process (govips)
 ```sql
 product_images (
   id               uuid PK DEFAULT gen_random_uuid(),
-  file_id          uuid NOT NULL,  -- references files on disk ({file_id}.webp / {file_id}_thumb.webp)
+  file_id          uuid NOT NULL,  -- references files on disk ({file_id}.webp / {file_id}_thumb.webp / {file_id}_square.webp)
   group_id         text NOT NULL FK → groups,
   uploaded_by       text NOT NULL FK → users,  -- member ID, for audit
   title            text NOT NULL DEFAULT '',
@@ -95,12 +95,15 @@ Using `github.com/davidbyttow/govips/v2`:
 3. Load with govips (auto-detects format, applies EXIF rotation)
 4. Strip all EXIF/metadata
 5. For product images: crop to the format specified by the client (the client sends pre-cropped data via cropperjs, but the server validates the ratio and trims if needed)
-6. Generate two variants:
+6. Generate up to three variants:
    - **Source**: longest edge 2560px (2048px for square), WebP quality 85
    - **Thumbnail**: 400px height (width varies by format), WebP quality 75
-7. Save as `{file_id}.webp` and `{file_id}_thumb.webp`
+   - **Square**: 512×512 blurred-cover, WebP quality 75 - only for landscape and portrait formats (see below)
+7. Save as `{file_id}.webp`, `{file_id}_thumb.webp`, and (when generated) `{file_id}_square.webp`
 8. Insert `product_images` row, update `image_ids` on articles
 9. Return the image metadata
+
+Images uploaded before square variants existed get their `_square.webp` lazily on the first request (see "Square variant" below). No database migration or backfill is needed.
 
 ### Thumbnail dimensions
 
@@ -115,6 +118,26 @@ Thumbnails are saved at **400px height**. Width varies by format:
 Saving at 400px height gives headroom for larger displays without visible quality loss. The CSS constrains display size.
 
 If display sizes change later, thumbnails can be regenerated from the source files (2560px) which are always kept.
+
+### Square variant (blurred cover)
+
+Square product cards (grid tiles) need a 1:1 image for every product, regardless of its declared format. `{file_id}_square.webp` is a **512×512** WebP (quality 75) built with the "blurred cover" technique:
+
+1. **Background**: a copy of the cropped image is cover-cropped to 512×512 (`ThumbnailWithSize(..., InterestingCentre, SizeBoth)`), blurred (Gaussian σ≈18), then slightly darkened and desaturated (`Modulate(0.85, 0.9, 0)`).
+2. **Foreground**: another copy is contained within 512×512 without cropping or upscaling (`ThumbnailWithSize(..., InterestingNone, SizeDown)`).
+3. The foreground is centered over the background with `Composite(..., BlendModeOver)` and encoded as WebP quality 75.
+
+This fills the square canvas with colours from the image itself instead of visible letterbox bars.
+
+**Square-format images skip the variant entirely.** A square upload already has a 1:1 `_thumb.webp` (400×400), so no `_square.webp` file is written. Requests for `{file_id}_square.webp` on a square image serve `{file_id}_thumb.webp` instead.
+
+**Lazy generation for existing images**: when `{file_id}_square.webp` is missing at request time, the API:
+
+1. Looks up the product image format by `file_id`. If it is `square`, serves `{file_id}_thumb.webp` directly.
+2. Otherwise (or when no product metadata exists, e.g. issue images) decodes `{file_id}.webp`. If it is already 1:1, serves the thumbnail; otherwise generates the square variant and caches it to disk.
+3. Writes to a temp file in the same directory, then renames it into place. Concurrent requests can generate in parallel; each rename is atomic, so the final file is always complete and a later request serves the winner.
+
+New uploads generate the square variant immediately in the processing pipeline (`ProcessResult.Square`).
 
 ## Client-side crop (cropperjs)
 
@@ -342,9 +365,12 @@ Any authenticated user. No crop, no metadata table entry.
 ```
 GET /api/v0/images/{uuid}.webp        → source (2560px)
 GET /api/v0/images/{uuid}_thumb.webp  → thumbnail (400px height)
+GET /api/v0/images/{uuid}_square.webp → square (512×512, blurred cover)
 ```
 
 Returns `image/webp` with `Cache-Control: public, max-age=31536000, immutable` (images are content-addressed by UUID - new upload = new UUID).
+
+`_square.webp` is generated on first request for images uploaded before the variant existed, then cached to disk. For square-format product images (and any source that is already 1:1) the request is served from `{uuid}_thumb.webp` without creating a duplicate file.
 
 Optional `?format=jpeg` converts on the fly to JPEG (quality 85) for download. The UI offers a "Ladda ner" link using this.
 
@@ -466,6 +492,7 @@ services:
 | Source (portrait) | 1920×2560 | WebP q85 | 400KB–1MB |
 | Source (square) | 2048×2048 | WebP q85 | 400KB–1MB |
 | Thumbnail | 400px height | WebP q75 | 25–50KB |
+| Square variant | 512×512 | WebP q75 | 30–60KB |
 
 Issue images (Step 7, not yet implemented) will use smaller dimensions for error reporting:
 - Source: 1920px longest edge, WebP quality 80
@@ -494,7 +521,7 @@ At ~200 unique product types per group: ~200MB source + ~6MB thumbnails per grou
 | `product_images` table | Metadata (title, description, sharing, attribution) needs structured queryable storage with FK integrity. `image_ids` jsonb on articles stays as lightweight reference. |
 | `file_id` separate from row `id` | Shared images create new rows pointing to the same files on disk. Row ID is unique per group reference, file ID identifies the physical files. |
 | Single `format` field | Combines aspect ratio and orientation into one choice (landscape/portrait/square). Simpler than separate fields, maps 1:1 to the crop UI switcher. |
-| Two variants only | Source + thumbnail covers all current UI needs. Add more sizes if needed later. |
+| Source + thumbnail + square variant | Source covers fullscreen, thumbnail covers lists, and a 512×512 blurred-cover square covers product grid tiles. Square-format uploads reuse their 1:1 thumbnail instead of storing a duplicate. Add more sizes if needed later. |
 | Orphan cleanup deferred | Uploaded-but-unreferenced issue images are rare and small. Background cleanup can be added later. |
 | WebP storage + JPEG download | Store WebP (3x smaller), serve WebP by default, offer JPEG on-demand for download. Conversion is fast and downloads are infrequent. |
 | Shared images referenced, not copied | Simpler than reference counting. If original is deleted, dependents get 404 - acceptable trade-off for a convenience feature. |
@@ -634,3 +661,13 @@ Any action that creates an article event supports optional image attachment. Com
 
 **file path**
 All images (product and issue) are stored in a single flat directory (`/data/images`). UUIDs ensure no collisions. Subdirectory separation by group/type was considered but deferred - the per-serve directory scan cost wasn't worth the organizational benefit. Can revisit if there's an operational need (backup, cleanup).
+
+### Step 8: Square image variants ✅
+
+- [x] `ProcessProductImage` generates a 512×512 blurred-cover `Square` variant for landscape/portrait uploads; square uploads skip it
+- [x] `ProcessSquareThumbnail` helper for lazy generation from an existing source, returning `ErrAlreadySquare` for 1:1 sources
+- [x] `saveFiles` writes `{id}_square.webp` when present and cleans up all variants on failure; `deleteFiles` removes it
+- [x] Serve accepts `_square.webp`, serves `_thumb.webp` for square-format images, and lazily generates + atomically caches the variant for older non-square images
+- [x] sqlc query `GetProductImageFormatByFileID` to look up the declared format without a schema change
+- [x] Unit tests for landscape, portrait, square, and already-square inputs
+- [x] No DB migration or backfill - existing non-square images generate on first request

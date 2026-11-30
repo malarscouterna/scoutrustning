@@ -58,9 +58,11 @@ Om du är utrustningsansvarig ser du också bokningar som väntar på godkännan
 
 Under **Utrustning** ser du allt som finns att boka. Artiklarna är grupperade efter produkttyp och förråd, till exempel "Stormkök" i Hajkförrådet visas som en grupp, och "Stormkök" i Östergården som en annan.
 
-Varje grupp visar hur många som finns tillgängliga just nu, till exempel **3/5 st**. Klicka på en grupp för att se de enskilda artiklarna, var de står, och vilken status de har.
+Varje grupp visar hur många som finns tillgängliga för valt inventeringsdatum, till exempel **3/5 st**. Klicka på en grupp för att se de enskilda artiklarna, var de står, och vilken status de har.
 
-Du kan filtrera på kategori, förråd och fritext. Vill du se arkiverade artiklar finns en kryssruta för det.
+Du kan filtrera på kategori, förråd, status och godkännandenivå, samt söka i fritext. Under **Tillgänglighet** visas inventeringsläget för valt datum, med **Idag** som förval. Välj ett annat datum för att se vad som är ledigt då, och kryssa i **Visa endast tillgängliga** för att dölja sådant som inte går att boka. Vill du se arkiverade artiklar finns en kryssruta för det.
+
+Du kan välja listvy eller rutnät med bilder, gruppera efter kategori eller förråd, och sortera efter namn, kategori, plats eller godkännandenivå. Rutnätet visar fyrkantiga bildkort med namn, en godkännandeprick och antal tillgängliga. Kategori och förråd visas under bilden när det inte redan framgår av grupperingen, och all information finns när du öppnar kortet. Använd förstoringsknappen på bilden för att se bilden i fullskärm. I rutnätsvyn öppnas detaljerna i en fullbreddspanel direkt under den rad du klickade på. Längst ner kan du skriva ut eller exportera den filtrerade listan.
 
 När du expanderar en grupp ser du bilder (om det finns), beskrivning och instruktioner direkt. Lång text visas avkortat till två rader. Tryck på texten för att visa allt. Tryck på en bild för att se den i fullskärm.
 

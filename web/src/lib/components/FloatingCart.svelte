@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import { createApiClient, type Booking, type BookingItem } from '#lib/api/client.ts';
+	import { articleRemovalPriority } from '#lib/articles.ts';
 	import { goto } from '$app/navigation';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
@@ -160,13 +161,11 @@
 		error = '';
 		// Find items in this group and sort by status to remove low-priority items first
 		const itemsInGroup = items.filter(i => i.commercial_name === group.commercialName && i.location_name === group.locationName);
-		const statusPriority: Record<string, number> = {
-			'reported_usable': 0,
-			'under_repair': 1,
-			'incoming': 2,
-			'ok': 3
-		};
-		itemsInGroup.sort((a, b) => (statusPriority[a.article_status] ?? 4) - (statusPriority[b.article_status] ?? 4));
+		itemsInGroup.sort(
+			(a, b) =>
+				articleRemovalPriority(a.article_status) -
+				articleRemovalPriority(b.article_status)
+		);
 		const itemId = itemsInGroup[0]?.id;
 		if (!itemId) return;
 		try {
@@ -235,9 +234,9 @@
 						{#if locationSections.length === 0}
 							<p class="px-4 py-3 text-sm text-neutral-500">{m.cart_empty()}</p>
 						{:else}
-							{#each locationSections as section}
+							{#each locationSections as section (section.locationName)}
 								<div class="px-4 pt-2 pb-0.5 text-xs font-semibold text-neutral-500 uppercase tracking-wide">{section.locationName}</div>
-								{#each section.groups as group}
+								{#each section.groups as group (group.commercialName + '||' + group.locationName)}
 									<div class="flex items-center gap-2 px-4 py-2 border-b last:border-b-0 text-sm">
 										<div class="flex-1 min-w-0">
 											<a
