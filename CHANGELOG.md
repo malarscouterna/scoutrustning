@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.0](https://github.com/malarscouterna/scoutrustning/compare/v0.16.0...v0.17.0) (2026-12-01)
+
+
+### Features
+
+* **web,api:** add equipment filters, availability dates and square cards ([19a458f](https://github.com/malarscouterna/scoutrustning/commit/19a458f09d37148db17c50268c187a00d4329bc2))
+
+
+### Bug Fixes
+
+* **web:** populate booking edit form when switching from create mode ([d826b16](https://github.com/malarscouterna/scoutrustning/commit/d826b168095d1d34df22ff52047194e6049f0c4b))
+
 ## [0.16.0](https://github.com/malarscouterna/scoutrustning/compare/v0.15.1...v0.16.0) (2026-11-27)
 
 
