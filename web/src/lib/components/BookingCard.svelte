@@ -38,6 +38,16 @@
 		{#if booking.title}
 			<p class="text-sm text-neutral-500 mt-1 truncate">{booking.title}</p>
 		{/if}
+		{#if booking.is_participant || (booking.participant_count ?? 0) > 0}
+			<div class="flex flex-wrap items-center gap-1.5 mt-1">
+				{#if booking.is_participant}
+					<span class="text-xs bg-green-50 text-green-700 px-1.5 py-0.5 rounded">{m.booking_card_participating()}</span>
+				{/if}
+				{#if (booking.participant_count ?? 0) > 0}
+					<span class="text-xs text-neutral-500">{m.booking_card_participant_count({ count: String(booking.participant_count) })}</span>
+				{/if}
+			</div>
+		{/if}
 	</a>
 	{#if onCopy}
 		<button
