@@ -224,6 +224,10 @@ The booking detail page (`/bookings/[id]`) shows an overview hub when `booking.s
 
 When a user wants to consolidate two active pickups into one, there is no merge flow. Currently they must create a new booking. Deferred from pickup/return revamp.
 
+## Archive conflict check ignores draft/submitted/rejected bookings
+
+`ListActiveBookingConflicts` only reports `confirmed`, `approved` and `picked_up`, so bulk-archiving an article that is held by a draft, submitted or rejected booking can strand that booking. Decide whether archiving should warn for every reserving status (and attempt a replacement) or whether these states are deliberately excluded; document the decision either way. Related: rejected bookings now reserve their items (2026-12-02).
+
 ## Rejected bookings in the delayed-return waiting query
 
 `FindWaitingBookingItemsForArticle` (the "next expected user" preview and the delayed-return swap resolver) lists `draft`, `submitted`, `approved`, `confirmed` but not `rejected`. Rejected bookings hold their items until resubmitted or auto-archived (see `docs/implementation/pre-release.md`), so they arguably belong in that set. Left out during the 2026-12-02 availability fix because it changes swap/notification behaviour and needs its own test.

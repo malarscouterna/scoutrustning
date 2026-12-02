@@ -1,6 +1,6 @@
 # Booking sharing
 
-Status: design agreed 2026-12-02; implementation started. This is the design and
+Status: implemented 2026-12-02. This is the design and
 decision record for `docs/implementation/pre-release.md` item 12.
 Tracks status against that checklist.
 

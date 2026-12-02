@@ -1,8 +1,8 @@
 # CSV round-trip: import-compatible export and guided import
 
-Status: design agreed 2026-12-02. This is the design record for the
+Status: implemented 2026-12-02. This is the design record for the
 import-compatible export and the two-phase CSV import in
-`docs/implementation/pre-release.md` (Phase 2 remaining, items 16 and 17).
+`docs/implementation/pre-release.md` (Phase 2, items 16 and 17).
 Tracks status against that checklist.
 
 ## Problem
@@ -29,14 +29,19 @@ as the day-to-day inventory/status report.
 Format rules:
 
 - Comma-separated, UTF-8 with BOM (so Excel opens it correctly),
-  `encoding/csv` quoting for fields containing commas/quotes/newlines.
+  `encoding/csv` quoting for fields containing commas/quotes/newlines. The BOM
+  is stripped from the header and the first data cell on import, so a file
+  exported here re-imports cleanly without a phantom first column.
 - Canonical English headers, exactly the import contract:
   `commercial_name, common_name, count, description, instructions,
-  manager_notes, location, place, tags, requires_approval`.
+  manager_notes, location, place, tags, requires_approval,
+  individually_tracked`.
 - **Individually-tracked** articles: one row per article.
-- **Quantity-tracked** product group (`commercial_name + location`): one row
-  with `count = N` (number of non-archived articles in the group), so the
-  round-trip recreates the group rather than N individual rows.
+- **Quantity-tracked** product group (`commercial_name + location +
+  common_name`): one row with `count = N` (number of non-archived articles in
+  the group), so the round-trip recreates the group rather than N individual
+  rows. `common_name` is part of the grouping because one location +
+  commercial name can hold several distinct quantity sets.
 - `tags` is the article's category name (the import maps `tags` to a
   category).
 - Archived articles are excluded. `status` is not exported - import cannot
@@ -123,7 +128,10 @@ Actions for a duplicate row:
 - `update` - write the CSV fields onto the matched article/group. Updates all
   importable fields: `commercial_name`, `description`, `instructions`,
   `manager_notes`, `location`, `place`, `tags` (category),
-  `requires_approval`. Never `status`, never `count`.
+  `requires_approval`. Never `status`, never `count`, never
+  `individually_tracked`: a file that tries to change the tracking mode is
+  rejected with `individually_tracked_mismatch` (converting between quantity
+  and individual tracking is a separate operation in the article UI).
 - `create` - force a new article/group even though a match exists (intentional
   duplicate such as a second unit at another place, or a deliberate split).
 
@@ -147,6 +155,9 @@ parsed fields it was shown.
 
 - Duplicate key is `common_name + location`, not `common_name` alone, because
   two locations may legitimately hold the same-named physical item.
+- Categories are matched case-insensitively and keep the stored name: a CSV
+  `tags` value of `MAT` resolves to the existing `Mat` category instead of
+  creating a duplicate, and the stored name is not rewritten.
 - Default duplicate action is **skip** (safe).
 - `update` writes all importable fields, including empty ones (it is a sync of
   the listed fields, not a fill-the-blanks operation).
