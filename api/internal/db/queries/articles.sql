@@ -63,8 +63,9 @@ WHERE id = @id AND group_id = @group_id;
 
 -- name: ListArticlesByUserBookings :many
 -- Returns articles with given statuses that are linked to the user's bookings
--- (created by user or assigned to one of their teams), or where the user
--- reported an issue (is an actor on an article event).
+-- (created by the user, assigned to one of their teams by ID, or shared with
+-- them directly/through a team - the same visibility as the bookings list),
+-- or where the user reported an issue (is an actor on an article event).
 SELECT a.*,
     l.name AS location_name,
     c.name AS category_name
@@ -78,9 +79,18 @@ WHERE a.group_id = @group_id
             SELECT bi.article_id FROM booking_items bi
             JOIN bookings b ON bi.booking_id = b.id
             WHERE b.group_id = @group_id
-                AND (b.created_by = @user_id OR b.used_by_team_id = ANY(
-                    SELECT tm.id FROM teams tm WHERE tm.group_id = @group_id AND tm.name = ANY(@team_names::text[])
-                ))
+                AND (
+                    b.created_by = @user_id
+                    OR b.used_by_team_id = ANY(@team_ids::uuid[])
+                    OR EXISTS (
+                        SELECT 1 FROM booking_shares bs
+                        WHERE bs.booking_id = b.id AND bs.group_id = b.group_id
+                            AND (
+                                bs.user_id = @user_id::text
+                                OR bs.team_id = ANY(@team_ids::uuid[])
+                            )
+                    )
+                )
         )
         OR a.id IN (
             SELECT ae.article_id FROM article_events ae

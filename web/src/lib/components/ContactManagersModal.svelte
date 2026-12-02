@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { createApiClient, type ManagerContacts } from '#lib/api/client.ts';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import * as m from '#lib/paraglide/messages.js';
@@ -32,12 +33,35 @@
 		if (open) load();
 	});
 
+	// Focus handling: move focus into the dialog when it opens and hand it back
+	// to the footer trigger on close. No full trap - initial focus is enough.
+	let dialogEl = $state<HTMLDivElement | null>(null);
+	let restoreFocusEl: HTMLElement | null = null;
+
+	$effect(() => {
+		if (!open) return;
+		const el = dialogEl;
+		if (!el) return;
+		restoreFocusEl =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		el.focus();
+	});
+
+	onDestroy(() => {
+		const previous = restoreFocusEl;
+		restoreFocusEl = null;
+		previous?.focus();
+	});
+
 	const isEmpty = $derived(
 		contacts !== null && contacts.teams.length === 0 && contacts.people.length === 0
 	);
 
 	function close() {
 		open = false;
+		const previous = restoreFocusEl;
+		restoreFocusEl = null;
+		previous?.focus();
 	}
 
 	function onKeydown(e: KeyboardEvent) {
@@ -61,6 +85,8 @@
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="contact-managers-heading"
+			tabindex="-1"
+			bind:this={dialogEl}
 		>
 			<div class="flex items-start justify-between gap-2">
 				<div>

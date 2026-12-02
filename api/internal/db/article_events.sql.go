@@ -57,7 +57,7 @@ const listArticleEvents = `-- name: ListArticleEvents :many
 SELECT ae.id, ae.group_id, ae.article_id, ae.actor_id, ae.event_type, ae.description, ae.metadata, ae.created_at,
     u.name AS actor_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 WHERE ae.article_id = $1 AND ae.group_id = $2
 ORDER BY ae.created_at DESC
 `
@@ -114,7 +114,7 @@ SELECT ae.id, ae.group_id, ae.article_id, ae.actor_id, ae.event_type, ae.descrip
     u.name AS actor_name,
     a.common_name AS article_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 JOIN articles a ON ae.article_id = a.id
 WHERE ae.group_id = $1
     AND ae.article_id IN (
@@ -182,7 +182,7 @@ SELECT ae.id, ae.group_id, ae.article_id, ae.actor_id, ae.event_type, ae.descrip
     u.name AS actor_name,
     a.common_name AS article_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 JOIN articles a ON ae.article_id = a.id
 WHERE ae.group_id = $1
     AND ae.article_id IN (
@@ -255,7 +255,7 @@ const listArticleEventsLimited = `-- name: ListArticleEventsLimited :many
 SELECT ae.id, ae.group_id, ae.article_id, ae.actor_id, ae.event_type, ae.description, ae.metadata, ae.created_at,
     u.name AS actor_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 WHERE ae.article_id = $1 AND ae.group_id = $2
 ORDER BY ae.created_at DESC
 LIMIT $3

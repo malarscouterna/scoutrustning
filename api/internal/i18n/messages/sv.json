@@ -379,6 +379,7 @@
   "page_booking_share_current_heading": "Har åtkomst",
   "page_booking_share_empty": "Ingen har fått åtkomst ännu.",
   "page_booking_share_btn_remove": "Ta bort åtkomst",
+  "page_booking_share_btn_remove_aria": "Ta bort åtkomst för {name}",
   "page_booking_share_confirm_remove": "Ta bort åtkomsten för {name}?",
   "page_booking_share_add_heading": "Lägg till åtkomst",
   "page_booking_share_target_label": "Typ",
@@ -1041,5 +1042,7 @@
   "page_settings_admin_contact_heading": "Systemadministratör",
   "page_settings_admin_contact_desc": "För problem med själva tjänsten - inte utrustning eller bokningar.",
   "page_join_system_contact_text": "Frågor om tjänsten? Kontakta systemadministratören:",
-  "page_booking_event_items_changed": "ändrade föremålen"
+  "page_booking_event_items_changed": "ändrade föremålen",
+  "page_profile_import_error_individually_tracked_mismatch": "artikeln har en annan spårningstyp (styck- eller antalsspårad) - ändra det i artikelvyn",
+  "page_profile_import_field_individually_tracked": "spårningstyp"
 }

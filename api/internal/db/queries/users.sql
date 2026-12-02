@@ -33,7 +33,7 @@ WHERE id = @id AND group_id = @group_id;
 -- name: GetUserTeamAffiliations :many
 SELECT t.id, t.name, t.type, t.access_level
 FROM teams t
-JOIN users u ON t.id = ANY(u.team_ids)
+JOIN users u ON t.id = ANY(u.team_ids) AND u.group_id = t.group_id
 WHERE u.id = @id AND u.group_id = @group_id AND t.group_id = @group_id
 ORDER BY t.type, t.name;
 

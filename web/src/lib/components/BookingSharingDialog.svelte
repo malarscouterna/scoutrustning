@@ -52,6 +52,26 @@
 	let teamsLoaded = false;
 	let selectedTeamId = $state('');
 
+	// Focus handling: move focus into the dialog when it opens and hand it back
+	// to whatever opened it on close. No full trap - initial focus is enough.
+	let dialogEl = $state<HTMLDivElement | null>(null);
+	let restoreFocusEl: HTMLElement | null = null;
+
+	$effect(() => {
+		if (!open) return;
+		const el = dialogEl;
+		if (!el) return;
+		restoreFocusEl =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		el.focus();
+	});
+
+	onDestroy(() => {
+		const previous = restoreFocusEl;
+		restoreFocusEl = null;
+		previous?.focus();
+	});
+
 	let addableTeams = $derived(teams.filter((t) => t.id !== primaryTeamId));
 	let canAdd = $derived(target === 'person' ? selectedUser !== null : selectedTeamId !== '');
 
@@ -157,6 +177,9 @@
 
 	function close() {
 		open = false;
+		const previous = restoreFocusEl;
+		restoreFocusEl = null;
+		previous?.focus();
 	}
 
 	function onKeydown(e: KeyboardEvent) {
@@ -180,6 +203,8 @@
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="booking-sharing-heading"
+			tabindex="-1"
+			bind:this={dialogEl}
 		>
 			<div class="flex items-start justify-between gap-2">
 				<div>
@@ -234,6 +259,7 @@
 									type="button"
 									onclick={() => removeShare(share)}
 									disabled={removingId === share.id}
+									aria-label={m.page_booking_share_btn_remove_aria({ name: shareName(share) })}
 									class="text-sm text-red-600 underline disabled:opacity-50"
 								>{m.page_booking_share_btn_remove()}</button>
 							</li>

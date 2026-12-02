@@ -29,16 +29,14 @@ ORDER BY CASE bs.permission WHEN 'edit' THEN 0 ELSE 1 END, COALESCE(u.name, t.na
 -- name: GetBookingSharePermission :one
 -- The caller's effective permission on a booking: edit wins over view when the
 -- caller matches both a direct user share and a team share. Returns no rows
--- when the booking is not shared with the caller at all.
+-- when the booking is not shared with the caller at all. Team shares match by
+-- team ID, never by name: names are only unique per (group, name, type).
 SELECT CASE WHEN bool_or(bs.permission = 'edit') THEN 'edit' ELSE 'view' END::text AS permission
 FROM booking_shares bs
 WHERE bs.booking_id = @booking_id
     AND bs.group_id = @group_id
     AND (
         bs.user_id = @user_id::text
-        OR bs.team_id IN (
-            SELECT t.id FROM teams t
-            WHERE t.group_id = @group_id AND t.name = ANY(@team_names::text[])
-        )
+        OR bs.team_id = ANY(@team_ids::uuid[])
     )
 HAVING count(*) > 0;

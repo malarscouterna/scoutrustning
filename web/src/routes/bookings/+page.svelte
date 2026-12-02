@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isManager as checkManager } from '#lib/user.ts';
+	import { canBook, isManager as checkManager } from '#lib/user.ts';
 	import type { PageData } from './$types';
 	import BookingCard from '#lib/components/BookingCard.svelte';
 	import CopyBookingModal from '#lib/components/CopyBookingModal.svelte';
@@ -16,6 +16,7 @@
 	}
 
 	let mgr = $derived(checkManager(data.user));
+	let canCreateBooking = $derived(canBook(data.user));
 	let userTeamNames = $derived((data.user?.teams ?? []).map(t => t.team_name));
 
 	let filter = $state<'mine' | 'all' | 'pending'>('mine');
@@ -85,8 +86,12 @@
 		</p>
 	{:else}
 		<div class="space-y-2">
-			{#each filteredBookings as booking}
-				<BookingCard {booking} href="/bookings/{booking.id}" onCopy={() => (copySource = booking)} />
+			{#each filteredBookings as booking (booking.id)}
+				<BookingCard
+					{booking}
+					href="/bookings/{booking.id}"
+					onCopy={canCreateBooking ? () => (copySource = booking) : undefined}
+				/>
 			{/each}
 		</div>
 	{/if}

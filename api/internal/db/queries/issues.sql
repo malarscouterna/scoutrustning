@@ -8,7 +8,7 @@ SELECT
     ir.*,
     u.name AS reporter_name
 FROM issue_reports ir
-JOIN users u ON ir.reporter_id = u.id
+JOIN users u ON ir.reporter_id = u.id AND u.group_id = ir.group_id
 WHERE ir.id = @id AND ir.group_id = @group_id;
 
 -- name: ListIssues :many
@@ -39,7 +39,7 @@ SELECT
         ELSE false
     END AS is_mine
 FROM issue_reports ir
-JOIN users u ON ir.reporter_id = u.id
+JOIN users u ON ir.reporter_id = u.id AND u.group_id = ir.group_id
 WHERE ir.group_id = @group_id
     AND (COALESCE(array_length(@statuses::text[], 1), 0) = 0 OR ir.status = ANY(@statuses::text[]))
     AND (COALESCE(array_length(@severities::text[], 1), 0) = 0 OR ir.severity = ANY(@severities::text[]))
@@ -61,7 +61,7 @@ WHERE ir.group_id = @group_id
         OR EXISTS (
             SELECT 1
             FROM issue_assignees sa
-            JOIN users su ON sa.user_id = su.id
+            JOIN users su ON sa.user_id = su.id AND su.group_id = sa.group_id
             WHERE sa.issue_id = ir.id
               AND sa.group_id = @group_id
               AND strpos(lower(su.name), lower(@search)) > 0
@@ -164,7 +164,7 @@ SELECT
     ie.*,
     u.name AS actor_name
 FROM issue_events ie
-JOIN users u ON ie.actor_id = u.id
+JOIN users u ON ie.actor_id = u.id AND u.group_id = ie.group_id
 WHERE ie.issue_id = @issue_id AND ie.group_id = @group_id
 ORDER BY ie.created_at ASC;
 
@@ -197,7 +197,7 @@ SELECT
     ia.assigned_at,
     u.name AS user_name
 FROM issue_assignees ia
-JOIN users u ON ia.user_id = u.id
+JOIN users u ON ia.user_id = u.id AND u.group_id = ia.group_id
 WHERE ia.issue_id = @issue_id AND ia.group_id = @group_id
 ORDER BY u.name, ia.user_id;
 
@@ -223,7 +223,7 @@ SELECT
     ia.assigned_at,
     u.name AS user_name
 FROM issue_assignees ia
-JOIN users u ON ia.user_id = u.id
+JOIN users u ON ia.user_id = u.id AND u.group_id = ia.group_id
 WHERE ia.issue_id = ANY(@issue_ids::uuid[]) AND ia.group_id = @group_id
 ORDER BY ia.issue_id, u.name, ia.user_id;
 

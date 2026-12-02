@@ -78,30 +78,28 @@ WHERE bs.booking_id = $1
     AND bs.group_id = $2
     AND (
         bs.user_id = $3::text
-        OR bs.team_id IN (
-            SELECT t.id FROM teams t
-            WHERE t.group_id = $2 AND t.name = ANY($4::text[])
-        )
+        OR bs.team_id = ANY($4::uuid[])
     )
 HAVING count(*) > 0
 `
 
 type GetBookingSharePermissionParams struct {
-	BookingID pgtype.UUID `json:"booking_id"`
-	GroupID   string      `json:"group_id"`
-	UserID    string      `json:"user_id"`
-	TeamNames []string    `json:"team_names"`
+	BookingID pgtype.UUID   `json:"booking_id"`
+	GroupID   string        `json:"group_id"`
+	UserID    string        `json:"user_id"`
+	TeamIds   []pgtype.UUID `json:"team_ids"`
 }
 
 // The caller's effective permission on a booking: edit wins over view when the
 // caller matches both a direct user share and a team share. Returns no rows
-// when the booking is not shared with the caller at all.
+// when the booking is not shared with the caller at all. Team shares match by
+// team ID, never by name: names are only unique per (group, name, type).
 func (q *Queries) GetBookingSharePermission(ctx context.Context, arg GetBookingSharePermissionParams) (string, error) {
 	row := q.db.QueryRow(ctx, getBookingSharePermission,
 		arg.BookingID,
 		arg.GroupID,
 		arg.UserID,
-		arg.TeamNames,
+		arg.TeamIds,
 	)
 	var permission string
 	err := row.Scan(&permission)

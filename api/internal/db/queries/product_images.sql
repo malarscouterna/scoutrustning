@@ -6,7 +6,7 @@ RETURNING *;
 -- name: GetProductImage :one
 SELECT pi.*, u.name AS uploaded_by_name, g.name AS uploaded_by_group
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.id = @id;
 
@@ -14,7 +14,7 @@ WHERE pi.id = @id;
 -- Returns images matching the given file_ids, in order.
 SELECT pi.*, u.name AS uploaded_by_name, g.name AS uploaded_by_group
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.file_id = ANY(@ids::uuid[])
 ORDER BY array_position(@ids::uuid[], pi.file_id);
@@ -23,7 +23,7 @@ ORDER BY array_position(@ids::uuid[], pi.file_id);
 -- Returns original uploads (not references) that are shared or from the current group.
 SELECT pi.*, u.name AS uploaded_by_name, g.name AS uploaded_by_group
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.is_reference = false
     AND (pi.shared = true OR pi.group_id = @group_id)
@@ -56,7 +56,7 @@ SELECT pi.*, u.name AS uploaded_by_name, g.name AS uploaded_by_group,
     (SELECT COUNT(*) FROM product_images p2 WHERE p2.file_id = pi.file_id AND p2.group_id = pi.group_id) AS own_group_count,
     (SELECT COUNT(*) FROM product_images p3 WHERE p3.file_id = pi.file_id AND p3.group_id != pi.group_id) AS other_group_count
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.uploaded_by = @user_id AND pi.group_id = @group_id AND pi.is_reference = false
 ORDER BY pi.created_at DESC;

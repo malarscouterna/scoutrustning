@@ -28,12 +28,12 @@ RETURNING *;
 SELECT b.*, t.name AS team_name, u.name AS creator_name, u.picture AS creator_picture
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.id = @id AND b.group_id = @group_id;
 
 -- name: ListBookingsByUser :many
 -- Bookings the caller can see: their own, their teams', or ones shared with
--- them (directly or through a shared team).
+-- them (directly or through a shared team). Teams match by ID, never by name.
 SELECT b.*, t.name AS team_name, u.name AS creator_name,
     NOT EXISTS (
         SELECT 1 FROM booking_items bi
@@ -41,22 +41,17 @@ SELECT b.*, t.name AS team_name, u.name AS creator_name,
     ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.group_id = @group_id
     AND (
         b.created_by = @user_id
-        OR b.used_by_team_id = ANY(
-            SELECT tm.id FROM teams tm WHERE tm.group_id = @group_id AND tm.name = ANY(@team_names::text[])
-        )
+        OR b.used_by_team_id = ANY(@team_ids::uuid[])
         OR EXISTS (
             SELECT 1 FROM booking_shares bs
             WHERE bs.booking_id = b.id AND bs.group_id = b.group_id
                 AND (
                     bs.user_id = @user_id::text
-                    OR bs.team_id IN (
-                        SELECT tm.id FROM teams tm
-                        WHERE tm.group_id = @group_id AND tm.name = ANY(@team_names::text[])
-                    )
+                    OR bs.team_id = ANY(@team_ids::uuid[])
                 )
         )
     )
@@ -70,7 +65,7 @@ SELECT b.*, t.name AS team_name, u.name AS creator_name,
     ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.group_id = @group_id
 ORDER BY b.created_at DESC;
 
@@ -82,7 +77,7 @@ SELECT b.*, t.name AS team_name, u.name AS creator_name,
     ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.group_id = @group_id AND b.status = @status
 ORDER BY b.start_date;
 
@@ -240,7 +235,7 @@ RETURNING *;
 -- name: ListBookingEvents :many
 SELECT be.*, u.name AS actor_name, u.picture AS actor_picture
 FROM booking_events be
-JOIN users u ON be.actor_id = u.id
+JOIN users u ON be.actor_id = u.id AND u.group_id = be.group_id
 WHERE be.booking_id = @booking_id AND be.group_id = @group_id
 ORDER BY be.created_at ASC;
 
@@ -323,7 +318,7 @@ SELECT bi.id AS booking_item_id, bi.booking_id, b.start_date, b.end_date,
     b.created_by, u.name AS creator_name, u.picture AS creator_picture
 FROM booking_items bi
 JOIN bookings b ON bi.booking_id = b.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE bi.article_id = @article_id
     AND b.group_id = @group_id
     AND b.status IN ('draft', 'submitted', 'approved', 'confirmed')
@@ -366,7 +361,7 @@ JOIN bookings b ON bi.booking_id = b.id
 JOIN articles a ON bi.article_id = a.id
 JOIN booking_items holder_bi ON holder_bi.article_id = bi.article_id AND holder_bi.id != bi.id
 JOIN bookings holder_b ON holder_bi.booking_id = holder_b.id
-LEFT JOIN users holder_u ON holder_b.created_by = holder_u.id
+LEFT JOIN users holder_u ON holder_b.created_by = holder_u.id AND holder_u.group_id = holder_b.group_id
 WHERE b.id = @booking_id
     AND b.group_id = @group_id
     AND b.start_date <= CURRENT_DATE

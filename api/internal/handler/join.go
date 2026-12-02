@@ -33,7 +33,16 @@ func (h *JoinHandler) Routes() chi.Router {
 // page, so a prospective applicant knows who to ask about the service itself.
 // Empty string when ADMIN_EMAIL is not configured. Unauthenticated visitors
 // never reach this handler - the /join router still requires a ScoutID login.
+//
+// The platform contact is only for applicants with no registered group: a
+// mapped member already has their group's own contacts (GET
+// /group-settings/contacts) and must never see ADMIN_EMAIL.
 func (h *JoinHandler) Contact(w http.ResponseWriter, r *http.Request) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+	if claims.GroupID != "" {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	WriteJSON(w, http.StatusOK, map[string]string{"admin_email": h.AdminTo})
 }
 

@@ -227,7 +227,7 @@ SELECT
     ir.id, ir.group_id, ir.title, ir.description, ir.severity, ir.status, ir.reporter_id, ir.booking_id, ir.created_at, ir.updated_at,
     u.name AS reporter_name
 FROM issue_reports ir
-JOIN users u ON ir.reporter_id = u.id
+JOIN users u ON ir.reporter_id = u.id AND u.group_id = ir.group_id
 WHERE ir.id = $1 AND ir.group_id = $2
 `
 
@@ -497,7 +497,7 @@ SELECT
     ia.assigned_at,
     u.name AS user_name
 FROM issue_assignees ia
-JOIN users u ON ia.user_id = u.id
+JOIN users u ON ia.user_id = u.id AND u.group_id = ia.group_id
 WHERE ia.issue_id = $1 AND ia.group_id = $2
 ORDER BY u.name, ia.user_id
 `
@@ -540,7 +540,7 @@ SELECT
     ia.assigned_at,
     u.name AS user_name
 FROM issue_assignees ia
-JOIN users u ON ia.user_id = u.id
+JOIN users u ON ia.user_id = u.id AND u.group_id = ia.group_id
 WHERE ia.issue_id = ANY($1::uuid[]) AND ia.group_id = $2
 ORDER BY ia.issue_id, u.name, ia.user_id
 `
@@ -587,7 +587,7 @@ SELECT
     ie.id, ie.issue_id, ie.group_id, ie.actor_id, ie.event_type, ie.description, ie.metadata, ie.created_at,
     u.name AS actor_name
 FROM issue_events ie
-JOIN users u ON ie.actor_id = u.id
+JOIN users u ON ie.actor_id = u.id AND u.group_id = ie.group_id
 WHERE ie.issue_id = $1 AND ie.group_id = $2
 ORDER BY ie.created_at ASC
 `
@@ -662,7 +662,7 @@ SELECT
         ELSE false
     END AS is_mine
 FROM issue_reports ir
-JOIN users u ON ir.reporter_id = u.id
+JOIN users u ON ir.reporter_id = u.id AND u.group_id = ir.group_id
 WHERE ir.group_id = $3
     AND (COALESCE(array_length($4::text[], 1), 0) = 0 OR ir.status = ANY($4::text[]))
     AND (COALESCE(array_length($5::text[], 1), 0) = 0 OR ir.severity = ANY($5::text[]))
@@ -684,7 +684,7 @@ WHERE ir.group_id = $3
         OR EXISTS (
             SELECT 1
             FROM issue_assignees sa
-            JOIN users su ON sa.user_id = su.id
+            JOIN users su ON sa.user_id = su.id AND su.group_id = sa.group_id
             WHERE sa.issue_id = ir.id
               AND sa.group_id = $3
               AND strpos(lower(su.name), lower($6)) > 0

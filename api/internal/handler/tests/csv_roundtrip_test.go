@@ -193,7 +193,7 @@ func csvTestConfirm(t *testing.T, client *testutil.TestClient, body map[string]a
 	return resp, result
 }
 
-func csvTestExportRows(t *testing.T, client *testutil.TestClient) ([]string, [][]string) {
+func csvTestExportBytes(t *testing.T, client *testutil.TestClient) []byte {
 	t.Helper()
 	resp, err := client.Get("/api/v1/articles/export.csv")
 	if err != nil {
@@ -210,7 +210,21 @@ func csvTestExportRows(t *testing.T, client *testutil.TestClient) ([]string, [][
 	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, "attachment") {
 		t.Errorf("expected attachment disposition, got %q", cd)
 	}
-	raw, _ := io.ReadAll(resp.Body)
+	return csvTestReadAll(t, resp.Body)
+}
+
+func csvTestReadAll(t *testing.T, r io.Reader) []byte {
+	t.Helper()
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func csvTestExportRows(t *testing.T, client *testutil.TestClient) ([]string, [][]string) {
+	t.Helper()
+	raw := csvTestExportBytes(t, client)
 	raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
 	records, err := csv.NewReader(bytes.NewReader(raw)).ReadAll()
 	if err != nil {
@@ -220,6 +234,16 @@ func csvTestExportRows(t *testing.T, client *testutil.TestClient) ([]string, [][
 		t.Fatal("export returned no rows")
 	}
 	return records[0], records[1:]
+}
+
+func csvTestCountCategoriesByName(t *testing.T, env *testutil.TestEnv, name string) int {
+	t.Helper()
+	var count int
+	if err := env.Pool.QueryRow(context.Background(),
+		`SELECT COUNT(*) FROM categories WHERE group_id = '766' AND lower(name) = lower($1)`, name).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count
 }
 
 func csvTestRecordByCommonName(t *testing.T, header []string, rows [][]string, commonName string) []string {
@@ -859,4 +883,295 @@ func TestArticleCSVImportConfirm(t *testing.T) {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
 		}
 	})
+}
+
+// TestArticleCSVExportBOMReimport feeds the exact export bytes (including the
+// UTF-8 BOM) back into preview. Without BOM stripping the first header cell
+// becomes "\ufeffcommercial_name", silently dropping commercial_name and
+// turning rows into common_name_missing errors.
+func TestArticleCSVExportBOMReimport(t *testing.T) {
+	env := csvTestEnv(t)
+	manager := env.ClientAs("manager-equipment")
+
+	catID := csvTestCreateCategory(t, env, "Sova")
+	locID := csvTestLocationID(t, manager, "Hajkförrådet")
+	csvTestCreateArticle(t, manager, map[string]any{
+		"commercial_name":      "Sibley",
+		"common_name":          "Sibley 1",
+		"category_id":          catID,
+		"location_id":          locID,
+		"individually_tracked": true,
+		"description":          "Stort tält",
+	})
+
+	raw := csvTestExportBytes(t, manager)
+	if !bytes.HasPrefix(raw, []byte{0xEF, 0xBB, 0xBF}) {
+		t.Fatal("export must start with a UTF-8 BOM")
+	}
+
+	preview := csvTestPreview(t, env, string(raw))
+	if len(preview.Rows) != 1 {
+		t.Fatalf("expected 1 preview row from the export, got %d", len(preview.Rows))
+	}
+	row := preview.Rows[0]
+	if row.Status == "error" {
+		t.Fatalf("exported row failed to re-import: %q", row.Error)
+	}
+	if row.Fields.CommercialName != "Sibley" {
+		t.Errorf("BOM broke commercial_name: expected %q, got %q", "Sibley", row.Fields.CommercialName)
+	}
+	if row.Fields.CommonName != "Sibley 1" {
+		t.Errorf("expected common_name %q, got %q", "Sibley 1", row.Fields.CommonName)
+	}
+	if row.Status != "duplicate" {
+		t.Errorf("expected duplicate status for a re-imported export, got %q", row.Status)
+	}
+
+	// The create path must preserve commercial_name too.
+	resp, result := csvTestConfirm(t, manager, map[string]any{"rows": []map[string]any{{
+		"row_number": row.RowNumber,
+		"action":     "create",
+		"fields":     row.Fields,
+	}}})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 confirm, got %d: %v", resp.StatusCode, result)
+	}
+
+	articles := csvTestFindArticles(t, manager, "Sibley")
+	if len(articles) != 2 {
+		t.Fatalf("expected 2 Sibley articles after create, got %d", len(articles))
+	}
+	for _, a := range articles {
+		if a["commercial_name"] != "Sibley" {
+			t.Errorf("expected commercial_name Sibley on re-imported article, got %v", a["commercial_name"])
+		}
+	}
+}
+
+// TestArticleCSVImportCategoryCaseInsensitive ensures a differently-cased tag
+// resolves to the stored category instead of creating a duplicate, and that
+// preview does not report it as a change.
+func TestArticleCSVImportCategoryCaseInsensitive(t *testing.T) {
+	env := csvTestEnv(t)
+	manager := env.ClientAs("manager-equipment")
+
+	catID := csvTestCreateCategory(t, env, "Mat")
+	locID := csvTestLocationID(t, manager, "Hajkförrådet")
+	csvTestCreateArticle(t, manager, map[string]any{
+		"commercial_name": "Stormkök",
+		"common_name":     "Stormkök 1",
+		"category_id":     catID,
+		"location_id":     locID,
+		"description":     "old",
+	})
+
+	header := "commercial_name,common_name,count,description,instructions,manager_notes,location,place,tags,requires_approval,individually_tracked\n"
+	preview := csvTestPreview(t, env, header+
+		"Stormkök,Stormkök 1,1,new description,,,Hajkförrådet,,MAT,none,false\n")
+
+	if len(preview.Rows) != 1 {
+		t.Fatalf("expected 1 preview row, got %d", len(preview.Rows))
+	}
+	dup := preview.Rows[0]
+	if dup.Status != "duplicate" {
+		t.Fatalf("expected duplicate status, got %q", dup.Status)
+	}
+	if dup.Duplicate == nil {
+		t.Fatal("expected duplicate details")
+	}
+	for _, f := range dup.Duplicate.ChangedFields {
+		switch f {
+		case "category":
+			t.Error("MAT against a stored Mat must not be reported as a category change")
+		case "location":
+			t.Error("location is the duplicate key and must never appear in changed_fields")
+		}
+	}
+
+	resp, result := csvTestConfirm(t, manager, map[string]any{"rows": []map[string]any{{
+		"row_number":           dup.RowNumber,
+		"action":               "update",
+		"fields":               dup.Fields,
+		"duplicate_article_id": dup.Duplicate.ArticleID,
+	}}})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 confirm, got %d: %v", resp.StatusCode, result)
+	}
+
+	if n := csvTestCountCategoriesByName(t, env, "Mat"); n != 1 {
+		t.Errorf("expected exactly one Mat category after update, got %d", n)
+	}
+	matches := csvTestFindArticles(t, manager, "Stormkök")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 Stormkök article, got %d", len(matches))
+	}
+	if matches[0]["category_name"] != "Mat" {
+		t.Errorf("expected article to keep the stored category name Mat, got %v", matches[0]["category_name"])
+	}
+
+	// Creating a new row with the same differently-cased tag must reuse the
+	// existing category rather than create a second one.
+	resp, result = csvTestConfirm(t, manager, map[string]any{"rows": []map[string]any{{
+		"row_number": 2,
+		"action":     "create",
+		"fields": map[string]any{
+			"commercial_name":      "Nytt",
+			"common_name":          "Nytt 1",
+			"count":                1,
+			"location":             "Hajkförrådet",
+			"tags":                 "MAT",
+			"requires_approval":    "none",
+			"individually_tracked": true,
+		},
+	}}})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 confirm, got %d: %v", resp.StatusCode, result)
+	}
+	if n := csvTestCountCategoriesByName(t, env, "Mat"); n != 1 {
+		t.Errorf("create with tag MAT must not duplicate the Mat category, got %d", n)
+	}
+	created := csvTestFindArticles(t, manager, "Nytt")
+	if len(created) != 1 {
+		t.Fatalf("expected 1 Nytt article, got %d", len(created))
+	}
+	if created[0]["category_name"] != "Mat" {
+		t.Errorf("expected new article in category Mat, got %v", created[0]["category_name"])
+	}
+
+	// Export -> preview must report no category change either.
+	exportPreview := csvTestPreview(t, env, string(csvTestExportBytes(t, manager)))
+	for _, row := range exportPreview.Rows {
+		if row.Duplicate == nil {
+			continue
+		}
+		for _, f := range row.Duplicate.ChangedFields {
+			if f == "category" {
+				t.Errorf("row %d: export round-trip reported a category change", row.RowNumber)
+			}
+		}
+	}
+}
+
+// TestArticleCSVImportIndividuallyTrackedMismatch ensures the tracking mode is
+// surfaced in preview and rejected on update instead of being silently ignored.
+func TestArticleCSVImportIndividuallyTrackedMismatch(t *testing.T) {
+	env := csvTestEnv(t)
+	manager := env.ClientAs("manager-equipment")
+
+	catID := csvTestCreateCategory(t, env, "Sova")
+	locID := csvTestLocationID(t, manager, "Hajkförrådet")
+	csvTestCreateArticle(t, manager, map[string]any{
+		"commercial_name":      "Sibley",
+		"common_name":          "Sibley 1",
+		"category_id":          catID,
+		"location_id":          locID,
+		"individually_tracked": true,
+		"description":          "old",
+	})
+
+	header := "commercial_name,common_name,count,description,instructions,manager_notes,location,place,tags,requires_approval,individually_tracked\n"
+	preview := csvTestPreview(t, env, header+
+		"Sibley,Sibley 1,1,new,,,Hajkförrådet,,Sova,none,false\n")
+
+	if len(preview.Rows) != 1 || preview.Rows[0].Status != "duplicate" {
+		t.Fatalf("expected 1 duplicate preview row, got %+v", preview.Rows)
+	}
+	dup := preview.Rows[0]
+	found := false
+	for _, f := range dup.Duplicate.ChangedFields {
+		if f == "individually_tracked" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected individually_tracked in changed_fields, got %v", dup.Duplicate.ChangedFields)
+	}
+
+	resp, result := csvTestConfirm(t, manager, map[string]any{"rows": []map[string]any{{
+		"row_number":           dup.RowNumber,
+		"action":               "update",
+		"fields":               dup.Fields,
+		"duplicate_article_id": dup.Duplicate.ArticleID,
+	}}})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %v", resp.StatusCode, result)
+	}
+	if result["error"] != "individually_tracked_mismatch" {
+		t.Errorf("expected error key individually_tracked_mismatch, got %v", result["error"])
+	}
+	if got := int(result["row_number"].(float64)); got != dup.RowNumber {
+		t.Errorf("expected row_number %d, got %d", dup.RowNumber, got)
+	}
+
+	matches := csvTestFindArticles(t, manager, "Sibley")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 Sibley article, got %d", len(matches))
+	}
+	if matches[0]["individually_tracked"] != true {
+		t.Errorf("tracking mode must not change, got %v", matches[0]["individually_tracked"])
+	}
+}
+
+// TestArticleCSVImportConfirmSkipSkipsValidation ensures a skip row with
+// invalid values cannot abort an otherwise valid import.
+func TestArticleCSVImportConfirmSkipSkipsValidation(t *testing.T) {
+	env := csvTestEnv(t)
+	manager := env.ClientAs("manager-equipment")
+
+	body := map[string]any{"rows": []map[string]any{
+		{
+			"row_number": 2,
+			"action":     "create",
+			"fields": map[string]any{
+				"commercial_name":      "Skapad",
+				"common_name":          "Skapad 1",
+				"count":                1,
+				"location":             "Hajkförrådet",
+				"tags":                 "Mat",
+				"requires_approval":    "none",
+				"individually_tracked": true,
+			},
+		},
+		{
+			// A craftable skip row: invalid approval level and an empty
+			// location/count must be ignored because nothing is applied.
+			"row_number": 3,
+			"action":     "skip",
+			"fields": map[string]any{
+				"commercial_name":   "Hoppa",
+				"common_name":       "Hoppa 1",
+				"count":             0,
+				"location":          "",
+				"tags":              "",
+				"requires_approval": "inte-giltigt",
+			},
+		},
+	}}
+
+	resp, result := csvTestConfirm(t, manager, body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %v", resp.StatusCode, result)
+	}
+	if got := int(result["created"].(float64)); got != 1 {
+		t.Errorf("expected created 1, got %d", got)
+	}
+	if got := int(result["skipped"].(float64)); got != 1 {
+		t.Errorf("expected skipped 1, got %d", got)
+	}
+
+	matches := csvTestFindArticles(t, manager, "Skapad")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 created article, got %d", len(matches))
+	}
+
+	// An unknown action is still rejected.
+	body["rows"] = []map[string]any{{
+		"row_number": 4,
+		"action":     "explode",
+		"fields":     map[string]any{"common_name": "Nope", "location": "Hajkförrådet", "requires_approval": "none"},
+	}}
+	resp, result = csvTestConfirm(t, manager, body)
+	if resp.StatusCode != http.StatusBadRequest || result["error"] != "invalid_action" {
+		t.Fatalf("expected invalid_action 400, got %d: %v", resp.StatusCode, result)
+	}
 }

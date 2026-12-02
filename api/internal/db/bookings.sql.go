@@ -509,7 +509,7 @@ SELECT bi.id AS booking_item_id, bi.booking_id, b.start_date, b.end_date,
     b.created_by, u.name AS creator_name, u.picture AS creator_picture
 FROM booking_items bi
 JOIN bookings b ON bi.booking_id = b.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE bi.article_id = $1
     AND b.group_id = $2
     AND b.status IN ('draft', 'submitted', 'approved', 'confirmed')
@@ -689,7 +689,7 @@ JOIN bookings b ON bi.booking_id = b.id
 JOIN articles a ON bi.article_id = a.id
 JOIN booking_items holder_bi ON holder_bi.article_id = bi.article_id AND holder_bi.id != bi.id
 JOIN bookings holder_b ON holder_bi.booking_id = holder_b.id
-LEFT JOIN users holder_u ON holder_b.created_by = holder_u.id
+LEFT JOIN users holder_u ON holder_b.created_by = holder_u.id AND holder_u.group_id = holder_b.group_id
 WHERE b.id = $1
     AND b.group_id = $2
     AND b.start_date <= CURRENT_DATE
@@ -754,7 +754,7 @@ const getBooking = `-- name: GetBooking :one
 SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.used_by_external_contact, b.status, b.start_date, b.end_date, b.title, b.created_at, b.updated_at, t.name AS team_name, u.name AS creator_name, u.picture AS creator_picture
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.id = $1 AND b.group_id = $2
 `
 
@@ -1040,7 +1040,7 @@ SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.
     ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.group_id = $1
 ORDER BY b.created_at DESC
 `
@@ -1102,7 +1102,7 @@ func (q *Queries) ListAllBookings(ctx context.Context, groupID string) ([]ListAl
 const listBookingEvents = `-- name: ListBookingEvents :many
 SELECT be.id, be.group_id, be.booking_id, be.actor_id, be.event_type, be.message, be.metadata, be.created_at, u.name AS actor_name, u.picture AS actor_picture
 FROM booking_events be
-JOIN users u ON be.actor_id = u.id
+JOIN users u ON be.actor_id = u.id AND u.group_id = be.group_id
 WHERE be.booking_id = $1 AND be.group_id = $2
 ORDER BY be.created_at ASC
 `
@@ -1296,7 +1296,7 @@ SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.
     ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.group_id = $1 AND b.status = $2
 ORDER BY b.start_date
 `
@@ -1368,22 +1368,17 @@ SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.
     ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
-LEFT JOIN users u ON b.created_by = u.id
+LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE b.group_id = $1
     AND (
         b.created_by = $2
-        OR b.used_by_team_id = ANY(
-            SELECT tm.id FROM teams tm WHERE tm.group_id = $1 AND tm.name = ANY($3::text[])
-        )
+        OR b.used_by_team_id = ANY($3::uuid[])
         OR EXISTS (
             SELECT 1 FROM booking_shares bs
             WHERE bs.booking_id = b.id AND bs.group_id = b.group_id
                 AND (
                     bs.user_id = $2::text
-                    OR bs.team_id IN (
-                        SELECT tm.id FROM teams tm
-                        WHERE tm.group_id = $1 AND tm.name = ANY($3::text[])
-                    )
+                    OR bs.team_id = ANY($3::uuid[])
                 )
         )
     )
@@ -1391,9 +1386,9 @@ ORDER BY b.created_at DESC
 `
 
 type ListBookingsByUserParams struct {
-	GroupID   string   `json:"group_id"`
-	UserID    string   `json:"user_id"`
-	TeamNames []string `json:"team_names"`
+	GroupID string        `json:"group_id"`
+	UserID  string        `json:"user_id"`
+	TeamIds []pgtype.UUID `json:"team_ids"`
 }
 
 type ListBookingsByUserRow struct {
@@ -1415,9 +1410,9 @@ type ListBookingsByUserRow struct {
 }
 
 // Bookings the caller can see: their own, their teams', or ones shared with
-// them (directly or through a shared team).
+// them (directly or through a shared team). Teams match by ID, never by name.
 func (q *Queries) ListBookingsByUser(ctx context.Context, arg ListBookingsByUserParams) ([]ListBookingsByUserRow, error) {
-	rows, err := q.db.Query(ctx, listBookingsByUser, arg.GroupID, arg.UserID, arg.TeamNames)
+	rows, err := q.db.Query(ctx, listBookingsByUser, arg.GroupID, arg.UserID, arg.TeamIds)
 	if err != nil {
 		return nil, err
 	}

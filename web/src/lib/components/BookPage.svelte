@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { createApiClient, type Booking, type BookingItem, type Team, ApiError } from '#lib/api/client.ts';
+	import {
+		createApiClient,
+		type Booking,
+		type BookingCallerAccess,
+		type BookingItem,
+		type Team,
+		ApiError
+	} from '#lib/api/client.ts';
 	import { isManager as isManagerUser, canBookPersonal } from '#lib/user.ts';
 	import { articleRemovalPriority } from '#lib/articles.ts';
 	import { page } from '$app/state';
@@ -19,6 +26,8 @@
 				booking: Booking;
 				items: BookingItem[];
 				archive_deadline: string | null;
+				caller_access: BookingCallerAccess;
+				can_manage_shares: boolean;
 			} | null;
 		};
 	}
@@ -119,8 +128,21 @@
 	let conflictingIds = $state<Set<string>>(new Set());
 	let hasConflicts = $derived(conflictingIds.size > 0);
 
+	// Ownership never moves: only the owner, the booking's primary team and
+	// equipment managers may change who the booking is for or cancel it. A
+	// share with the edit permission can change title/dates/items only.
+	let callerAccess = $derived(data.existing?.caller_access ?? '');
+	let canManageBooking = $derived(
+		(data.existing?.can_manage_shares ?? false) ||
+			callerAccess === 'owner' ||
+			callerAccess === 'manager'
+	);
+
 	let cancellable = $derived(
-		['draft', 'submitted', 'approved', 'confirmed', 'rejected'].includes(data.existing?.booking.status ?? '')
+		canManageBooking &&
+			['draft', 'submitted', 'approved', 'confirmed', 'rejected'].includes(
+				data.existing?.booking.status ?? ''
+			)
 	);
 
 	// Auto-archive countdown (docs/implementation/pre-release.md "Booking auto-archive setting") - shown
@@ -434,32 +456,34 @@
 				<span class="text-sm">{m.page_book_title()}</span>
 				<input type="text" bind:value={title} placeholder={m.page_book_title_placeholder()} class="border rounded px-3 py-2" />
 			</label>
-			<label class="flex flex-col gap-1 col-span-2">
-				<span class="text-sm">{m.page_book_booked_for()}</span>
+			{#if canManageBooking}
+				<label class="flex flex-col gap-1 col-span-2">
+					<span class="text-sm">{m.page_book_booked_for()}</span>
 
-				<select
-					bind:value={selectedUnit}
-					class="border rounded px-3 py-2"
-				>
-					{#each userTeams.filter((u) => myTeamSet.has(u.name)) as unit (unit.id)}
-						<option value={unit.id}>
-							{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})
-						</option>
-					{/each}
-					{#if canPersonal}
-						<option value="">{m.page_book_personal()}</option>
-					{/if}
-					{#if isManager}
-						{@const otherTeams = userTeams.filter((u) => !myTeamSet.has(u.name))}
-						{#if otherTeams.length > 0}
-							<option disabled>───</option>
-							{#each otherTeams as unit (unit.id)}
-								<option value={unit.id}>{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})</option>
-							{/each}
+					<select
+						bind:value={selectedUnit}
+						class="border rounded px-3 py-2"
+					>
+						{#each userTeams.filter((u) => myTeamSet.has(u.name)) as unit (unit.id)}
+							<option value={unit.id}>
+								{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})
+							</option>
+						{/each}
+						{#if canPersonal}
+							<option value="">{m.page_book_personal()}</option>
 						{/if}
-					{/if}
-				</select>
-			</label>
+						{#if isManager}
+							{@const otherTeams = userTeams.filter((u) => !myTeamSet.has(u.name))}
+							{#if otherTeams.length > 0}
+								<option disabled>───</option>
+								{#each otherTeams as unit (unit.id)}
+									<option value={unit.id}>{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})</option>
+								{/each}
+							{/if}
+						{/if}
+					</select>
+				</label>
+			{/if}
 		</div>
 
 		<div class="flex gap-2 mb-6">

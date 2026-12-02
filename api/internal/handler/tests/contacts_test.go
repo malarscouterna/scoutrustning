@@ -163,6 +163,40 @@ func TestManagerContacts(t *testing.T) {
 	})
 }
 
+func TestManagerContactsDemoMode(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	env.V1(func(r chi.Router) {
+		r.Mount("/group-settings", (&handler.GroupSettingsHandler{
+			Q:          env.Queries,
+			Pool:       env.Pool,
+			Perms:      handler.NewPermissionCache(env.Queries),
+			DemoMode:   true,
+			PersonaIDs: map[string]bool{"3000002": true},
+		}).Routes())
+	})
+	seedContactUsers(t, env)
+
+	resp, err := env.ClientAs("leader-yggdrasil").Get("/api/v1/group-settings/contacts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := expectStatus(t, resp, http.StatusOK)
+
+	var contacts contactsResponse
+	if err := json.Unmarshal(body, &contacts); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3000004 is a manager but not a persona, so demo mode must hide them.
+	if len(contacts.People) != 1 || contacts.People[0].ID != "3000002" {
+		t.Errorf("expected only the persona contact, got %s", body)
+	}
+	// Teams are not filtered by the persona allowlist.
+	if len(contacts.Teams) != 1 || contacts.Teams[0].Name != "Utrustningsgruppen" {
+		t.Errorf("expected manager team unaffected, got %s", body)
+	}
+}
+
 func TestGroupSettingsAdminEmail(t *testing.T) {
 	const adminEmail = "admin@system.example"
 
@@ -269,6 +303,23 @@ func TestJoinContact(t *testing.T) {
 		if got["admin_email"] != "" {
 			t.Errorf("admin_email = %q, want empty", got["admin_email"])
 		}
+	})
+
+	t.Run("mapped member is forbidden", func(t *testing.T) {
+		// A member with a registered group already has their own group contacts;
+		// the platform address is for applicants only.
+		mapped := env.ClientWithClaims(auth.Claims{
+			MemberID:  "3000005",
+			GroupID:   "766",
+			Name:      "Hanna Yggdrasil",
+			Email:     "hanna@example.com",
+			MaxAccess: auth.AccessBook,
+		})
+		resp, err := mapped.Get("/api/v1/join/contact")
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusForbidden)
 	})
 
 	t.Run("unauthenticated request is rejected", func(t *testing.T) {
