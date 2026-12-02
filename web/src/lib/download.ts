@@ -18,10 +18,9 @@ export function toCsv(rows: string[][]): string {
 		.join('\r\n')}\r\n`;
 }
 
-export function downloadTextFile(filename: string, text: string, mimeType: string): void {
+export function downloadBlob(filename: string, blob: Blob): void {
 	if (typeof document === 'undefined') return;
 
-	const blob = new Blob([text], { type: mimeType });
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement('a');
 	link.href = url;
@@ -30,6 +29,10 @@ export function downloadTextFile(filename: string, text: string, mimeType: strin
 	link.click();
 	link.remove();
 	setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function downloadTextFile(filename: string, text: string, mimeType: string): void {
+	downloadBlob(filename, new Blob([text], { type: mimeType }));
 }
 
 export function sanitizeFileName(value: string): string {

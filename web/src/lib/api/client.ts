@@ -389,6 +389,62 @@ export interface SharedImage {
 	created_at: string;
 }
 
+/** How the preview classified one CSV row. */
+export type ImportRowStatus = 'new' | 'duplicate' | 'error';
+
+/** What to do with a row on confirm. */
+export type ImportAction = 'create' | 'update' | 'skip';
+
+/** Normalized CSV row fields. Preview returns them and confirm sends them back. */
+export interface ImportFields {
+	commercial_name: string;
+	common_name: string;
+	count: number;
+	description: string;
+	instructions: string;
+	manager_notes: string;
+	location: string;
+	place: string;
+	tags: string;
+	requires_approval: string;
+	individually_tracked: boolean;
+}
+
+export interface ImportPreviewDuplicate {
+	article_id: string;
+	common_name: string;
+	location: string;
+	existing_count: number;
+	changed_fields: string[];
+}
+
+export interface ImportPreviewRow {
+	row_number: number;
+	fields: ImportFields;
+	status: ImportRowStatus;
+	count: number;
+	duplicate?: ImportPreviewDuplicate;
+	error?: string;
+}
+
+export interface ImportPreviewResponse {
+	rows: ImportPreviewRow[];
+}
+
+export interface ImportConfirmRow {
+	row_number: number;
+	action: ImportAction;
+	fields: ImportFields;
+	duplicate_article_id?: string | null;
+}
+
+export interface ImportConfirmResponse {
+	created: number;
+	updated: number;
+	skipped: number;
+	units_added: number;
+}
+
 interface FetchOptions {
 	fetch?: typeof globalThis.fetch;
 }
@@ -626,22 +682,34 @@ updateLanguage: (language: string | null) =>
 		convertTracking: (id: string, individually_tracked: boolean) =>
 			requestMut<{ converted: number }>(`/articles/${id}/convert-tracking`, 'POST', { individually_tracked }, opts),
 
-		// CSV import
-		importArticles: async (file: File, mode: 'preview' | 'confirmed' = 'preview', duplicateAction?: string) => {
+		// CSV round-trip: import-compatible export, preview, and confirm
+		exportArticlesCsv: async (): Promise<Blob> => {
+			const f = opts.fetch ?? globalThis.fetch;
+			const res = await f(`${API_BASE}/articles/export.csv`);
+			if (!res.ok) {
+				const b = await res.json().catch(() => ({}));
+				throw new ApiError(b.error || res.statusText, res.status, b);
+			}
+			return res.blob();
+		},
+
+		previewArticleImport: async (file: File): Promise<ImportPreviewResponse> => {
 			const f = opts.fetch ?? globalThis.fetch;
 			const formData = new FormData();
 			formData.append('file', file);
-			if (duplicateAction) formData.append('duplicate_action', duplicateAction);
-			const res = await f(`${API_BASE}/articles/import?mode=${mode}`, {
+			const res = await f(`${API_BASE}/articles/import/preview`, {
 				method: 'POST',
 				body: formData
 			});
 			if (!res.ok) {
 				const b = await res.json().catch(() => ({}));
-				throw new Error(b.error || res.statusText);
+				throw new ApiError(b.error || res.statusText, res.status, b);
 			}
-			return res.json();
+			return res.json() as Promise<ImportPreviewResponse>;
 		},
+
+		confirmArticleImport: (rows: ImportConfirmRow[]) =>
+			requestMut<ImportConfirmResponse>('/articles/import/confirm', 'POST', { rows }, opts),
 
 		uploadGroupLogo: async (file: File) => {
 			const f = opts.fetch ?? globalThis.fetch;
