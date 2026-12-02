@@ -16,6 +16,16 @@ WHERE group_id = @group_id
   AND (cardinality(@access_levels::text[]) = 0 OR max_access_level = ANY(@access_levels::text[]))
 ORDER BY name;
 
+-- name: SearchUsers :many
+-- Participant picker for collaborative bookings: group-scoped, caller excluded,
+-- name-only match, and deliberately no email in the result.
+SELECT id, name, picture FROM users
+WHERE group_id = @group_id
+    AND id != @exclude_id
+    AND name ILIKE '%' || @query::text || '%'
+ORDER BY name
+LIMIT 20;
+
 -- name: GetUser :one
 SELECT id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture FROM users
 WHERE id = @id AND group_id = @group_id;

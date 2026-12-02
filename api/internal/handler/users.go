@@ -20,8 +20,49 @@ type UserHandler struct {
 func (h *UserHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.List)
+	r.Get("/search", h.Search)
 	r.Get("/{id}", h.Get)
 	return r
+}
+
+// Search returns a name-only participant picker for collaborative bookings.
+// Any member with at least book access may use it; emails are never returned.
+func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+	if !auth.AccessAtLeast(claims.MaxAccess, auth.AccessBook) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	result := []map[string]any{}
+	if query != "" {
+		users, err := h.Q.SearchUsers(r.Context(), db.SearchUsersParams{
+			GroupID:   claims.GroupID,
+			ExcludeID: claims.MemberID,
+			Query:     query,
+		})
+		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		for _, u := range users {
+			if h.DemoMode && !h.PersonaIDs[u.ID] {
+				continue
+			}
+			var picture *string
+			if u.Picture.Valid {
+				p := u.Picture.String
+				picture = &p
+			}
+			result = append(result, map[string]any{
+				"id":      u.ID,
+				"name":    u.Name,
+				"picture": picture,
+			})
+		}
+	}
+	WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {

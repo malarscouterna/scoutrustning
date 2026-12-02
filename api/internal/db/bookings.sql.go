@@ -1034,7 +1034,11 @@ SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.
     NOT EXISTS (
         SELECT 1 FROM booking_items bi
         WHERE bi.booking_id = b.id AND bi.group_id = b.group_id AND bi.pickup_status IS NULL
-    ) AS all_picked_up
+    ) AS all_picked_up,
+    (
+        SELECT count(*) FROM booking_participants bp
+        WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
+    ) AS participant_count
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 LEFT JOIN users u ON b.created_by = u.id
@@ -1058,6 +1062,7 @@ type ListAllBookingsRow struct {
 	TeamName              pgtype.Text        `json:"team_name"`
 	CreatorName           pgtype.Text        `json:"creator_name"`
 	AllPickedUp           bool               `json:"all_picked_up"`
+	ParticipantCount      int64              `json:"participant_count"`
 }
 
 func (q *Queries) ListAllBookings(ctx context.Context, groupID string) ([]ListAllBookingsRow, error) {
@@ -1085,6 +1090,7 @@ func (q *Queries) ListAllBookings(ctx context.Context, groupID string) ([]ListAl
 			&i.TeamName,
 			&i.CreatorName,
 			&i.AllPickedUp,
+			&i.ParticipantCount,
 		); err != nil {
 			return nil, err
 		}
@@ -1290,7 +1296,11 @@ SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.
     NOT EXISTS (
         SELECT 1 FROM booking_items bi
         WHERE bi.booking_id = b.id AND bi.group_id = b.group_id AND bi.pickup_status IS NULL
-    ) AS all_picked_up
+    ) AS all_picked_up,
+    (
+        SELECT count(*) FROM booking_participants bp
+        WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
+    ) AS participant_count
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 LEFT JOIN users u ON b.created_by = u.id
@@ -1319,6 +1329,7 @@ type ListBookingsByStatusRow struct {
 	TeamName              pgtype.Text        `json:"team_name"`
 	CreatorName           pgtype.Text        `json:"creator_name"`
 	AllPickedUp           bool               `json:"all_picked_up"`
+	ParticipantCount      int64              `json:"participant_count"`
 }
 
 func (q *Queries) ListBookingsByStatus(ctx context.Context, arg ListBookingsByStatusParams) ([]ListBookingsByStatusRow, error) {
@@ -1346,6 +1357,7 @@ func (q *Queries) ListBookingsByStatus(ctx context.Context, arg ListBookingsBySt
 			&i.TeamName,
 			&i.CreatorName,
 			&i.AllPickedUp,
+			&i.ParticipantCount,
 		); err != nil {
 			return nil, err
 		}
@@ -1362,21 +1374,51 @@ SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.
     NOT EXISTS (
         SELECT 1 FROM booking_items bi
         WHERE bi.booking_id = b.id AND bi.group_id = b.group_id AND bi.pickup_status IS NULL
-    ) AS all_picked_up
+    ) AS all_picked_up,
+    (
+        EXISTS (
+            SELECT 1 FROM booking_participants bp
+            WHERE bp.booking_id = b.id AND bp.group_id = b.group_id AND bp.user_id = $1::text
+        )
+        OR EXISTS (
+            SELECT 1 FROM booking_participants bp
+            JOIN teams pt ON pt.id = bp.team_id AND pt.group_id = bp.group_id
+            WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
+                AND pt.name = ANY($2::text[])
+        )
+    )::boolean AS is_participant,
+    (
+        SELECT count(*) FROM booking_participants bp
+        WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
+    ) AS participant_count
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 LEFT JOIN users u ON b.created_by = u.id
-WHERE b.group_id = $1
-    AND (b.created_by = $2 OR b.used_by_team_id = ANY(
-        SELECT tm.id FROM teams tm WHERE tm.group_id = $1 AND tm.name = ANY($3::text[])
-    ))
+WHERE b.group_id = $3
+    AND (
+        b.created_by = $1
+        OR b.used_by_team_id = ANY(
+            SELECT tm.id FROM teams tm WHERE tm.group_id = $3 AND tm.name = ANY($2::text[])
+        )
+        OR EXISTS (
+            SELECT 1 FROM booking_participants bp
+            WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
+                AND (
+                    bp.user_id = $1::text
+                    OR bp.team_id IN (
+                        SELECT tm.id FROM teams tm
+                        WHERE tm.group_id = $3 AND tm.name = ANY($2::text[])
+                    )
+                )
+        )
+    )
 ORDER BY b.created_at DESC
 `
 
 type ListBookingsByUserParams struct {
-	GroupID   string   `json:"group_id"`
 	UserID    string   `json:"user_id"`
 	TeamNames []string `json:"team_names"`
+	GroupID   string   `json:"group_id"`
 }
 
 type ListBookingsByUserRow struct {
@@ -1395,10 +1437,15 @@ type ListBookingsByUserRow struct {
 	TeamName              pgtype.Text        `json:"team_name"`
 	CreatorName           pgtype.Text        `json:"creator_name"`
 	AllPickedUp           bool               `json:"all_picked_up"`
+	IsParticipant         bool               `json:"is_participant"`
+	ParticipantCount      int64              `json:"participant_count"`
 }
 
+// Bookings the caller can see: their own, their teams', or ones they are a
+// participant on (directly or through a participating team). is_participant
+// reflects only the explicit participant table, not owner/team access.
 func (q *Queries) ListBookingsByUser(ctx context.Context, arg ListBookingsByUserParams) ([]ListBookingsByUserRow, error) {
-	rows, err := q.db.Query(ctx, listBookingsByUser, arg.GroupID, arg.UserID, arg.TeamNames)
+	rows, err := q.db.Query(ctx, listBookingsByUser, arg.UserID, arg.TeamNames, arg.GroupID)
 	if err != nil {
 		return nil, err
 	}
@@ -1422,6 +1469,8 @@ func (q *Queries) ListBookingsByUser(ctx context.Context, arg ListBookingsByUser
 			&i.TeamName,
 			&i.CreatorName,
 			&i.AllPickedUp,
+			&i.IsParticipant,
+			&i.ParticipantCount,
 		); err != nil {
 			return nil, err
 		}

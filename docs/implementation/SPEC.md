@@ -89,6 +89,13 @@ A booking is a reservation of articles for a date range (day granularity), creat
 - Empty - personal booking, only the creator manages it.
 - Equipment managers can book for any unit, project, or external person.
 
+- **UPDATE (2026-12-02): Collaborative bookings.** A booking can now also have explicit participants (`booking_participants`), each a user or a whole team with role `editor` or `viewer`. Access is resolved at three levels:
+  - **View**: creator, equipment manager, primary-team member, or any participant (user row or member of a participating team).
+  - **Edit** (update, add/remove items, reopen, submit, pickup, finish pickup, item pickup/swap and return mutations): the view set plus participants with role `editor`.
+  - **Manage** (cancel, add/remove participants): creator, equipment manager, or primary-team member only - participants never qualify.
+  - Viewers may still read the booking and add notes. The booking detail response exposes `participants`, `caller_role` (`owner`/`manager`/`editor`/`viewer`/`""`) and `can_manage_participants`; user/team lists expose `is_participant` and `participant_count`.
+- **UPDATE (2026-12-02): Approval follows the primary team.** Approval decisions no longer use the acting user's team membership. They read the booking's `used_by_team_id` team `access_level` from the database (falling back to `book` for personal bookings), so an editor from a trusted team cannot upgrade a book-level booking and a manager booking on behalf of a trusted team gets that team's approval treatment. See [access-levels.md](docs/implementation/access-levels.md).
+
 This means partial returns by different leaders are natural: leader A picks up on Friday, leader B returns half on Sunday, leader C returns the rest on Monday. All see the same booking because they share the unit.
 
 #### Booking lifecycle

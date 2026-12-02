@@ -387,6 +387,49 @@ func (q *Queries) ResetAllNotificationPrefs(ctx context.Context, groupID string)
 	return reset_count, err
 }
 
+const searchUsers = `-- name: SearchUsers :many
+SELECT id, name, picture FROM users
+WHERE group_id = $1
+    AND id != $2
+    AND name ILIKE '%' || $3::text || '%'
+ORDER BY name
+LIMIT 20
+`
+
+type SearchUsersParams struct {
+	GroupID   string `json:"group_id"`
+	ExcludeID string `json:"exclude_id"`
+	Query     string `json:"query"`
+}
+
+type SearchUsersRow struct {
+	ID      string      `json:"id"`
+	Name    string      `json:"name"`
+	Picture pgtype.Text `json:"picture"`
+}
+
+// Participant picker for collaborative bookings: group-scoped, caller excluded,
+// name-only match, and deliberately no email in the result.
+func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]SearchUsersRow, error) {
+	rows, err := q.db.Query(ctx, searchUsers, arg.GroupID, arg.ExcludeID, arg.Query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchUsersRow{}
+	for rows.Next() {
+		var i SearchUsersRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Picture); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setUserNotificationEmail = `-- name: SetUserNotificationEmail :exec
 UPDATE users SET notification_email = $1, updated_at = now()
 WHERE id = $2 AND group_id = $3

@@ -35,6 +35,8 @@ func (h *BookingHandler) Routes() chi.Router {
 	r.Get("/", h.List)
 	r.Post("/", h.Create)
 	r.Get("/{id}", h.Get)
+	r.Post("/{id}/participants", h.AddParticipant)
+	r.Delete("/{id}/participants/{participantId}", h.RemoveParticipant)
 	r.Get("/{id}/events", h.ListEvents)
 	r.Post("/{id}/events", h.AddNote)
 	r.Put("/{id}", h.Update)
@@ -58,36 +60,14 @@ func (h *BookingHandler) Routes() chi.Router {
 
 // bookingAccess holds the fields needed for access checking.
 type bookingAccess struct {
+	ID           pgtype.UUID
 	CreatedBy    string
 	UsedByTeamID pgtype.UUID
 	Status       string
 }
 
 func accessFromGetBookingRow(b db.GetBookingRow) bookingAccess {
-	return bookingAccess{CreatedBy: b.CreatedBy, UsedByTeamID: b.UsedByTeamID, Status: b.Status}
-}
-
-// canAccessBooking checks if the user can view/modify this booking.
-func (h *BookingHandler) canAccessBooking(ctx context.Context, claims auth.Claims, b bookingAccess) bool {
-	if claims.MemberID == b.CreatedBy {
-		return true
-	}
-	if claims.IsManager() {
-		return true
-	}
-	if b.UsedByTeamID.Valid {
-		team, err := h.Q.GetTeamByID(ctx, db.GetTeamByIDParams{
-			ID: b.UsedByTeamID, GroupID: claims.GroupID,
-		})
-		if err == nil {
-			for _, t := range claims.Teams {
-				if t.TeamName == team.Name {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return bookingAccess{ID: b.ID, CreatedBy: b.CreatedBy, UsedByTeamID: b.UsedByTeamID, Status: b.Status}
 }
 
 // isEditable returns true if the booking can be modified.
@@ -301,6 +281,12 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
+	access := accessFromGetBookingRow(booking)
+	role := h.participantRole(r.Context(), claims, booking.ID)
+	if !h.canViewBookingAs(r.Context(), claims, access, role) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 
 	items, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 		BookingID: id, GroupID: claims.GroupID,
@@ -310,12 +296,20 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	participants, err := h.Q.ListBookingParticipants(r.Context(), db.ListBookingParticipantsParams{
+		BookingID: id, GroupID: claims.GroupID,
+	})
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to list booking participants")
+		return
+	}
+
 	autoApproves := true
 	maxLevel, err := h.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
 		BookingID: id, GroupID: claims.GroupID,
 	})
 	if err == nil {
-		teamAccess := resolveBookingAccess(claims, booking.UsedByTeamID)
+		teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
 		autoApproves = !needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess)
 	}
 
@@ -328,11 +322,14 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]any{
-		"booking":          booking,
-		"items":            attachVisibleLinks(r.Context(), h.Q, claims, items),
-		"auto_approves":    autoApproves,
-		"archive_deadline": archiveDeadline(r.Context(), h.Q, claims.GroupID, booking.Status, booking.CreatedAt, booking.UpdatedAt),
-		"blocked_items":    blockedItems,
+		"booking":                 booking,
+		"items":                   attachVisibleLinks(r.Context(), h.Q, claims, items),
+		"auto_approves":           autoApproves,
+		"archive_deadline":        archiveDeadline(r.Context(), h.Q, claims.GroupID, booking.Status, booking.CreatedAt, booking.UpdatedAt),
+		"blocked_items":           blockedItems,
+		"participants":            bookingParticipantResponses(participants),
+		"caller_role":             h.callerRole(r.Context(), claims, access, role),
+		"can_manage_participants": h.canManageBooking(r.Context(), claims, access),
 	})
 }
 
@@ -421,7 +418,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -653,7 +650,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := resolveBookingAccess(claims, updated.UsedByTeamID)
+			teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, updated.UsedByTeamID)
 			needs := needsApprovalForLevel(maxLevel.(string), updated.UsedByTeamID, teamAccess)
 
 			if needs && (updated.Status == "confirmed" || updated.Status == "approved") {
@@ -693,7 +690,7 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -771,7 +768,7 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := resolveBookingAccess(claims, booking.UsedByTeamID)
+			teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
 			if needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess) {
 				h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 					ID: bookingID, GroupID: claims.GroupID, Status: "submitted",
@@ -799,7 +796,7 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -842,7 +839,7 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := resolveBookingAccess(claims, booking.UsedByTeamID)
+			teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
 			if !needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess) {
 				h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 					ID: bookingID, GroupID: claims.GroupID, Status: "confirmed",
@@ -873,7 +870,7 @@ func (h *BookingHandler) Reopen(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -917,6 +914,10 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	if !isEditable(booking.Status) {
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return
@@ -932,7 +933,7 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		teamAccess := resolveBookingAccess(claims, booking.UsedByTeamID)
+		teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
 		needsApproval = needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess)
 	}
 
@@ -1086,6 +1087,16 @@ func (h *BookingHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
+	if err != nil {
+		WriteError(w, http.StatusNotFound, "booking not found")
+		return
+	}
+	if !h.canViewBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+
 	events, err := h.Q.ListBookingEvents(r.Context(), db.ListBookingEventsParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
@@ -1110,7 +1121,8 @@ func (h *BookingHandler) AddNote(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	// Viewers may comment - notes are not a booking mutation.
+	if !h.canViewBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1150,7 +1162,8 @@ func (h *BookingHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	// Cancelling is a management action - editors and viewers cannot do it.
+	if !h.canManageBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1204,7 +1217,7 @@ func (h *BookingHandler) Pickup(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1240,7 +1253,7 @@ func (h *BookingHandler) FinishPickup(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1306,7 +1319,7 @@ func (h *BookingHandler) UpdateItemPickup(w http.ResponseWriter, r *http.Request
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1372,7 +1385,7 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1447,7 +1460,7 @@ func (h *BookingHandler) Return(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1499,7 +1512,7 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1631,7 +1644,8 @@ func (h *BookingHandler) DelayPreview(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
-	if !h.canAccessBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	// Read-only preview.
+	if !h.canViewBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -1696,6 +1710,10 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
+	if !h.canViewBooking(r.Context(), claims, accessFromGetBookingRow(source)) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 
 	sourceItems, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 		BookingID: sourceID, GroupID: claims.GroupID,
@@ -1742,14 +1760,21 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// resolveBookingAccess returns the effective access level for a booking.
-// If the booking has a team, returns the user's access for that team.
-// Personal bookings (no team) always use "book" level.
-func resolveBookingAccess(claims auth.Claims, usedByTeamID pgtype.UUID) string {
-	if usedByTeamID.Valid {
-		return claims.AccessForTeam(usedByTeamID.String())
+// resolveBookingAccess returns the effective access level for a booking from
+// the booking's own primary team, independent of who is acting. Approval must
+// follow the team that will use the equipment: an editor from a trusted team
+// cannot upgrade a book-level booking, and a manager booking on behalf of a
+// trusted team gets that team's approval treatment. Personal bookings (no
+// team) use "book" level, which always requires approval.
+func (h *BookingHandler) resolveBookingAccess(ctx context.Context, groupID string, usedByTeamID pgtype.UUID) string {
+	if !usedByTeamID.Valid {
+		return auth.AccessBook
 	}
-	return auth.AccessBook
+	team, err := h.Q.GetTeamByID(ctx, db.GetTeamByIDParams{ID: usedByTeamID, GroupID: groupID})
+	if err != nil {
+		return auth.AccessBook
+	}
+	return team.AccessLevel
 }
 
 // needsApprovalForLevel applies the approval matrix:
