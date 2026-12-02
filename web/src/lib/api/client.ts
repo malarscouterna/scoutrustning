@@ -112,6 +112,40 @@ export interface Booking {
 	created_at: string;
 	/** List endpoints only: true when every item has a pickup_status. */
 	all_picked_up?: boolean;
+	/** List endpoints only: the caller is a participant (not owner/manager/primary team). */
+	is_participant?: boolean;
+	/** List endpoints only: number of collaborative participants on the booking. */
+	participant_count?: number;
+}
+
+export type BookingParticipantRole = 'editor' | 'viewer';
+
+/** One collaborative participant: either a user or a team, never both. */
+export interface BookingParticipant {
+	id: string;
+	user_id: string | null;
+	team_id: string | null;
+	name: string;
+	picture: string | null;
+	email: string | null;
+	team_name: string | null;
+	team_type: 'troop' | 'role' | null;
+	team_notification_email: string | null;
+	role: BookingParticipantRole;
+}
+
+/** The caller's relationship to a booking, as returned by GET /bookings/{id}. */
+export type BookingCallerRole = 'owner' | 'manager' | 'editor' | 'viewer' | '';
+
+export interface BookingDetail {
+	booking: Booking;
+	items: BookingItem[];
+	auto_approves: boolean;
+	archive_deadline: string | null;
+	blocked_items: BlockedItem[];
+	participants: BookingParticipant[];
+	caller_role: BookingCallerRole;
+	can_manage_participants: boolean;
 }
 
 export interface BookingItem {
@@ -424,10 +458,14 @@ export function createApiClient(opts: FetchOptions = {}) {
 			requestMut<Booking>('/bookings', 'POST', data, opts),
 		listBookings: () => request<Booking[]>('/bookings', opts),
 		getBooking: (id: string) =>
-			request<{ booking: Booking; items: BookingItem[]; auto_approves: boolean; archive_deadline: string | null; blocked_items: BlockedItem[] }>(
+			request<BookingDetail>(
 				`/bookings/${id}`,
 				opts
 			),
+		addBookingParticipant: (id: string, data: { user_id?: string; team_id?: string; role: BookingParticipantRole }) =>
+			requestMut<BookingParticipant[]>(`/bookings/${id}/participants`, 'POST', data, opts),
+		removeBookingParticipant: (id: string, participantId: string) =>
+			requestMut<BookingParticipant[]>(`/bookings/${id}/participants/${participantId}`, 'DELETE', undefined, opts),
 		getDelayPreview: (bookingId: string, itemId: string, expectedReturnDate: string) => {
 			const query = new URLSearchParams({ expected_return_date: expectedReturnDate });
 			return request<DelayPreview>(`/bookings/${bookingId}/items/${itemId}/delay-preview?${query}`, opts);
@@ -765,6 +803,8 @@ updateLanguage: (language: string | null) =>
 			requestMut<void>(`/issues/${id}/assignees/${userId}`, 'DELETE', undefined, opts),
 		listGroupMembers: (accessLevels?: string) =>
 			request<GroupMember[]>(`/users${accessLevels ? `?access_levels=${accessLevels}` : ''}`, opts),
+		searchUsers: (q: string) =>
+			request<{ id: string; name: string; picture: string | null }[]>(`/users/search?q=${encodeURIComponent(q)}`, opts),
 		getUserInfo: (id: string) => request<UserInfo>(`/users/${id}`, opts),
 		addIssueArticle: (id: string, articleId: string) =>
 			requestMut<IssueDetail>(`/issues/${id}/articles`, 'POST', { article_id: articleId }, opts),
