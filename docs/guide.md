@@ -393,22 +393,22 @@ Se ett exempel med kolumnerna ifyllda: [`import-example.csv`](https://github.com
 
 ## Del 3: Notifieringar
 
-Systemet skickar e-postnotifieringar vid händelser i bokningar och ärenden. Du styr själv vad du vill få — och utrustningsansvariga kan sätta standardvärden för hela kåren.
+Systemet skickar e-postnotifieringar vid händelser i bokningar och ärenden. Du styr själv vad du vill få - och utrustningsansvariga kan sätta standardvärden för hela kåren.
 
 ### E-postadress för notiser
 
-Längst upp i notiseringsavsnittet visas vilken e-postadress du får notiser till — som standard den adress som är kopplad till ditt ScoutID-konto.
+Längst upp i notiseringsavsnittet visas vilken e-postadress du får notiser till - som standard den adress som är kopplad till ditt ScoutID-konto.
 
-Om du vill ta emot notiser på en annan adress (t.ex. en gemensam avdelningspostlåda eller ett privat konto) markerar du **Använd en annan e-postadress** och skriver in adressen. Klicka **Spara och testa** — systemet sparar adressen och skickar direkt ett testmail så att du kan bekräfta att det kom fram. Avmarkerar du kryssrutan återgår notiserna till din ScoutID-adress.
+Om du vill ta emot notiser på en annan adress (t.ex. en gemensam avdelningspostlåda eller ett privat konto) markerar du **Använd en annan e-postadress** och skriver in adressen. Klicka **Spara och testa** - systemet sparar adressen och skickar direkt ett testmail så att du kan bekräfta att det kom fram. Avmarkerar du kryssrutan återgår notiserna till din ScoutID-adress.
 
 ### Personliga notiser
 
-Händelser som direkt berör dig — t.ex. att din bokning nekades — styr du med enkla på/av-kryssrutor.
+Händelser som direkt berör dig - t.ex. att din bokning nekades - styr du med enkla på/av-kryssrutor.
 
 | Händelse | Mottagare |
 |---|---|
 | Bokning nekad | Bokaren |
-| Tilldelad till ärende 🔒 | Den tilldelade — alltid aktiv, kan inte stängas av |
+| Tilldelad till ärende 🔒 | Den tilldelade - alltid aktiv, kan inte stängas av |
 | Ärende löst | Rapportören och de tilldelade |
 | Kommentar på ärende | Rapportören och de tilldelade |
 
@@ -416,9 +416,9 @@ Händelser som direkt berör dig — t.ex. att din bokning nekades — styr du m
 
 Händelser kopplade till din avdelning eller roll (t.ex. bokningsbekräftelser) visas i en tre-valsrad: **Alltid** · **Följ avdelning/roll** · **Aldrig**.
 
-- **Alltid** — du får alltid ett eget mail, oavsett vad avdelningen har ställt in.
-- **Följ avdelning/roll** — du förlitar dig på det avdelningen har bestämt. Om avdelningen har en gemensam kanal (gemensam e-post eller Google Chat) täcker den dig; annars får du ett personligt mail precis som vanligt. Det här är standardvalet.
-- **Aldrig** — du får aldrig personlig e-post för den här händelsen, även om avdelningen saknar gemensam kanal.
+- **Alltid** - du får alltid ett eget mail, oavsett vad avdelningen har ställt in.
+- **Följ avdelning/roll** - du förlitar dig på det avdelningen har bestämt. Om avdelningen har en gemensam kanal (gemensam e-post eller Google Chat) täcker den dig; annars får du ett personligt mail precis som vanligt. Det här är standardvalet.
+- **Aldrig** - du får aldrig personlig e-post för den här händelsen, även om avdelningen saknar gemensam kanal.
 
 Rader som inte gäller din roll visas inte.
 
@@ -441,9 +441,9 @@ Knappen **Återställ till standard** tar bort dina personliga val och återgår
 
 Under **Profil → Avdelningar och roller** kan alla avdelningsmedlemmar ställa in hur notiser fungerar för avdelningen:
 
-- **Gruppmejl** — en gemensam e-postadress dit avdelningen får ett samlat utskick per händelse istället för att varje person får ett eget mail.
-- **Gemensam kanal** — välj vilka kanaler (gemensam e-post, Google Chat) som ingår i avdelningens samlade utskick.
-- **Per händelse** — välj för varje händelsetyp om gemensam kanalen ska vara aktiv, och om personlig e-post ska skickas utöver det eller inte.
+- **Gruppmejl** - en gemensam e-postadress dit avdelningen får ett samlat utskick per händelse istället för att varje person får ett eget mail.
+- **Gemensam kanal** - välj vilka kanaler (gemensam e-post, Google Chat) som ingår i avdelningens samlade utskick.
+- **Per händelse** - välj för varje händelsetyp om gemensam kanalen ska vara aktiv, och om personlig e-post ska skickas utöver det eller inte.
 
 ### Kårinställningar för notiser
 
@@ -451,7 +451,7 @@ Under **Profil → Avdelningar och roller** kan alla avdelningsmedlemmar ställa
 
 Under **Profil → Kårinställningar → Standardinställningar för notiser** sätter du standardvärden för alla avdelningar i kåren. Avdelningar och enskilda användare kan alltid välja att avvika från standarden.
 
-Knappen **Återställ alla användares notiser till standard** skriver över alla personliga och avdelningsvisa val med kårens nuvarande standardvärden — använd med försiktighet.
+Knappen **Återställ alla användares notiser till standard** skriver över alla personliga och avdelningsvisa val med kårens nuvarande standardvärden - använd med försiktighet.
 
 ### E-postinställningar
 
