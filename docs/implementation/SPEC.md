@@ -62,6 +62,7 @@ Article status represents the item's **condition** - an orthogonal concern from 
 | Reported - usable | Yes | Flagged issue, still usable. Derived from open `usable`-severity issues. |
 | Incoming | Yes (future) | Ordered/planned, bookable for dates after `expected_available_date` |
 | Reported - unusable | No | Flagged issue, not usable. Derived from open `unusable`-severity issues. |
+| Reported - missing | No | Flagged missing. Derived from open `missing`-severity issues. |
 | Under repair | No (until date) | Out for repair, bookable for dates after `expected_available_date` |
 | Archived | No | Retired from inventory |
 
@@ -138,7 +139,7 @@ Delayed items keep the booking open and the article unavailable. The booker rema
 
 Any authenticated user can report an issue on any article. Issues are stored as `issue_reports` rows with their own lifecycle (`open`, `in_progress`, `resolved`, `archived`), severity (`usable`, `unusable`, `missing`), linked articles, assignees, and event history (comments, status changes).
 
-Article status (`reported_usable`, `reported_unusable`) is derived from open issues: the worst-severity open issue on an article determines its status. When all issues resolve, the article returns to `ok`.
+Article status (`reported_usable`, `reported_unusable`, `reported_missing`) is derived from open issues: the worst-severity open issue on an article determines its status. When all issues resolve, the article returns to `ok`.
 
 Issue reporting is available everywhere via a `ReportIssueSheet` slide-up component: browse page, article detail, and booking return checklist. Each issue has its own URL at `/issues/[id]`. The issues list at `/issues` shows "Mina ärenden" and (for managers) "Övriga ärenden".
 
@@ -369,7 +370,7 @@ All tables have `group_id` (text, FK → groups). Omitted below for brevity.
 | common_name | text | Individual item name (e.g. "Sibley 1") - for physical identification |
 | category_id | uuid | FK → categories |
 | location_id | uuid | FK → locations |
-| status | text | Condition enum: ok, reported_usable, incoming, reported_unusable, under_repair, lost, archived |
+| status | text | Condition enum: ok, reported_usable, incoming, reported_unusable, reported_missing, under_repair, archived |
 | individually_tracked | boolean | |
 | approval_level | text | none, low, high - controls booking approval flow |
 | image_ids | text[] | Ordered list of image UUIDs from the `product_images` table; shared per commercial_name + location_id |
@@ -440,8 +441,8 @@ package_items (original):
 | id | uuid | PK |
 | booking_id | uuid | FK → bookings |
 | article_id | uuid | FK → articles |
-| pickup_status | text | Nullable: picked_up, swapped, lost, not_picked_up |
-| return_status | text | Nullable: returned_ok, delayed, reported_usable, reported_unusable, lost, pending |
+| pickup_status | text | Nullable: picked_up, swapped, not_picked_up |
+| return_status | text | Nullable: returned_ok, delayed, reported_usable, reported_unusable, missing, pending |
 
 ### booking_shares
 | Column | Type | Notes |
@@ -898,8 +899,8 @@ Connect real OIDC, add notifications, and make the system usable by actual users
 See [notifications.md](docs/implementation/notifications.md) for the full design.
 
 - Migration: `users.max_access_level`, `users.notification_prefs` (JSONB), `users.team_ids`, `group_settings` SMTP fields + `notification_defaults` (JSONB), `notification_log`, `group_settings.logo_file_id` ✅
-- Group members API: `GET /api/v0/users?access_levels=...` (manager only), demo mode protection ✅
-- Issue assignee API: `POST/DELETE /api/v0/issues/{id}/assignees`, assignment events in issue history ✅
+- Group members API: `GET /api/v1/users?access_levels=...` (manager only), demo mode protection ✅
+- Issue assignee API: `POST/DELETE /api/v1/issues/{id}/assignees`, assignment events in issue history ✅
 - Assignee picker UI on issue detail page (manager: searchable dropdown + remove chips; non-manager: read-only) ✅
 - Notification preference data layer + API: `GET/PUT/DELETE /me/notification-prefs`, `GET/PUT /group-settings/notification-defaults`, `ResolvePrefs` with user → group → system fallback ✅
 - Notification preferences UI on profile page: semantic table with Bokningar/Ärenden groups, inheritance hints, "Återställ" button ✅
@@ -909,7 +910,7 @@ See [notifications.md](docs/implementation/notifications.md) for the full design
 - MJML email templates: branded header (blue-700), event banner (color-coded), booking card with items + notes, issue card with event history, plain-text alternative, Source Sans 3 font ✅
 - Scheduled jobs: daily reminders (`start_date = tomorrow`) and overdue alerts (`end_date < today`), deduplicated via `notification_log`, fired at `NOTIFICATION_REMINDER_TIME` (default `08:00`) ✅
 - Group notification defaults UI + SMTP settings UI in group settings (manager only) ✅
-- Group logo upload: `POST/DELETE /api/v0/group-settings/logo`; public serve at `/api/v0/public/groups/{id}/logo` (WebP) and `/logo.png` (email); shown in email header ✅
+- Group logo upload: `POST/DELETE /api/v1/group-settings/logo`; public serve at `/api/v1/public/groups/{id}/logo` (WebP) and `/logo.png` (email); shown in email header ✅
 
 Remaining (frontend only):
 - Web header logo display: fetch `logo_url` from group settings and render in top nav when present

@@ -209,7 +209,7 @@ När din bokning är bekräftad (eller godkänd) kan du starta utlämningen:
 6. Behöver du hämta fler saker? Klicka **Lägg till utrustning** för att söka och lägga till fler artiklar direkt i utlämningsläget.
 7. Om något inte finns i förrådet kan du klicka **Avsluta utlämning** när minst en artikel är hämtad. Artiklar du inte hämtat markeras "Ej hämtad", frigörs för andra bokningar och behöver inte lämnas tillbaka.
 
-Bokningen kan inte redigeras (datum, avdelning/roll eller titel) efter att utlämningen startats. Vill du lägga till mer utrustning skapar du en ny bokning.
+Bokningen kan inte redigeras (datum, avdelning/roll eller titel) efter att utlämningen startats. Fler artiklar lägger du i stället till med **Lägg till utrustning** i utlämningsläget - de hamnar i samma bokning.
 
 Alla som tillhör samma avdelning eller roll kan se och hantera bokningen, det behöver inte vara samma person som skapade den. Det gäller hela flödet: se bokningsdetaljer, följa godkännandekonversationen, hämta ut, och lämna tillbaka. Bokningar som delats med dig har samma åtkomst enligt din behörighet, se avsnittet Dela en bokning. Det går till och med att vara inne i bokningen flera samtidigt, ifall ni står tillsammans för att hämta ut saker eller har delat upp er på olika förråd.
 

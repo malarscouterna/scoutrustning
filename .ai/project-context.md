@@ -93,7 +93,7 @@ ms-utrustning/
 - Availability is grouped by `commercial_name + location`. Same product in different locations shows as separate groups.
 - `approval_level` is set per article (`none`, `low`, `high`). During CSV import, read from the `requires_approval` column; defaults to `none` if absent.
 - Quantity-tracked items: each physical unit is a separate row with `individually_tracked = false`. Manager sets count via UI after import.
-- Article `status` represents **condition** (ok, reported_usable, incoming, reported_unusable, under_repair, lost, archived) - orthogonal to booking state (reserved, loaned out), which is computed from booking data.
+- Article `status` represents **condition** (ok, reported_usable, incoming, reported_unusable, reported_missing, under_repair, archived) - orthogonal to booking state (reserved, loaned out), which is computed from booking data.
 - `expected_available_date` (nullable) is used with `incoming` and `under_repair` statuses. Articles with these statuses become bookable for date ranges starting on or after this date.
 - Availability is always computed at query time from article condition + booking overlaps - never stored as a column. `GET /articles?with_availability=true&date=...` also returns `is_available_on`, computed against every reserving booking status (`draft`, `submitted`, `rejected`, `confirmed`, `approved`, `picked_up`); the `current_booking_*` fields remain confirmed/approved/picked_up display metadata only.
 - `/browse` keeps filters, grouping, sorting and list/grid view in the URL. Inventory mode defaults to all non-archived statuses and today's (or a chosen) availability date; active-booking mode follows the cart's dates and defaults to items pre-approved for that team.
@@ -112,7 +112,7 @@ ms-utrustning/
 ## Contact surfaces
 
 - The logged-in footer links the user guide and opens a contact modal backed by `GET /group-settings/contacts` (people in manager-level teams plus manager teams' shared addresses).
-- `ADMIN_EMAIL` is the platform/system contact: shown to managers as `admin_email` in group settings and to applicants via `GET /join/contact`; never to regular members. `init-group --contact-email` seeds the manager team's shared address.
+- `ADMIN_EMAIL` is the platform/system contact: shown to managers as `admin_email` in group settings and, via `GET /join/contact`, only to applicants with no registered group; never to mapped regular members. `init-group --contact-email` seeds the manager team's shared address.
 
 ## Identity & auth architecture
 

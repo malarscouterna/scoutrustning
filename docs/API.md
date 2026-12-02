@@ -309,7 +309,7 @@ Results are grouped by commercial_name + location. Same product in different loc
 **Response** `200`
 
 ### `PUT /api/v1/articles/{id}/status`
-Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses are set automatically via the issues system (`POST /api/v1/issues`), not via this endpoint. `lost` is not settable through this endpoint; it may be set by the return flow. Use `archived` for confirmed-gone articles.
+Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses (`reported_usable`, `reported_unusable`, `reported_missing`) are set automatically via the issues system (`POST /api/v1/issues`), not via this endpoint. Use `archived` for confirmed-gone articles.
 
 `expected_available_date` is only valid for `incoming` and `under_repair` statuses. When set, the article becomes bookable for date ranges starting on or after this date.
 
@@ -497,7 +497,7 @@ Get booking with its items (including article details) and shares. Access: creat
 `blocked_items` (docs/implementation/delayed-return-swap.md) lists this booking's own items whose `start_date` has arrived but the exact same article is still held, unresolved, by another `picked_up` booking - empty once auto-swap resolves it or the holder returns the item.
 
 ### `PUT /api/v1/bookings/{id}`
-Update a booking. Allowed on draft, submitted, approved, and confirmed bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
+Update a booking. Allowed on draft, submitted, approved, confirmed, and rejected bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
 
 All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409.
 
