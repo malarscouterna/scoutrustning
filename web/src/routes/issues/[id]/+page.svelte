@@ -5,6 +5,7 @@
 	import { browser } from '$app/env';
 	import { onMount, untrack } from 'svelte';
 	import ImageAttachInput from '#lib/components/ImageAttachInput.svelte';
+	import UserBadge from '#lib/components/UserBadge.svelte';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
 	import type { PageData } from './$types';
@@ -227,7 +228,10 @@
 		<span class="px-2 py-0.5 rounded text-xs font-medium {issueSeverityColors[issue.severity] ?? 'bg-neutral-100'}">
 			{msg(`issue_severity_${issue.severity}`) ?? issue.severity}
 		</span>
-		<span>{m.page_issue_reported_by()} {issue.reporter.name}</span>
+		<span class="flex items-center gap-1">
+			{m.page_issue_reported_by()}
+			<UserBadge userId={issue.reporter.id} name={issue.reporter.name} contextIssueId={issue.id} size={18} />
+		</span>
 		<span>·</span>
 		<span>{formatDate(issue.created_at)}</span>
 		{#if issue.updated_at !== issue.created_at}
@@ -327,7 +331,7 @@
 		<div class="mb-4">
 			<p class="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-1">{m.page_issue_equipment_heading()}</p>
 			<div class="space-y-1">
-				{#each grouped.ind as article}
+				{#each grouped.ind as article (article.id)}
 					<a href="/articles/{article.id}" class="flex items-center justify-between border rounded px-3 py-2 hover:bg-neutral-50 text-sm">
 						<span>
 							<span class="font-medium">{article.commercial_name}</span>
@@ -339,7 +343,7 @@
 						<span class="text-neutral-400">›</span>
 					</a>
 				{/each}
-				{#each grouped.qt as { article, count }}
+				{#each grouped.qt as { article, count } (article.id)}
 					<a href="/articles/{article.id}" class="flex items-center justify-between border rounded px-3 py-2 hover:bg-neutral-50 text-sm">
 						<span>
 							<span class="font-medium">{article.commercial_name}</span>
@@ -363,19 +367,22 @@
 				{#if issue.assignees.length === 0 && !isManager}
 					<p class="text-sm text-neutral-400">{m.page_issue_not_assigned()}</p>
 				{/if}
-				{#each issue.assignees as assignee}
-					{#if isManager}
-						<span class="flex items-center gap-1 text-sm bg-neutral-100 rounded px-2 py-1">
-							{assignee.user_name}
+				{#each issue.assignees as assignee (assignee.user_id)}
+					<span class="flex items-center gap-1 text-sm bg-neutral-100 rounded pl-1 pr-2 py-1">
+						<UserBadge
+							userId={assignee.user_id}
+							name={assignee.user_name}
+							contextIssueId={issue.id}
+							size={18}
+						/>
+						{#if isManager}
 							<button
 								onclick={() => removeAssignee(assignee.user_id)}
 								class="text-neutral-400 hover:text-neutral-700 leading-none ml-0.5"
-								aria-label="Ta bort {assignee.user_name}"
+								aria-label={m.page_issue_remove_assignee({ name: assignee.user_name })}
 							>×</button>
-						</span>
-					{:else}
-						<span class="text-sm bg-neutral-100 rounded px-2 py-1">{assignee.user_name}</span>
-					{/if}
+						{/if}
+					</span>
 				{/each}
 				{#if isManager}
 					<div class="relative">
@@ -405,7 +412,7 @@
 									{:else if assignFiltered.length === 0}
 										<p class="text-sm text-neutral-400 px-3 py-2">{m.page_issue_assign_no_results()}</p>
 									{:else}
-										{#each assignFiltered as member}
+										{#each assignFiltered as member (member.id)}
 											<button
 												onclick={() => { addAssignee(member.id); assignPickerOpen = false; }}
 												class="w-full text-left px-3 py-2 text-sm hover:bg-neutral-50 flex flex-col"
@@ -442,7 +449,7 @@
 			<p class="text-sm text-neutral-400">{m.page_issue_events_empty()}</p>
 		{:else}
 			<div bind:this={eventsEl} class="space-y-3">
-				{#each issue.events as event}
+				{#each issue.events as event (event.id)}
 					<div class="flex gap-3 text-sm">
 						<span class="text-neutral-400 text-xs shrink-0 pt-0.5 w-16 text-right">{formatDate(event.created_at)}</span>
 						<div class="flex-1 min-w-0">
@@ -455,7 +462,7 @@
 									{/if}
 								{/if}
 							</div>
-							{#each formatDetailChanges(event) as change}
+							{#each formatDetailChanges(event) as change (change.label)}
 								<p class="text-neutral-700 mt-0.5"><span class="text-neutral-500">{change.label}:</span> {change.text}</p>
 							{/each}
 							{#if event.description}
@@ -463,7 +470,7 @@
 							{/if}
 							{#if Array.isArray(event.metadata?.image_ids) && event.metadata.image_ids.length > 0}
 								<div class="flex flex-wrap gap-2 mt-1">
-									{#each event.metadata.image_ids as imgId}
+									{#each event.metadata.image_ids as imgId (imgId)}
 										<a href="/api/v1/images/{imgId}.webp" data-pswp-width="1920" data-pswp-height="1440" class="pswp-issue-img block cursor-zoom-in shrink-0">
 											<img src="/api/v1/images/{imgId}_thumb.webp" alt="" class="h-32 rounded object-contain" />
 										</a>
