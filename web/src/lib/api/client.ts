@@ -255,6 +255,30 @@ export interface GroupSettings {
 	notification_channels: string[];
 	logo_url: string;
 	logo_square_url: string;
+	/** Platform/system contact (deployment ADMIN_EMAIL), empty when unset. Read-only. */
+	admin_email: string;
+}
+
+/** A member of a manager-level team, reachable by members with a question. */
+export interface ContactPerson {
+	id: string;
+	name: string;
+	picture: string | null;
+	email: string;
+}
+
+/** A manager team with a shared notification address ("Gemensam adress"). */
+export interface ContactTeam {
+	id: string;
+	name: string;
+	type: string;
+	notification_email: string;
+}
+
+/** The equipment-manager contact list shown to any member of the group. */
+export interface ManagerContacts {
+	people: ContactPerson[];
+	teams: ContactTeam[];
 }
 
 export interface ResolvedPref {
@@ -608,6 +632,7 @@ export function createApiClient(opts: FetchOptions = {}) {
 
 		// Group settings
 		getGroupSettings: () => request<GroupSettings>('/group-settings', opts),
+		getManagerContacts: () => request<ManagerContacts>('/group-settings/contacts', opts),
 		updateGroupSettings: (data: { notification_email_from?: string; smtp_host?: string; smtp_port?: number; smtp_tls?: string; smtp_user?: string; smtp_key?: string | null; default_approval_level?: string; default_language?: string; draft_archive_days?: number; rejected_archive_days?: number }) =>
 			requestMut<GroupSettings>('/group-settings', 'PUT', data, opts),
 		uploadGchatKey: (keyJson: string, adminEmail: string) =>
@@ -880,5 +905,6 @@ updateLanguage: (language: string | null) =>
 			requestMut<void>(`/issues/${id}/articles/${articleId}`, 'DELETE', undefined, opts),
 		submitJoin: (data: { org_id: string; org_type: string; group_name: string; role_name: string; role_key: string; team_name: string; contact_email: string; group_size: string; interested_in_custom_domain: boolean }) =>
 			requestMut<{ sent: boolean }>('/join', 'POST', data, opts),
+		getJoinContact: () => request<{ admin_email: string }>('/join/contact', opts),
 	};
 }

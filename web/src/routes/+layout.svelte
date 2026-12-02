@@ -9,6 +9,7 @@
 	import FloatingCart from '#lib/components/FloatingCart.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import UserInfoCard from '#lib/components/UserInfoCard.svelte';
+	import ContactManagersModal from '#lib/components/ContactManagersModal.svelte';
 
 
 	let { children, data } = $props();
@@ -36,6 +37,12 @@
 	let isPublicUnmappedPage = $derived(page.url.pathname === '/welcome' || page.url.pathname === '/join');
 
 	let profileCardOpen = $state(false);
+	let contactModalOpen = $state(false);
+
+	// Public pages that already handle their own footer/contact affordances.
+	let hideFooter = $derived(
+		page.url.pathname === '/welcome' || page.url.pathname === '/join' || page.url.pathname === '/gdpr'
+	);
 
 	$effect(() => {
 		if (!data.user && data.oidcName && page.url.pathname !== '/welcome' && page.url.pathname !== '/join') {
@@ -119,6 +126,19 @@
 		{@render children()}
 	{/if}
 </div>
+
+{#if data.user && !hideFooter}
+	<footer class="max-w-4xl mx-auto px-4 py-6 text-xs text-neutral-400 print:hidden">
+		<div class="flex flex-wrap items-center gap-2">
+			<a href="/guide" class="hover:text-neutral-700 hover:underline">{m.page_home_btn_guide()}</a>
+			<span aria-hidden="true">·</span>
+			<button type="button" class="hover:text-neutral-700 hover:underline" onclick={() => contactModalOpen = true}>
+				{m.page_footer_contact_link()}
+			</button>
+		</div>
+	</footer>
+	<ContactManagersModal bind:open={contactModalOpen} />
+{/if}
 
 {#if data.user}
 	<FloatingCart />

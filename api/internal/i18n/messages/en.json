@@ -1016,5 +1016,16 @@
   "page_profile_links_col_link": "Link",
   "page_profile_links_col_error": "Error",
   "page_profile_links_col_checked": "Last checked",
-  "page_profile_links_never": "Never"
+  "page_profile_links_never": "Never",
+  "page_footer_contact_link": "Contact equipment managers",
+  "contact_managers_heading": "Equipment managers",
+  "contact_managers_intro": "Questions about equipment or a booking? Contact the group's equipment managers.",
+  "contact_managers_loading": "Loading...",
+  "contact_managers_error": "Could not load the contact details.",
+  "contact_managers_shared_address": "Shared address",
+  "contact_managers_people_heading": "Contacts",
+  "contact_managers_empty": "The group has not provided any contact details yet.",
+  "page_settings_admin_contact_heading": "System administrator",
+  "page_settings_admin_contact_desc": "For problems with the service itself - not equipment or bookings.",
+  "page_join_system_contact_text": "Questions about the service? Contact the system administrator:"
 }
