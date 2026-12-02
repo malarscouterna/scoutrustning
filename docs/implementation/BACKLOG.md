@@ -55,27 +55,13 @@ Remaining from the original item:
 
 Ability to add another user (manager or trusted) to an issue by mentioning them in a comment. Requires notification infrastructure (Step 7+).
 
-## Date change conflict UX
-
-When changing dates on a booking, the API validates that all existing items are available for the new range and returns 409 with the conflicting article name. Currently the UI just shows a red error. Better UX: highlight which items conflict and let the user remove them before retrying the date change.
-
-## Copy booking
-
-Copying a booking needs availability checking against the new dates. Ties into the package/kit feature (Phase 4) since both involve populating a booking from a template. The API endpoint (`POST /api/v0/bookings/{id}/copy`) exists but the UI is deferred.
-
 ## Booking editing - change tracking via booking_events
 
-The `booking_events` table supports mutation tracking event types (`items_changed`, `dates_changed`, `details_changed`) with a `metadata` jsonb column. Currently only approval-flow events and `note` events are logged. Next steps:
+The `booking_events` table supports mutation tracking event types (`items_changed`, `dates_changed`, `details_changed`) with a `metadata` jsonb column. `items_changed` is now logged in `AddItems`/`RemoveItem` (merged per actor within a 10-minute window, see the comment-thread redesign in `docs/implementation/pre-release.md` item 7) and rendered in the booking event thread (`SwapItem` is the delayed-pickup swap flow and intentionally does not log it). Remaining:
 
-1. Log `items_changed` events in AddItems/RemoveItem handlers
-2. Log `dates_changed` events in Update handler
-3. Log `details_changed` for unit/notes changes
-4. Show these in the booking event thread
-5. Eventually: "revert this change" button
-
-## Stale drafts with items
-
-Empty draft cleanup is implemented (48h). Stale drafts *with* items need notifications before deletion - users should be warned before their booking is removed.
+1. Log `dates_changed` events in the Update handler
+2. Log `details_changed` for unit/title changes
+3. Eventually: "revert this change" button
 
 ## Quantity-tracked items - manager UI
 
@@ -127,11 +113,6 @@ The browse page still loads every non-archived article for the group (including 
 ## Seed script - date sprawl
 
 Backdate article events in the seed script for realistic history spread. No API changes needed.
-
-## Booking flow - date change with items in cart
-
-When dates change on a booking with items, re-validate all items against the new range. Currently the API returns 409 for conflicts but the UI doesn't handle it gracefully. The date fields should be locked once items are added to the cart - changing dates could invalidate the entire cart (articles no longer available). To change dates, the user should remove all items first, or the UI should show which items conflict and offer to remove them. Until this is built, date inputs are disabled after the first item is added.
-
 
 ## Shared visual identity for interactive elements
 
@@ -217,13 +198,13 @@ Bookings list should be sorted: submitted first, then approved/confirmed, then p
 ## Bokningar page - Additional fields
 It should be possible to create additional fields about each object. The user chooses between a few pre-made ones (like Aktivitet, Kommentar), or to make a custom field. It should be possible to add multiple "columns" to the booking. Concerning filtering and sorting, it should be possible to filter and sort by these custom fields as well. And they should be included at export, when copying the booking etc.
 
-## Bokningar booking flow - Distinguish comments from Beskrivning
-Each booking gets their notes, which should be renamed as beskrivning/description. In addition, we also have the comments flow already implemented. It should be possible to add commments while a booking is in draft state. To avoid mistakes, we remove the Skicka button from the cart, users should always go to the proper booking page to review it before they send it in, which is also their chance to write a comment about the booking. Imagine a group setting up their booking, they should be able to write about the booking while it is in draft, and then send it in.
+## Bokningar booking flow - remove the Skicka button from the cart
+
+The `notes` field was renamed to `title` and the booking comment thread (including posting comments while the booking is in `draft`) has shipped, so the naming and comments parts of this item are done. Remaining: remove the Skicka (submit) button from the floating cart, so users always review the booking on the dedicated booking page before submitting - which is also where they can write their comment.
 
 ## Assign people to a booking
-Similar to issues, it should be possible to assign (and unassigne) a person or a group to a booking, so they also can see and make edits to it, and get update notifications. Use cases:
-- asking a specific manager questions about a booking
-- collaboration between groups, where they own a booking together
+
+Same feature as collaborative bookings. See [collaborative-bookings.md](collaborative-bookings.md) - the design is agreed and implementation is in progress there. This entry is kept as a pointer until that work lands, then it is removed.
 
 ## Group settings on tab bar
 
@@ -234,12 +215,6 @@ The group settings page has too many fields to fit comfortably. Consider a compa
 Quantity groups are now split by status category at pickup: ok items show the count picker, reported_usable items show their issue detail and "Hämtad ändå" / "Ta bort från bokning" options, and reported_unusable items are shown disabled. The "Felanmäl" button on ok rows opens the ReportIssueSheet.
 
 What's still missing: when confirming a count lower than booked, prompt the user to report the shortfall as missing items. Currently the shortfall is silently left with no pickup_status.
-
-## Pickup/return - svelte-check Node compatibility
-
-`svelte-check` now installed as a devDependency (`^3.x`). However, `@sveltejs/vite-plugin-svelte@7` uses `styleText` from `node:util` (added in Node 20.12), which causes svelte-check to fail when loading `svelte.config.js` on Node 18. Pre-existing TS errors in `BookingItemsList.svelte` and `+page.svelte` (object literal lookup pattern `{{key: val}[expr]}` is parsed incorrectly by svelte-check 3's TS engine) are also unresolved.
-
-Fix options: upgrade to Node 20 on the host, or downgrade `@sveltejs/vite-plugin-svelte` to 6.x (requires verifying compatibility with SvelteKit 2 / Svelte 5).
 
 ## Pickup/return - AddItemSheet: non-approved item tap → new booking
 
@@ -253,17 +228,11 @@ The booking detail page (`/bookings/[id]`) shows an overview hub when `booking.s
 
 When a user wants to consolidate two active pickups into one, there is no merge flow. Currently they must create a new booking. Deferred from pickup/return revamp.
 
-## Personal booking deprecation
-
-Managers cannot distinguish personal bookings (no team, no external name) from other users' personal bookings. Options: show creator name always (requires backend name join on booking response), remove personal booking creation from the UI, or deprecate the concept in favour of external-name bookings.
-
 ## Notifications — blocking gaps (feat/notifications branch)
 
 These must be resolved before the `feat/notifications` branch can merge.
 
 **GChat broadcast for issue events** — Partially fixed (IssueHandler gained `GChatNotifier`; `SendIssueCreated/Resolved/Commented` call `sendBroadcastGChat`). Full resolution tracked in Phase 3.7: `issue_resolved` and `issue_commented` need Gruppkanal system defaults, `sendBroadcastEmail` for all issue events, and teamID plumbing for personal email policy. See `docs/implementation/notifications-phase35.md` Phase 3.7.
-
-**Integration tests for GChat key management** — `POST /gchat-key`, `DELETE /gchat-key`, `GET /gchat-spaces`, `PUT /teams/{id}/gchat-space`, and `DELETE /teams/{id}/gchat-space` have zero test coverage. A mock `GChatNotifier` (similar to `CapturingNotifier`) seeded with fake credentials would cover the happy path without a real Google account.
 
 **Integration tests for team notification settings** — `GET /teams/{id}/notification-settings` and `PUT /teams/{id}/notification-settings` (team email, prefs, gruppkanal_channels) have zero test coverage. No external dependencies — same pattern as `notification_prefs_test.go`. Should cover: team member can read/write, non-member is rejected, gruppkanal_channels NULL/empty/explicit values resolve correctly.
 
@@ -272,8 +241,6 @@ These must be resolved before the `feat/notifications` branch can merge.
 **Integration test for PUT /teams/{id}/name** — trivial, no external dependencies.
 
 ## Notifications — deferred items
-
-**Personal notification email override** — Users should be able to set a custom notification email in their profile, defaulting to their Keycloak-provisioned `email`. Requires: `notification_email` column on `users` (nullable); a new endpoint or extending `PUT /me`; UI field in the personal profile tab pre-filled from Keycloak email. Dispatch reads a `user.NotificationEmail()` helper that falls back to `users.email`.
 
 **GChat card richness (Cards v2)** — `GChatNotifier.Send` currently posts plain text. Upgrade to `cardsV2` with a colour-coded header band (matching email event colours), key-value field widgets (dates, team, status, item count), and a CTA button row. All data is available from `BookingEmailData` / `IssueEmailData`. Phase 3.7 already adds the two-message thread structure (opener + detail) — card formatting is a pure visual upgrade on top of that and can be dropped in without structural changes.
 
