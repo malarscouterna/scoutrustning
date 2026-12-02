@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,9 +18,9 @@ import (
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
 )
 
-// CSV round-trip support: one parser shared by the one-shot import, the
-// preview endpoint, and the confirm endpoint, plus the import-compatible
-// export. See docs/implementation/csv-roundtrip.md.
+// CSV round-trip support: one parser shared by the preview and confirm
+// endpoints, plus the import-compatible export. See
+// docs/implementation/csv-roundtrip.md.
 
 // csvExportHeader is the canonical import contract. The export writes exactly
 // these columns (plus a BOM) so the file can be edited and re-imported.
@@ -754,7 +753,3 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// legacyImportError formats a row error for the one-shot import response.
-func legacyImportError(rowNumber int, detail string) string {
-	return fmt.Sprintf("row %d: %s", rowNumber, detail)
-}

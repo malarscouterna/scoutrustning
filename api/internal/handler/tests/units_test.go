@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"strings"
 	"testing"
@@ -98,24 +97,10 @@ func TestImport_ApprovalLevelFromCSV(t *testing.T) {
 		"Tent,Tent 1,,Hajkförrådet,,,,Sova,false",
 	}, "\n")
 
-	var buf bytes.Buffer
-	writer := multipart.NewWriter(&buf)
-	part, _ := writer.CreateFormFile("file", "test.csv")
-	part.Write([]byte(csvContent))
-	writer.Close()
-
-	req, _ := http.NewRequest("POST", env.Server.URL+"/api/v0/articles/import", &buf)
-	req.Header.Set("X-Dev-Role-Override", "manager-equipment")
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
+	doImport(t, env, manager, csvContent)
 
 	// List articles and check approval_level
-	resp, _ = manager.Get("/api/v0/articles")
+	resp, _ := manager.Get("/api/v0/articles")
 	var articles []map[string]any
 	json.NewDecoder(resp.Body).Decode(&articles)
 	resp.Body.Close()

@@ -260,8 +260,8 @@ Apply reviewed rows in one transaction. Manager only. Request body:
 ```
 
 - `action`: `create`, `update`, or `skip`.
-- `create` creates the row exactly like the one-shot import (resolving/creating
-  location + category; `count` units; `individually_tracked` honored).
+- `create` resolves or creates the location + category and writes `count`
+  units, honoring `individually_tracked`.
 - `skip` is a no-op.
 - `update` re-validates that `duplicate_article_id` exists in the caller's
   group and still matches `common_name` + `location` at confirm time, then
@@ -293,24 +293,6 @@ Apply reviewed rows in one transaction. Manager only. Request body:
 update rows applied; `skipped` counts skipped rows.
 
 **Response** `200` | `400` | `403`
-
-### 🔒 `POST /api/v0/articles/import`
-Legacy one-shot CSV import. Multipart form upload with field name `file`.
-Kept for backward compatibility; the preview + confirm flow above replaces it.
-
-Auto-creates categories and locations that don't exist. Uses the same parser as
-preview/confirm (including legacy `title`/`titelgrupp` and `plats`/`rum`/`lage`
-fallbacks and the additive `individually_tracked` column). See
-`docs/import-example.csv` for the expected format.
-
-**Response** `200`
-```json
-{
-  "imported": 1024,
-  "skipped": 0,
-  "errors": []
-}
-```
 
 ### `GET /api/v0/articles/availability`
 Check available article counts grouped by commercial_name for a date range.
