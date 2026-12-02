@@ -25,12 +25,12 @@ func TestArticleListMultiFilters(t *testing.T) {
 
 	manager := env.ClientAs("manager-equipment")
 
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -60,7 +60,7 @@ func TestArticleListMultiFilters(t *testing.T) {
 			"approval_level":  "none",
 		}
 		b, _ := json.Marshal(body)
-		resp, err := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		if err != nil {
 			t.Fatalf("create article: %v", err)
 		}
@@ -78,7 +78,7 @@ func TestArticleListMultiFilters(t *testing.T) {
 
 	t.Run("plural category and location filters", func(t *testing.T) {
 		path := fmt.Sprintf(
-			"/api/v0/articles?category_ids=%s,%s&location_ids=%s,%s&with_availability=true",
+			"/api/v1/articles?category_ids=%s,%s&location_ids=%s,%s&with_availability=true",
 			categoryIDs[0], categoryIDs[1], locationIDs[0], locationIDs[1],
 		)
 		resp, err := manager.Get(path)
@@ -108,7 +108,7 @@ func TestArticleListMultiFilters(t *testing.T) {
 	})
 
 	t.Run("singular filters remain supported", func(t *testing.T) {
-		path := fmt.Sprintf("/api/v0/articles?category_id=%s&location_id=%s", categoryIDs[1], locationIDs[1])
+		path := fmt.Sprintf("/api/v1/articles?category_id=%s&location_id=%s", categoryIDs[1], locationIDs[1])
 		resp, err := manager.Get(path)
 		if err != nil {
 			t.Fatalf("list articles: %v", err)
@@ -134,7 +134,7 @@ func TestArticleListMultiFilters(t *testing.T) {
 		// Both code paths must treat an explicitly empty array as "no filter"
 		// rather than "match nothing".
 		for _, extra := range []string{"", "&with_availability=true"} {
-			path := "/api/v0/articles?category_ids=&location_ids=" + extra
+			path := "/api/v1/articles?category_ids=&location_ids=" + extra
 			resp, err := manager.Get(path)
 			if err != nil {
 				t.Fatalf("list articles: %v", err)
@@ -160,7 +160,7 @@ func TestArticleListMultiFilters(t *testing.T) {
 		query.Set("category_ids", fmt.Sprintf(" %s , %s ,", categoryIDs[0], categoryIDs[1]))
 		query.Set("location_ids", fmt.Sprintf("%s, %s", locationIDs[0], locationIDs[1]))
 		query.Set("with_availability", "true")
-		resp, err := manager.Get("/api/v0/articles?" + query.Encode())
+		resp, err := manager.Get("/api/v1/articles?" + query.Encode())
 		if err != nil {
 			t.Fatalf("list articles: %v", err)
 		}
@@ -180,12 +180,12 @@ func TestArticleListMultiFilters(t *testing.T) {
 
 	t.Run("invalid ids are rejected with 400", func(t *testing.T) {
 		paths := []string{
-			"/api/v0/articles?category_ids=not-a-uuid",
-			"/api/v0/articles?category_ids=" + categoryIDs[0] + ",not-a-uuid",
-			"/api/v0/articles?category_id=not-a-uuid",
-			"/api/v0/articles?location_ids=not-a-uuid",
-			"/api/v0/articles?location_ids=" + locationIDs[0] + ",not-a-uuid",
-			"/api/v0/articles?location_id=not-a-uuid",
+			"/api/v1/articles?category_ids=not-a-uuid",
+			"/api/v1/articles?category_ids=" + categoryIDs[0] + ",not-a-uuid",
+			"/api/v1/articles?category_id=not-a-uuid",
+			"/api/v1/articles?location_ids=not-a-uuid",
+			"/api/v1/articles?location_ids=" + locationIDs[0] + ",not-a-uuid",
+			"/api/v1/articles?location_id=not-a-uuid",
 		}
 		for _, path := range paths {
 			resp, err := manager.Get(path)

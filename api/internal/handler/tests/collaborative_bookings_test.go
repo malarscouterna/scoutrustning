@@ -29,7 +29,7 @@ func mountCollaborative(env *testutil.TestEnv) {
 // user row - participant FKs require the user to exist in the group.
 func ensureUser(t *testing.T, client *testutil.TestClient) {
 	t.Helper()
-	resp, err := client.Get("/api/v0/bookings")
+	resp, err := client.Get("/api/v1/bookings")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func createApprovalArticle(t *testing.T, client *testutil.TestClient, name, appr
 		"individually_tracked": true,
 		"approval_level":       approvalLevel,
 	})
-	resp, err := client.Post("/api/v0/articles", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/articles", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func createBookingWithDates(t *testing.T, client *testutil.TestClient, teamID, s
 		"start_date": start, "end_date": end,
 		"used_by_team_id": teamID, "title": "Collaborative test booking",
 	})
-	resp, err := client.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/bookings", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func createBookingWithDates(t *testing.T, client *testutil.TestClient, teamID, s
 func addParticipant(t *testing.T, client *testutil.TestClient, bookingID string, payload map[string]any) []map[string]any {
 	t.Helper()
 	b, _ := json.Marshal(payload)
-	resp, err := client.Post("/api/v0/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func addParticipant(t *testing.T, client *testutil.TestClient, bookingID string,
 
 func bookingDetail(t *testing.T, client *testutil.TestClient, bookingID string) map[string]any {
 	t.Helper()
-	resp, err := client.Get("/api/v0/bookings/" + bookingID)
+	resp, err := client.Get("/api/v1/bookings/" + bookingID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
 
 	t.Run("editor can update the booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"title": "Edited by collaborator"})
-		resp, err := editor.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +152,7 @@ func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
 
 	t.Run("editor can add an item", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"commercial_name": "FreeGear", "quantity": 1})
-		resp, err := editor.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, err := editor.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +160,7 @@ func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
 	})
 
 	t.Run("editor can submit and start pickup", func(t *testing.T) {
-		resp, err := editor.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, err := editor.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,7 +171,7 @@ func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
 			t.Fatalf("expected confirmed after submit, got %v", booking["status"])
 		}
 
-		resp, err = editor.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+		resp, err = editor.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -208,7 +208,7 @@ func TestCollaborativeBookings_ViewerIsReadOnly(t *testing.T) {
 
 	t.Run("viewer can add a comment", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"message": "Vi hämtar tidigt"})
-		resp, err := viewer.Post("/api/v0/bookings/"+bookingID+"/events", bytes.NewReader(b))
+		resp, err := viewer.Post("/api/v1/bookings/"+bookingID+"/events", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,17 +217,17 @@ func TestCollaborativeBookings_ViewerIsReadOnly(t *testing.T) {
 
 	t.Run("viewer cannot mutate the booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"title": "Nope"})
-		resp, _ := viewer.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, _ := viewer.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "FreeGear", "quantity": 1})
-		resp, _ = viewer.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, _ = viewer.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 
-		resp, _ = viewer.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, _ = viewer.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		expectStatus(t, resp, http.StatusForbidden)
 
-		resp, _ = viewer.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+		resp, _ = viewer.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 }
@@ -255,19 +255,19 @@ func TestCollaborativeBookings_NonParticipantDenied(t *testing.T) {
 	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-03", "2026-05-07")
 
 	t.Run("outsider cannot read or write", func(t *testing.T) {
-		resp, _ := outsider.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := outsider.Get("/api/v1/bookings/" + bookingID)
 		expectStatus(t, resp, http.StatusForbidden)
 
 		b, _ := json.Marshal(map[string]any{"title": "Nope"})
-		resp, _ = outsider.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, _ = outsider.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 
-		resp, _ = outsider.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp, _ = outsider.Get("/api/v1/bookings/" + bookingID + "/events")
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 
 	t.Run("outsider does not see the booking in their list", func(t *testing.T) {
-		resp, err := outsider.Get("/api/v0/bookings")
+		resp, err := outsider.Get("/api/v1/bookings")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -310,7 +310,7 @@ func TestCollaborativeBookings_TeamParticipant(t *testing.T) {
 	})
 
 	t.Run("member of another team is still denied", func(t *testing.T) {
-		resp, _ := memberOfOtherTeam.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := memberOfOtherTeam.Get("/api/v1/bookings/" + bookingID)
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 }
@@ -337,15 +337,15 @@ func TestCollaborativeBookings_ParticipantManagement(t *testing.T) {
 
 	t.Run("editor and viewer cannot manage participants", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"user_id": "3000007", "role": "viewer"})
-		resp, _ := editor.Post("/api/v0/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		resp, _ := editor.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 
-		resp, _ = viewer.Post("/api/v0/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		resp, _ = viewer.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 
 	t.Run("editor cannot cancel the booking", func(t *testing.T) {
-		resp, _ := editor.Post("/api/v0/bookings/"+bookingID+"/cancel", nil)
+		resp, _ := editor.Post("/api/v1/bookings/"+bookingID+"/cancel", nil)
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 
@@ -373,28 +373,28 @@ func TestCollaborativeBookings_ParticipantManagement(t *testing.T) {
 		if viewerParticipantID == "" {
 			t.Fatal("viewer participant not found")
 		}
-		resp, _ := owner.Delete("/api/v0/bookings/" + bookingID + "/participants/" + viewerParticipantID)
+		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/participants/" + viewerParticipantID)
 		expectStatus(t, resp, http.StatusOK)
 	})
 
 	t.Run("participant removal rejects unknown ids", func(t *testing.T) {
-		resp, _ := owner.Delete("/api/v0/bookings/" + bookingID + "/participants/00000000-0000-0000-0000-000000000000")
+		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/participants/00000000-0000-0000-0000-000000000000")
 		expectStatus(t, resp, http.StatusNotFound)
 	})
 
 	t.Run("duplicate participant is a conflict", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"user_id": "3000006", "role": "viewer"})
-		resp, _ := owner.Post("/api/v0/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		resp, _ := owner.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusConflict)
 	})
 
 	t.Run("primary team and creator cannot be added", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"team_id": teamID, "role": "editor"})
-		resp, _ := owner.Post("/api/v0/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		resp, _ := owner.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusBadRequest)
 
 		b, _ = json.Marshal(map[string]any{"user_id": "3000005", "role": "editor"})
-		resp, _ = owner.Post("/api/v0/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		resp, _ = owner.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusBadRequest)
 	})
 }
@@ -419,12 +419,12 @@ func TestCollaborativeBookings_ApprovalUsesPrimaryTeam(t *testing.T) {
 	addItem := func(client *testutil.TestClient, bookingID string) {
 		t.Helper()
 		b, _ := json.Marshal(map[string]any{"commercial_name": "LowGear", "quantity": 1})
-		resp, _ := client.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, _ := client.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusCreated)
 	}
 	submit := func(client *testutil.TestClient, bookingID string) string {
 		t.Helper()
-		resp, _ := client.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, _ := client.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		body := expectStatus(t, resp, http.StatusOK)
 		var booking map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&booking)
@@ -489,7 +489,7 @@ func TestCollaborativeBookings_ParticipantVisibleInList(t *testing.T) {
 	}
 
 	t.Run("participant list entry marks is_participant", func(t *testing.T) {
-		resp, _ := editor.Get("/api/v0/bookings")
+		resp, _ := editor.Get("/api/v1/bookings")
 		body := expectStatus(t, resp, http.StatusOK)
 		var bookings []map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&bookings)
@@ -506,7 +506,7 @@ func TestCollaborativeBookings_ParticipantVisibleInList(t *testing.T) {
 	})
 
 	t.Run("owner entry is not marked as participant", func(t *testing.T) {
-		resp, _ := owner.Get("/api/v0/bookings")
+		resp, _ := owner.Get("/api/v1/bookings")
 		body := expectStatus(t, resp, http.StatusOK)
 		var bookings []map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&bookings)
@@ -523,7 +523,7 @@ func TestCollaborativeBookings_ParticipantVisibleInList(t *testing.T) {
 	})
 
 	t.Run("manager list includes participant_count", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/bookings")
+		resp, _ := manager.Get("/api/v1/bookings")
 		body := expectStatus(t, resp, http.StatusOK)
 		var bookings []map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&bookings)
@@ -550,7 +550,7 @@ func TestCollaborativeBookings_UserSearch(t *testing.T) {
 	ensureUser(t, otherGroup)
 
 	t.Run("book-level user can search group users without emails", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/users/search?q=Flaskpost")
+		resp, err := leader.Get("/api/v1/users/search?q=Flaskpost")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -569,7 +569,7 @@ func TestCollaborativeBookings_UserSearch(t *testing.T) {
 	})
 
 	t.Run("caller is excluded from results", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/users/search?q=Hanna")
+		resp, err := leader.Get("/api/v1/users/search?q=Hanna")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -584,7 +584,7 @@ func TestCollaborativeBookings_UserSearch(t *testing.T) {
 	})
 
 	t.Run("users from other groups are not returned", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/users/search?q=Linn")
+		resp, err := leader.Get("/api/v1/users/search?q=Linn")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -597,12 +597,12 @@ func TestCollaborativeBookings_UserSearch(t *testing.T) {
 	})
 
 	t.Run("view-level user is rejected", func(t *testing.T) {
-		resp, _ := viewer.Get("/api/v0/users/search?q=a")
+		resp, _ := viewer.Get("/api/v1/users/search?q=a")
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 
 	t.Run("empty query returns an empty list", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/users/search?q=")
+		resp, _ := leader.Get("/api/v1/users/search?q=")
 		body := expectStatus(t, resp, http.StatusOK)
 		var users []map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&users)

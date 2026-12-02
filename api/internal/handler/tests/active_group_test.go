@@ -21,7 +21,7 @@ func mountActiveGroupRoutes(env *testutil.TestEnv) {
 
 func getMe(t *testing.T, client *testutil.TestClient) map[string]any {
 	t.Helper()
-	resp, err := client.Get("/api/v0/me")
+	resp, err := client.Get("/api/v1/me")
 	if err != nil {
 		t.Fatal(err)
 	}

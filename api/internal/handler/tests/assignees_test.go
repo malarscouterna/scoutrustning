@@ -47,7 +47,7 @@ func TestIssues_Assignees(t *testing.T) {
 		"severity":    "unusable",
 		"description": "Broken zipper",
 	})
-	resp, _ := leader.Post("/api/v0/issues", bytes.NewReader(b))
+	resp, _ := leader.Post("/api/v1/issues", bytes.NewReader(b))
 	var issue map[string]any
 	json.NewDecoder(resp.Body).Decode(&issue)
 	resp.Body.Close()
@@ -55,7 +55,7 @@ func TestIssues_Assignees(t *testing.T) {
 
 	t.Run("leader cannot add assignee", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"user_id": "u-trusted"})
-		resp, err := leader.Post("/api/v0/issues/"+issueID+"/assignees", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/issues/"+issueID+"/assignees", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +67,7 @@ func TestIssues_Assignees(t *testing.T) {
 
 	t.Run("manager adds assignee", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"user_id": "u-trusted"})
-		resp, err := manager.Post("/api/v0/issues/"+issueID+"/assignees", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/issues/"+issueID+"/assignees", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +87,7 @@ func TestIssues_Assignees(t *testing.T) {
 
 	t.Run("duplicate add returns 409", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"user_id": "u-trusted"})
-		resp, err := manager.Post("/api/v0/issues/"+issueID+"/assignees", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/issues/"+issueID+"/assignees", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +98,7 @@ func TestIssues_Assignees(t *testing.T) {
 	})
 
 	t.Run("assignee visible in GET issue", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/issues/" + issueID)
+		resp, err := leader.Get("/api/v1/issues/" + issueID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +112,7 @@ func TestIssues_Assignees(t *testing.T) {
 	})
 
 	t.Run("issue events created for add", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/issues/" + issueID)
+		resp, err := leader.Get("/api/v1/issues/" + issueID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +136,7 @@ func TestIssues_Assignees(t *testing.T) {
 	})
 
 	t.Run("manager removes assignee", func(t *testing.T) {
-		resp, err := manager.Delete("/api/v0/issues/" + issueID + "/assignees/u-trusted")
+		resp, err := manager.Delete("/api/v1/issues/" + issueID + "/assignees/u-trusted")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +148,7 @@ func TestIssues_Assignees(t *testing.T) {
 	})
 
 	t.Run("assignee gone after removal", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/issues/" + issueID)
+		resp, err := leader.Get("/api/v1/issues/" + issueID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +162,7 @@ func TestIssues_Assignees(t *testing.T) {
 	})
 
 	t.Run("issue events created for remove", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/issues/" + issueID)
+		resp, err := leader.Get("/api/v1/issues/" + issueID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -190,7 +190,7 @@ func TestIssues_Assignees(t *testing.T) {
 		otherManager := env.ClientAs("other-kar-leader")
 		// other-kar-leader is book-level, so we inject a manager-level claim for group 999
 		b, _ := json.Marshal(map[string]any{"user_id": "u-other"})
-		resp, err := manager.Post("/api/v0/issues/00000000-0000-0000-0000-000000000000/assignees", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/issues/00000000-0000-0000-0000-000000000000/assignees", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}

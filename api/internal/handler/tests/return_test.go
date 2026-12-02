@@ -21,13 +21,13 @@ func setupReturnEnv(t *testing.T, env *testutil.TestEnv, articleCount, bookCount
 	manager := env.ClientAs("manager-equipment")
 	leader := env.ClientAs("leader-yggdrasil")
 
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -41,7 +41,7 @@ func setupReturnEnv(t *testing.T, env *testutil.TestEnv, articleCount, bookCount
 			"location_id":          locID,
 			"individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
 		resp.Body.Close()
@@ -56,24 +56,24 @@ func setupReturnEnv(t *testing.T, env *testutil.TestEnv, articleCount, bookCount
 	startStr := now.Format("2006-01-02")
 	endStr := now.AddDate(0, 0, 5).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startStr, "end_date": endStr, "used_by_team_id": teamID, "title": "Test booking"})
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID = booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": bookCount})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 	resp.Body.Close()
 
 	// Mark all items as picked up
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID)
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	var detail map[string]any
 	json.NewDecoder(resp.Body).Decode(&detail)
 	resp.Body.Close()
@@ -82,7 +82,7 @@ func setupReturnEnv(t *testing.T, env *testutil.TestEnv, articleCount, bookCount
 		id := item.(map[string]any)["id"].(string)
 		itemIDs = append(itemIDs, id)
 		b, _ = json.Marshal(map[string]any{"pickup_status": "picked_up"})
-		resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+id+"/pickup", bytes.NewReader(b))
+		resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+id+"/pickup", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
@@ -108,7 +108,7 @@ func TestReturnFlow_FullReturn(t *testing.T) {
 
 	t.Run("return item as OK", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"return_status": "returned_ok"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,7 +127,7 @@ func TestReturnFlow_FullReturn(t *testing.T) {
 	})
 
 	t.Run("booking still picked_up after partial return", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 
 		var result map[string]any
@@ -140,7 +140,7 @@ func TestReturnFlow_FullReturn(t *testing.T) {
 
 	t.Run("return last item does not auto-complete booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"return_status": "returned_ok"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[1]+"/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[1]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +152,7 @@ func TestReturnFlow_FullReturn(t *testing.T) {
 		}
 
 		// Booking should still be picked_up — requires explicit complete
-		resp2, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp2, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp2.Body.Close()
 		var result map[string]any
 		json.NewDecoder(resp2.Body).Decode(&result)
@@ -163,7 +163,7 @@ func TestReturnFlow_FullReturn(t *testing.T) {
 	})
 
 	t.Run("explicit return completes booking", func(t *testing.T) {
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/return", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/return", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,16 +197,16 @@ func TestReturnFlow_DelayedBlocksAvailability(t *testing.T) {
 		"return_status":        "delayed",
 		"expected_return_date": expectedReturn,
 	})
-	resp, _ := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+	resp, _ := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 	resp.Body.Close()
 
 	// Return other as OK
 	b, _ = json.Marshal(map[string]any{"return_status": "returned_ok"})
-	resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[1]+"/return", bytes.NewReader(b))
+	resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[1]+"/return", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("booking not auto-completed with delayed item", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
@@ -220,7 +220,7 @@ func TestReturnFlow_DelayedBlocksAvailability(t *testing.T) {
 		now := time.Now()
 		startStr := now.Format("2006-01-02")
 		endStr := now.AddDate(0, 0, 5).Format("2006-01-02")
-		resp, err := leaderB.Get("/api/v0/articles/availability?start_date=" + startStr + "&end_date=" + endStr)
+		resp, err := leaderB.Get("/api/v1/articles/availability?start_date=" + startStr + "&end_date=" + endStr)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -251,7 +251,7 @@ func TestReturnFlow_BrokenReturn(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
 			"return_status": "reported_unusable",
 		})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -270,7 +270,7 @@ func TestReturnFlow_BrokenReturn(t *testing.T) {
 	})
 
 	t.Run("article status unchanged until issue created", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/articles/" + articleIDs[0])
+		resp, _ := leader.Get("/api/v1/articles/" + articleIDs[0])
 		defer resp.Body.Close()
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
@@ -284,7 +284,7 @@ func TestReturnFlow_BrokenReturn(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
 			"return_status": "missing",
 		})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[1]+"/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[1]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -304,7 +304,7 @@ func TestReturnFlow_BrokenReturn(t *testing.T) {
 
 	t.Run("lost return status no longer accepted", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"return_status": "lost"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -325,7 +325,7 @@ func TestReturnFlow_InvalidStatus(t *testing.T) {
 
 	t.Run("invalid return_status rejected", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"return_status": "invalid"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -338,7 +338,7 @@ func TestReturnFlow_InvalidStatus(t *testing.T) {
 
 	t.Run("drying_until rejected for delayed", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"return_status": "delayed"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -352,16 +352,16 @@ func TestReturnFlow_InvalidStatus(t *testing.T) {
 	t.Run("cannot return on confirmed booking", func(t *testing.T) {
 		// Create a confirmed (not picked up) booking
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-03", "title": "Test booking"})
-		resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 
-		resp, _ = leader.Post("/api/v0/bookings/"+booking["id"].(string)+"/submit", nil)
+		resp, _ = leader.Post("/api/v1/bookings/"+booking["id"].(string)+"/submit", nil)
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"return_status": "returned_ok"})
-		resp, err := leader.Put("/api/v0/bookings/"+booking["id"].(string)+"/items/fake-id/return", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+booking["id"].(string)+"/items/fake-id/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -384,12 +384,12 @@ func TestReturnFlow_ManualComplete(t *testing.T) {
 	// Return both items
 	for _, id := range itemIDs {
 		b, _ := json.Marshal(map[string]any{"return_status": "returned_ok"})
-		resp, _ := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+id+"/return", bytes.NewReader(b))
+		resp, _ := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+id+"/return", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	t.Run("manual return endpoint works when all returned", func(t *testing.T) {
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/return", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/return", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -405,7 +405,7 @@ func TestReturnFlow_ManualComplete(t *testing.T) {
 		// Create a new picked_up booking
 		bookingID2, _, _ := setupReturnEnv(t, env, 1, 1)
 
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID2+"/return", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID2+"/return", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -427,7 +427,7 @@ func TestReturnFlow_AccessControl(t *testing.T) {
 
 	t.Run("other leader cannot return items", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"return_status": "returned_ok"})
-		resp, err := otherLeader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+		resp, err := otherLeader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -441,7 +441,7 @@ func TestReturnFlow_AccessControl(t *testing.T) {
 	t.Run("equipment manager can return items", func(t *testing.T) {
 		manager := env.ClientAs("manager-equipment")
 		b, _ := json.Marshal(map[string]any{"return_status": "returned_ok"})
-		resp, err := manager.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+		resp, err := manager.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}

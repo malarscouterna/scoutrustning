@@ -357,7 +357,7 @@ func GroupLogoURL(ctx context.Context, q *db.Queries, groupID, baseURL string) s
 	if err != nil || !fileID.Valid {
 		return ""
 	}
-	return baseURL + "/api/v0/public/groups/" + groupID + "/logo.png"
+	return baseURL + "/api/v1/public/groups/" + groupID + "/logo.png"
 }
 
 // logoHeader returns an <img> tag for the logo (email PNG variant) when logoURL is set,

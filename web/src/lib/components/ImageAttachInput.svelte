@@ -60,12 +60,12 @@
 	{#each imageIds as id}
 		<div class="relative">
 			<a
-				href="/api/v0/images/{id}.webp"
+				href="/api/v1/images/{id}.webp"
 				data-pswp-width="1920"
 				data-pswp-height="1440"
 				class="pswp-attach-link block cursor-zoom-in"
 			>
-				<img src="/api/v0/images/{id}_thumb.webp" alt="" class="h-28 rounded object-contain" />
+				<img src="/api/v1/images/{id}_thumb.webp" alt="" class="h-28 rounded object-contain" />
 			</a>
 			<button
 				type="button"

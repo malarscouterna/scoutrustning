@@ -98,7 +98,7 @@ func (h *LogoHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]string{
-		"logo_url": "/api/v0/public/groups/" + claims.GroupID + "/logo?v=" + result.ID,
+		"logo_url": "/api/v1/public/groups/" + claims.GroupID + "/logo?v=" + result.ID,
 	})
 }
 
@@ -150,7 +150,7 @@ func (h *LogoHandler) UploadSquare(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]string{
-		"logo_square_url": "/api/v0/public/groups/" + claims.GroupID + "/logo-square?v=" + result.ID,
+		"logo_square_url": "/api/v1/public/groups/" + claims.GroupID + "/logo-square?v=" + result.ID,
 	})
 }
 

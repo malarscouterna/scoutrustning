@@ -20,7 +20,7 @@ func TestAccountRemoval(t *testing.T) {
 			t.Fatal("persona should start with a real name")
 		}
 
-		resp, err := client.Do("DELETE", "/api/v0/me", nil)
+		resp, err := client.Do("DELETE", "/api/v1/me", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +49,7 @@ func TestAccountRemoval(t *testing.T) {
 
 	t.Run("re-login restores the full profile", func(t *testing.T) {
 		client := env.ClientAs("leader-flaskpost")
-		resp, err := client.Do("DELETE", "/api/v0/me", nil)
+		resp, err := client.Do("DELETE", "/api/v1/me", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestAccountRemoval(t *testing.T) {
 		// to that group) so there's something to assert got scrubbed too.
 		getMe(t, julia999)
 
-		resp, err := julia766.Do("DELETE", "/api/v0/me", nil)
+		resp, err := julia766.Do("DELETE", "/api/v1/me", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestAccountRemoval(t *testing.T) {
 			t.Fatal("manager-equipment should be in the manager list before removal")
 		}
 
-		resp, err := manager.Do("DELETE", "/api/v0/me", nil)
+		resp, err := manager.Do("DELETE", "/api/v1/me", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

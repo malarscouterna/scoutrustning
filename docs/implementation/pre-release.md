@@ -383,6 +383,6 @@ Deferred out of pre-release scope, moved to `docs/implementation/BACKLOG.md` (20
 
 - [ ] All items above complete
 - [ ] Smoke tests pass on a clean `docker compose up` + seed
-- [ ] API moved from `/api/v0/` to `/api/v1/`
+- [x] API moved from `/api/v0/` to `/api/v1/`
 - [ ] `init-group` run on production VPS
 - [ ] Release Please PR merged → v1.0.0 tag + Docker images pushed

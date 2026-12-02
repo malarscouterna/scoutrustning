@@ -63,7 +63,7 @@ func articleLinkPayload(t *testing.T, env *testutil.TestEnv, commercial, common 
 func createArticleWithLinks(t *testing.T, client *testutil.TestClient, env *testutil.TestEnv, commercial, common string, links []map[string]any) string {
 	t.Helper()
 	body, _ := json.Marshal(articleLinkPayload(t, env, commercial, common, links))
-	resp, err := client.Post("/api/v0/articles", bytes.NewReader(body))
+	resp, err := client.Post("/api/v1/articles", bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("create article: %v", err)
 	}
@@ -78,7 +78,7 @@ func createArticleWithLinks(t *testing.T, client *testutil.TestClient, env *test
 
 func articleLinks(t *testing.T, client *testutil.TestClient, articleID string) []map[string]any {
 	t.Helper()
-	resp, err := client.Get("/api/v0/articles/" + articleID)
+	resp, err := client.Get("/api/v1/articles/" + articleID)
 	if err != nil {
 		t.Fatalf("get article: %v", err)
 	}
@@ -118,14 +118,14 @@ func TestArticleLinksVisibilityAndCRUD(t *testing.T) {
 	})
 
 	t.Run("link editing requires article edit permission", func(t *testing.T) {
-		resp, _ := book.Get("/api/v0/articles/" + id + "/links")
+		resp, _ := book.Get("/api/v1/articles/" + id + "/links")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("book-level GET /links: expected 403, got %d", resp.StatusCode)
 		}
 
 		body, _ := json.Marshal(map[string]any{"label": "X", "url": "https://example.com/x", "visibility": "public"})
-		resp, _ = book.Post("/api/v0/articles/"+id+"/links", bytes.NewReader(body))
+		resp, _ = book.Post("/api/v1/articles/"+id+"/links", bytes.NewReader(body))
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("book-level POST /links: expected 403, got %d", resp.StatusCode)
 		}
@@ -133,7 +133,7 @@ func TestArticleLinksVisibilityAndCRUD(t *testing.T) {
 	})
 
 	t.Run("manager can list, update and delete links", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/articles/" + id + "/links")
+		resp, _ := manager.Get("/api/v1/articles/" + id + "/links")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -148,7 +148,7 @@ func TestArticleLinksVisibilityAndCRUD(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{
 			"label": "Uppdaterad instruktion", "url": target["url"], "visibility": "public",
 		})
-		resp, _ = manager.Put("/api/v0/articles/"+id+"/links/"+target["id"].(string), bytes.NewReader(body))
+		resp, _ = manager.Put("/api/v1/articles/"+id+"/links/"+target["id"].(string), bytes.NewReader(body))
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("update link: expected 200, got %d", resp.StatusCode)
 		}
@@ -156,11 +156,11 @@ func TestArticleLinksVisibilityAndCRUD(t *testing.T) {
 
 		var updated map[string]any
 		body, _ = json.Marshal(map[string]any{"label": "X", "url": "https://example.com/other", "visibility": "public"})
-		resp, _ = manager.Post("/api/v0/articles/"+id+"/links", bytes.NewReader(body))
+		resp, _ = manager.Post("/api/v1/articles/"+id+"/links", bytes.NewReader(body))
 		json.NewDecoder(resp.Body).Decode(&updated)
 		resp.Body.Close()
 
-		resp, _ = manager.Delete("/api/v0/articles/" + id + "/links/" + updated["id"].(string))
+		resp, _ = manager.Delete("/api/v1/articles/" + id + "/links/" + updated["id"].(string))
 		if resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("delete link: expected 204, got %d", resp.StatusCode)
 		}
@@ -175,7 +175,7 @@ func TestArticleLinksVisibilityAndCRUD(t *testing.T) {
 	t.Run("renaming the product type moves links", func(t *testing.T) {
 		payload := articleLinkPayload(t, env, "Kanon Renamed", "Kanon 1", nil)
 		body, _ := json.Marshal(payload)
-		resp, _ := manager.Put("/api/v0/articles/"+id, bytes.NewReader(body))
+		resp, _ := manager.Put("/api/v1/articles/"+id, bytes.NewReader(body))
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("rename: expected 200, got %d", resp.StatusCode)
 		}
@@ -187,7 +187,7 @@ func TestArticleLinksVisibilityAndCRUD(t *testing.T) {
 	})
 
 	t.Run("deleting the last copy removes links", func(t *testing.T) {
-		resp, _ := manager.Delete("/api/v0/articles/" + id)
+		resp, _ := manager.Delete("/api/v1/articles/" + id)
 		if resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("delete article: expected 204, got %d", resp.StatusCode)
 		}
@@ -217,7 +217,7 @@ func TestArticleLinksRespectConfiguredEditRole(t *testing.T) {
 
 	id := createArticleWithLinks(t, manager, env, "Tält", "Tält 1", nil)
 
-	resp, _ := book.Get("/api/v0/articles/" + id + "/links")
+	resp, _ := book.Get("/api/v1/articles/" + id + "/links")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("book-level editor should list links, got %d", resp.StatusCode)
 	}
@@ -226,13 +226,13 @@ func TestArticleLinksRespectConfiguredEditRole(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{
 		"label": "Packinstruktion", "url": "https://example.com/pack", "visibility": "public",
 	})
-	resp, _ = book.Post("/api/v0/articles/"+id+"/links", bytes.NewReader(body))
+	resp, _ = book.Post("/api/v1/articles/"+id+"/links", bytes.NewReader(body))
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("book-level editor should add links, got %d", resp.StatusCode)
 	}
 	resp.Body.Close()
 
-	resp, _ = viewer.Get("/api/v0/articles/" + id + "/links")
+	resp, _ = viewer.Get("/api/v1/articles/" + id + "/links")
 	if resp.StatusCode != http.StatusForbidden {
 		t.Errorf("view-only should not list links, got %d", resp.StatusCode)
 	}
@@ -276,7 +276,7 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 	}
 
 	broken := func() []map[string]any {
-		resp, _ := manager.Get("/api/v0/group-settings/broken-links")
+		resp, _ := manager.Get("/api/v1/group-settings/broken-links")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("broken links: expected 200, got %d", resp.StatusCode)
@@ -296,7 +296,7 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 	linkID := rows[0]["id"].(string)
 
 	t.Run("non-managers cannot read the broken list", func(t *testing.T) {
-		resp, _ := book.Get("/api/v0/group-settings/broken-links")
+		resp, _ := book.Get("/api/v1/group-settings/broken-links")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("expected 403, got %d", resp.StatusCode)
@@ -304,7 +304,7 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 	})
 
 	t.Run("approval marks the failure instead of hiding it", func(t *testing.T) {
-		resp, _ := manager.Post("/api/v0/group-settings/broken-links/"+linkID+"/ack", nil)
+		resp, _ := manager.Post("/api/v1/group-settings/broken-links/"+linkID+"/ack", nil)
 		if resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("ack: expected 204, got %d", resp.StatusCode)
 		}
@@ -316,7 +316,7 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 		}
 
 		// Undo makes it an active failure again.
-		resp, _ = manager.Delete("/api/v0/group-settings/broken-links/" + linkID + "/ack")
+		resp, _ = manager.Delete("/api/v1/group-settings/broken-links/" + linkID + "/ack")
 		if resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("unack: expected 204, got %d", resp.StatusCode)
 		}
@@ -327,7 +327,7 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 		}
 
 		// Approve again, then a different failure re-surfaces it as active.
-		resp, _ = manager.Post("/api/v0/group-settings/broken-links/"+linkID+"/ack", nil)
+		resp, _ = manager.Post("/api/v1/group-settings/broken-links/"+linkID+"/ack", nil)
 		resp.Body.Close()
 		flakyMode.Store(2)
 		if _, err := linkcheck.RunGroup(context.Background(), env.Queries, linkcheck.NewForTest(), "766", 100); err != nil {
@@ -341,7 +341,7 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 
 	t.Run("success clears status and approval", func(t *testing.T) {
 		flakyMode.Store(0)
-		resp, _ := manager.Post("/api/v0/group-settings/check-links", nil)
+		resp, _ := manager.Post("/api/v1/group-settings/check-links", nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("check-links: expected 200, got %d", resp.StatusCode)
 		}
@@ -369,7 +369,7 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 func renameArticle(t *testing.T, client *testutil.TestClient, env *testutil.TestEnv, id, commercial, common string) int {
 	t.Helper()
 	body, _ := json.Marshal(articleLinkPayload(t, env, commercial, common, nil))
-	resp, err := client.Put("/api/v0/articles/"+id, bytes.NewReader(body))
+	resp, err := client.Put("/api/v1/articles/"+id, bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("rename article: %v", err)
 	}
@@ -467,7 +467,7 @@ func TestArticleLinkCapOnCreateEndpoint(t *testing.T) {
 
 	post := func(label, url string) int {
 		body, _ := json.Marshal(map[string]any{"label": label, "url": url, "visibility": "public"})
-		resp, err := manager.Post("/api/v0/articles/"+id+"/links", bytes.NewReader(body))
+		resp, err := manager.Post("/api/v1/articles/"+id+"/links", bytes.NewReader(body))
 		if err != nil {
 			t.Fatalf("post link: %v", err)
 		}
@@ -496,7 +496,7 @@ func TestArticleLinkUpdateURLCollision(t *testing.T) {
 		{"label": "B", "url": "https://example.com/b", "visibility": "public"},
 	})
 
-	resp, _ := manager.Get("/api/v0/articles/" + id + "/links")
+	resp, _ := manager.Get("/api/v1/articles/" + id + "/links")
 	var links []map[string]any
 	json.NewDecoder(resp.Body).Decode(&links)
 	resp.Body.Close()
@@ -507,7 +507,7 @@ func TestArticleLinkUpdateURLCollision(t *testing.T) {
 
 	put := func(linkID, label, url string) int {
 		body, _ := json.Marshal(map[string]any{"label": label, "url": url, "visibility": "public"})
-		resp, err := manager.Put("/api/v0/articles/"+id+"/links/"+linkID, bytes.NewReader(body))
+		resp, err := manager.Put("/api/v1/articles/"+id+"/links/"+linkID, bytes.NewReader(body))
 		if err != nil {
 			t.Fatalf("put link: %v", err)
 		}
@@ -596,7 +596,7 @@ func TestAvailabilityLinksUseCommonNameFallback(t *testing.T) {
 		{"label": "B-guide", "url": "https://example.com/b", "visibility": "public"},
 	})
 
-	resp, _ := manager.Get("/api/v0/articles/availability?start_date=2030-01-01&end_date=2030-01-02")
+	resp, _ := manager.Get("/api/v1/articles/availability?start_date=2030-01-01&end_date=2030-01-02")
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("availability: expected 200, got %d", resp.StatusCode)

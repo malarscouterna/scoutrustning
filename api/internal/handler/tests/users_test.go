@@ -49,7 +49,7 @@ func TestUsers_GroupMembers(t *testing.T) {
 	}
 
 	t.Run("leader gets 403", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/users")
+		resp, err := leader.Get("/api/v1/users")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,7 +60,7 @@ func TestUsers_GroupMembers(t *testing.T) {
 	})
 
 	t.Run("manager gets all group users with access_level", func(t *testing.T) {
-		resp, err := manager.Get("/api/v0/users")
+		resp, err := manager.Get("/api/v1/users")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func TestUsers_GroupMembers(t *testing.T) {
 	})
 
 	t.Run("access_levels filter returns only matching users", func(t *testing.T) {
-		resp, err := manager.Get("/api/v0/users?access_levels=trusted,manager")
+		resp, err := manager.Get("/api/v1/users?access_levels=trusted,manager")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,7 +127,7 @@ func TestUsers_GroupMembers(t *testing.T) {
 		mountUserRoutesDemo(demoEnv, personaIDs)
 		demoManager := demoEnv.ClientAs("manager-equipment")
 
-		resp, err := demoManager.Get("/api/v0/users")
+		resp, err := demoManager.Get("/api/v1/users")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +159,7 @@ func TestUsers_GroupMembers(t *testing.T) {
 	})
 
 	t.Run("group isolation: group 999 users not visible to group 766 manager", func(t *testing.T) {
-		resp, err := manager.Get("/api/v0/users")
+		resp, err := manager.Get("/api/v1/users")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,7 +185,7 @@ func TestUsers_GetUserInfo(t *testing.T) {
 
 	// Upsert the leader by making an authenticated request so team_ids get populated.
 	leader := env.ClientAs("leader-yggdrasil")
-	resp, err := leader.Get("/api/v0/users")
+	resp, err := leader.Get("/api/v1/users")
 	if err == nil {
 		resp.Body.Close()
 	}
@@ -199,7 +199,7 @@ func TestUsers_GetUserInfo(t *testing.T) {
 
 	manager := env.ClientAs("manager-equipment")
 	otherLeader := env.ClientAs("leader-flaskpost")
-	if resp, err := otherLeader.Get("/api/v0/users/" + leaderID); err == nil {
+	if resp, err := otherLeader.Get("/api/v1/users/" + leaderID); err == nil {
 		resp.Body.Close()
 	}
 
@@ -235,7 +235,7 @@ func TestUsers_GetUserInfo(t *testing.T) {
 	}
 
 	t.Run("manager sees draft and submitted bookings plus team affiliation", func(t *testing.T) {
-		resp, err := manager.Get("/api/v0/users/" + leaderID)
+		resp, err := manager.Get("/api/v1/users/" + leaderID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -286,7 +286,7 @@ func TestUsers_GetUserInfo(t *testing.T) {
 	})
 
 	t.Run("non-manager does not see draft booking", func(t *testing.T) {
-		resp, err := otherLeader.Get("/api/v0/users/" + leaderID)
+		resp, err := otherLeader.Get("/api/v1/users/" + leaderID)
 		if err != nil {
 			t.Fatal(err)
 		}

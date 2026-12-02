@@ -464,8 +464,8 @@
 							{#if Array.isArray(event.metadata?.image_ids) && event.metadata.image_ids.length > 0}
 								<div class="flex flex-wrap gap-2 mt-1">
 									{#each event.metadata.image_ids as imgId}
-										<a href="/api/v0/images/{imgId}.webp" data-pswp-width="1920" data-pswp-height="1440" class="pswp-issue-img block cursor-zoom-in shrink-0">
-											<img src="/api/v0/images/{imgId}_thumb.webp" alt="" class="h-32 rounded object-contain" />
+										<a href="/api/v1/images/{imgId}.webp" data-pswp-width="1920" data-pswp-height="1440" class="pswp-issue-img block cursor-zoom-in shrink-0">
+											<img src="/api/v1/images/{imgId}_thumb.webp" alt="" class="h-32 rounded object-contain" />
 										</a>
 									{/each}
 								</div>

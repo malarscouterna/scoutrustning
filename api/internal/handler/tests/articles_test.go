@@ -28,13 +28,13 @@ func TestArticleCRUD(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Get seed location and category IDs
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -52,7 +52,7 @@ func TestArticleCRUD(t *testing.T) {
 			"place":               "Shelf 3",
 		}
 		b, _ := json.Marshal(body)
-		resp, err := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,7 +76,7 @@ func TestArticleCRUD(t *testing.T) {
 	})
 
 	t.Run("leader can list articles", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles")
+		resp, err := leader.Get("/api/v1/articles")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +103,7 @@ func TestArticleCRUD(t *testing.T) {
 			"location_id": locID,
 		}
 		b, _ := json.Marshal(body)
-		resp, err := leader.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/articles", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,7 +115,7 @@ func TestArticleCRUD(t *testing.T) {
 	})
 
 	t.Run("manager can delete article", func(t *testing.T) {
-		resp, err := manager.Delete("/api/v0/articles/" + articleID)
+		resp, err := manager.Delete("/api/v1/articles/" + articleID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,7 +165,7 @@ func TestArticleCSVImport(t *testing.T) {
 		t.Logf("imported %d articles", imported)
 
 		// Verify articles were created
-		resp, _ := manager.Get("/api/v0/articles")
+		resp, _ := manager.Get("/api/v1/articles")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()
@@ -175,7 +175,7 @@ func TestArticleCSVImport(t *testing.T) {
 		}
 
 		// Verify categories were auto-created
-		resp, _ = manager.Get("/api/v0/categories")
+		resp, _ = manager.Get("/api/v1/categories")
 		var categories []map[string]any
 		json.NewDecoder(resp.Body).Decode(&categories)
 		resp.Body.Close()
@@ -206,7 +206,7 @@ func TestArticleCSVImport(t *testing.T) {
 			t.Fatalf("expected 1 imported, got %d: %v", imported, result)
 		}
 
-		resp, _ := manager.Get("/api/v0/articles?search=Kikare")
+		resp, _ := manager.Get("/api/v1/articles?search=Kikare")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()
@@ -241,7 +241,7 @@ func TestArticleCSVImport(t *testing.T) {
 			t.Fatalf("expected 1 imported, got %d: %v", imported, result)
 		}
 
-		resp, _ := manager.Get("/api/v0/articles?search=Kokk%C3%A4rl")
+		resp, _ := manager.Get("/api/v1/articles?search=Kokk%C3%A4rl")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()
@@ -277,7 +277,7 @@ func TestArticleCSVImport(t *testing.T) {
 			t.Fatalf("expected 1 imported, got %d: %v", imported, result)
 		}
 
-		resp, _ := manager.Get("/api/v0/articles?search=Kvast")
+		resp, _ := manager.Get("/api/v1/articles?search=Kvast")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()
@@ -308,7 +308,7 @@ func TestArticleCSVImport(t *testing.T) {
 			t.Fatalf("expected 3 imported units, got %d: %v", imported, result)
 		}
 
-		resp, _ := manager.Get("/api/v0/articles?search=Kastrull")
+		resp, _ := manager.Get("/api/v1/articles?search=Kastrull")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()
@@ -345,7 +345,7 @@ func TestArticleCSVImport(t *testing.T) {
 			t.Errorf("expected 1 skipped, got %d", skipped)
 		}
 
-		resp, _ := manager.Get("/api/v0/articles?search=Saknas")
+		resp, _ := manager.Get("/api/v1/articles?search=Saknas")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()

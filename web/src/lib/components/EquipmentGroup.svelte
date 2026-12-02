@@ -79,9 +79,9 @@
 		!imageId
 			? null
 			: imageMode === 'square'
-				? `/api/v0/images/${imageId}_square.webp`
+				? `/api/v1/images/${imageId}_square.webp`
 				: imageMode === 'thumb'
-					? `/api/v0/images/${imageId}_thumb.webp`
+					? `/api/v1/images/${imageId}_thumb.webp`
 					: null
 	);
 

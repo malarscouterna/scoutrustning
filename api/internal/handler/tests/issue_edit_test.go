@@ -13,7 +13,7 @@ import (
 func putIssue(t *testing.T, client *testutil.TestClient, issueID string, body map[string]any) (int, map[string]any) {
 	t.Helper()
 	b, _ := json.Marshal(body)
-	resp, err := client.Put("/api/v0/issues/"+issueID, bytes.NewReader(b))
+	resp, err := client.Put("/api/v1/issues/"+issueID, bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func createTestIssue(t *testing.T, client *testutil.TestClient, articleID, sever
 		"severity":    severity,
 		"description": description,
 	})
-	resp, err := client.Post("/api/v0/issues", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/issues", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,17 +68,17 @@ func TestIssueFlow_EditDetails(t *testing.T) {
 	issueID := createTestIssue(t, reporter, articleID, "usable", "Liten reva")
 
 	articleStatus := func() any {
-		return getJSON(t, reporter, "/api/v0/articles/"+articleID)["status"]
+		return getJSON(t, reporter, "/api/v1/articles/"+articleID)["status"]
 	}
 
 	t.Run("can_edit is true for reporter and manager, false for others", func(t *testing.T) {
-		if v := getJSON(t, reporter, "/api/v0/issues/"+issueID)["can_edit"]; v != true {
+		if v := getJSON(t, reporter, "/api/v1/issues/"+issueID)["can_edit"]; v != true {
 			t.Errorf("reporter: expected can_edit true, got %v", v)
 		}
-		if v := getJSON(t, manager, "/api/v0/issues/"+issueID)["can_edit"]; v != true {
+		if v := getJSON(t, manager, "/api/v1/issues/"+issueID)["can_edit"]; v != true {
 			t.Errorf("manager: expected can_edit true, got %v", v)
 		}
-		if v := getJSON(t, otherLeader, "/api/v0/issues/"+issueID)["can_edit"]; v != false {
+		if v := getJSON(t, otherLeader, "/api/v1/issues/"+issueID)["can_edit"]; v != false {
 			t.Errorf("other leader: expected can_edit false, got %v", v)
 		}
 	})
@@ -138,7 +138,7 @@ func TestIssueFlow_EditDetails(t *testing.T) {
 	})
 
 	t.Run("edit is logged as details_changed without a separate title change", func(t *testing.T) {
-		issue := getJSON(t, manager, "/api/v0/issues/"+issueID)
+		issue := getJSON(t, manager, "/api/v1/issues/"+issueID)
 		events, _ := issue["events"].([]any)
 		var found map[string]any
 		for _, e := range events {
@@ -161,9 +161,9 @@ func TestIssueFlow_EditDetails(t *testing.T) {
 	})
 
 	t.Run("unchanged values do not log an event", func(t *testing.T) {
-		before := len(getJSON(t, manager, "/api/v0/issues/"+issueID)["events"].([]any))
+		before := len(getJSON(t, manager, "/api/v1/issues/"+issueID)["events"].([]any))
 		putIssue(t, manager, issueID, map[string]any{"description": "Stor reva i taket", "severity": "missing"})
-		after := len(getJSON(t, manager, "/api/v0/issues/"+issueID)["events"].([]any))
+		after := len(getJSON(t, manager, "/api/v1/issues/"+issueID)["events"].([]any))
 		if after != before {
 			t.Errorf("expected no new event, had %d now %d", before, after)
 		}
@@ -205,7 +205,7 @@ func TestIssueFlow_EditDetails(t *testing.T) {
 		if code, _ := putIssue(t, manager, issueID, map[string]any{"severity": "unusable"}); code != http.StatusConflict {
 			t.Errorf("manager: expected 409, got %d", code)
 		}
-		if v := getJSON(t, manager, "/api/v0/issues/"+issueID)["can_edit"]; v != false {
+		if v := getJSON(t, manager, "/api/v1/issues/"+issueID)["can_edit"]; v != false {
 			t.Errorf("expected can_edit false once resolved, got %v", v)
 		}
 		if s := articleStatus(); s != "ok" {
@@ -224,7 +224,7 @@ func TestIssueFlow_EditKeepsTitleLanguage(t *testing.T) {
 	articleID := createTestArticle(t, manager, "LangTitle")
 
 	b, _ := json.Marshal(map[string]any{"article_id": articleID, "severity": "usable", "description": "English report"})
-	req, _ := http.NewRequest("POST", env.Server.URL+"/api/v0/issues", bytes.NewReader(b))
+	req, _ := http.NewRequest("POST", env.Server.URL+"/api/v1/issues", bytes.NewReader(b))
 	req.Header.Set("X-Dev-Role-Override", "leader-yggdrasil")
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: "paraglide_lang", Value: "en"})

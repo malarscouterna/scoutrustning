@@ -36,7 +36,7 @@ func createReportedUsableArticle(t *testing.T, env *testutil.TestEnv, name strin
 		"severity":    "usable",
 		"description": "Minor scratch",
 	})
-	resp, _ := leader.Post("/api/v0/issues", bytes.NewReader(b))
+	resp, _ := leader.Post("/api/v1/issues", bytes.NewReader(b))
 	resp.Body.Close()
 	return articleID
 }
@@ -56,11 +56,11 @@ func TestAvailability_IncomingArticles(t *testing.T) {
 		"comment":                 "Ordered, arriving June 10",
 		"expected_available_date": "2026-06-10",
 	})
-	resp, _ := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+	resp, _ := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("incoming article NOT available before expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-05&end_date=2026-06-08&commercial_name=IncomingTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-05&end_date=2026-06-08&commercial_name=IncomingTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +74,7 @@ func TestAvailability_IncomingArticles(t *testing.T) {
 	})
 
 	t.Run("incoming article available after expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-10&end_date=2026-06-15&commercial_name=IncomingTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-10&end_date=2026-06-15&commercial_name=IncomingTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -89,13 +89,13 @@ func TestAvailability_IncomingArticles(t *testing.T) {
 
 	t.Run("incoming article bookable for future dates", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-06-15", "end_date": "2026-06-20", "title": "Test booking"})
-		resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "IncomingTest", "quantity": 1})
-		resp, err := leader.Post("/api/v0/bookings/"+booking["id"].(string)+"/items", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+booking["id"].(string)+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,11 +122,11 @@ func TestAvailability_IncomingWithoutDateUnbookable(t *testing.T) {
 		"status":  "incoming",
 		"comment": "Ordered, no delivery date yet",
 	})
-	resp, _ := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+	resp, _ := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("incoming without date is unbookable", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-01&end_date=2026-12-31&commercial_name=IncomingNoDate")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-12-31&commercial_name=IncomingNoDate")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -154,11 +154,11 @@ func TestAvailability_UnderRepairWithExpectedDate(t *testing.T) {
 		"comment":                 "Sent for repair, back by June 15",
 		"expected_available_date": "2026-06-15",
 	})
-	resp, _ := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+	resp, _ := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("under_repair NOT available before expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-10&end_date=2026-06-14&commercial_name=RepairTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-10&end_date=2026-06-14&commercial_name=RepairTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +172,7 @@ func TestAvailability_UnderRepairWithExpectedDate(t *testing.T) {
 	})
 
 	t.Run("under_repair available after expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-15&end_date=2026-06-20&commercial_name=RepairTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-15&end_date=2026-06-20&commercial_name=RepairTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +199,7 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 			"comment":                 "test",
 			"expected_available_date": "2026-06-10",
 		})
-		resp, err := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -216,7 +216,7 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 			"comment":                 "Ordered",
 			"expected_available_date": "2026-06-10",
 		})
-		resp, err := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +241,7 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 			"comment":                 "Repair",
 			"expected_available_date": "2026-07-01",
 		})
-		resp, err := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -255,7 +255,7 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 
 	t.Run("invalid status rejected", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"status": "booked", "comment": "test"})
-		resp, err := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -277,7 +277,7 @@ func TestReturnFlow_ReturnOkPreservesCondition(t *testing.T) {
 	articleID := createReportedUsableArticle(t, env, "OrthoReturn")
 
 	// Verify it's reported_usable
-	resp, _ := leader.Get("/api/v0/articles/" + articleID)
+	resp, _ := leader.Get("/api/v1/articles/" + articleID)
 	var art map[string]any
 	json.NewDecoder(resp.Body).Decode(&art)
 	resp.Body.Close()
@@ -289,11 +289,11 @@ func TestReturnFlow_ReturnOkPreservesCondition(t *testing.T) {
 	bookingID, itemIDs, _ := setupReturnEnvWithArticle(t, env, articleID)
 
 	b, _ := json.Marshal(map[string]any{"return_status": "returned_ok"})
-	resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+	resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("returned_ok preserves existing condition", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/articles/" + articleID)
+		resp, _ := leader.Get("/api/v1/articles/" + articleID)
 		defer resp.Body.Close()
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
@@ -310,7 +310,7 @@ func setupReturnEnvWithArticle(t *testing.T, env *testutil.TestEnv, articleID st
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Get article details to know commercial_name
-	resp, _ := leader.Get("/api/v0/articles/" + articleID)
+	resp, _ := leader.Get("/api/v1/articles/" + articleID)
 	var art map[string]any
 	json.NewDecoder(resp.Body).Decode(&art)
 	resp.Body.Close()
@@ -318,24 +318,24 @@ func setupReturnEnvWithArticle(t *testing.T, env *testutil.TestEnv, articleID st
 
 	now := time.Now()
 	b, _ := json.Marshal(map[string]any{"start_date": now.Format("2006-01-02"), "end_date": now.AddDate(0, 0, 5).Format("2006-01-02"), "title": "Test booking"})
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID = booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": commercialName, "quantity": 1})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 	resp.Body.Close()
 
 	// Get item IDs and mark as picked up
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID)
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	var detail map[string]any
 	json.NewDecoder(resp.Body).Decode(&detail)
 	resp.Body.Close()
@@ -345,7 +345,7 @@ func setupReturnEnvWithArticle(t *testing.T, env *testutil.TestEnv, articleID st
 		itemIDs = append(itemIDs, id)
 		articleIDs = append(articleIDs, item.(map[string]any)["article_id"].(string))
 		b, _ = json.Marshal(map[string]any{"pickup_status": "picked_up"})
-		resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+id+"/pickup", bytes.NewReader(b))
+		resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+id+"/pickup", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
@@ -364,24 +364,24 @@ func TestPickupFlow_UndoPreservesCondition(t *testing.T) {
 	// Create booking spanning today, submit, pickup
 	now := time.Now()
 	b, _ := json.Marshal(map[string]any{"start_date": now.Format("2006-01-02"), "end_date": now.AddDate(0, 0, 5).Format("2006-01-02"), "title": "Test booking"})
-	resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID := booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "UndoPickup", "quantity": 1})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 	resp.Body.Close()
 
 	// Get item ID
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID)
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	var detail map[string]any
 	json.NewDecoder(resp.Body).Decode(&detail)
 	resp.Body.Close()
@@ -389,15 +389,15 @@ func TestPickupFlow_UndoPreservesCondition(t *testing.T) {
 
 	// Mark as picked_up, then undo
 	b, _ = json.Marshal(map[string]any{"pickup_status": "picked_up"})
-	resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(b))
+	resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(b))
 	resp.Body.Close()
 
 	b, _ = json.Marshal(map[string]any{"pickup_status": ""})
-	resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(b))
+	resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("undo pickup preserves reported_usable", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/articles/" + articleID)
+		resp, _ := leader.Get("/api/v1/articles/" + articleID)
 		defer resp.Body.Close()
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)

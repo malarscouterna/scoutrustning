@@ -41,11 +41,11 @@ function loadPersonas(): Record<string, DevPersona> {
 	return {};
 }
 
-// Fetch the resolved user from the Go API via /api/v0/me.
+// Fetch the resolved user from the Go API via /api/v1/me.
 // The API resolves teams + access levels from the DB.
 async function fetchMe(fetchFn: typeof globalThis.fetch): Promise<User | null> {
 	try {
-		const res = await fetchFn('/api/v0/me');
+		const res = await fetchFn('/api/v1/me');
 		if (!res.ok) return null;
 		return await res.json();
 	} catch {

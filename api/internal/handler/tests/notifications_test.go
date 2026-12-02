@@ -65,7 +65,7 @@ func TestNotifications_TestEmail(t *testing.T) {
 		mountTestEmailRoutes(env, notifier, nil)
 
 		leader := env.ClientAs("leader-yggdrasil")
-		resp, _ := leader.Post("/api/v0/me/test-email", nil)
+		resp, _ := leader.Post("/api/v1/me/test-email", nil)
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -92,7 +92,7 @@ func TestNotifications_TestEmail(t *testing.T) {
 		mountTestEmailRoutes(env, notifier, personaIDs)
 
 		leader := env.ClientAs("leader-yggdrasil")
-		resp, _ := leader.Post("/api/v0/me/test-email", nil)
+		resp, _ := leader.Post("/api/v1/me/test-email", nil)
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -115,7 +115,7 @@ func TestNotifications_TestEmail(t *testing.T) {
 		mountTestEmailRoutes(env, notifier, nil) // no personaIDs → not a persona
 
 		leader := env.ClientAs("leader-yggdrasil")
-		resp, _ := leader.Post("/api/v0/me/test-email", nil)
+		resp, _ := leader.Post("/api/v1/me/test-email", nil)
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -153,7 +153,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 			"end_date":   "2025-08-05",
 			"title":      "Test booking",
 		})
-		resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
 		resp.Body.Close()
@@ -164,7 +164,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 			"location_name":   "Kammaren",
 			"quantity":        1,
 		})
-		addResp, _ := leader.Post("/api/v0/bookings/"+id+"/items", bytes.NewReader(itemBody))
+		addResp, _ := leader.Post("/api/v1/bookings/"+id+"/items", bytes.NewReader(itemBody))
 		addResp.Body.Close()
 		return id
 	}
@@ -173,7 +173,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 		notifier.Reset()
 		bookingID := makeBooking()
 
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/submit",
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/submit",
 			bytes.NewReader([]byte(`{"force_approval":true}`)))
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
@@ -203,13 +203,13 @@ func TestNotifications_EventTriggered(t *testing.T) {
 		bookingID := makeBooking()
 
 		// Submit (force approval)
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/submit",
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/submit",
 			bytes.NewReader([]byte(`{"force_approval":true}`)))
 		resp.Body.Close()
 		notifier.Reset() // clear needs_approval noise
 
 		// Approve
-		resp, _ = manager.Post("/api/v0/bookings/"+bookingID+"/approve",
+		resp, _ = manager.Post("/api/v1/bookings/"+bookingID+"/approve",
 			bytes.NewReader([]byte(`{}`)))
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
@@ -225,12 +225,12 @@ func TestNotifications_EventTriggered(t *testing.T) {
 		notifier.Reset()
 		bookingID := makeBooking()
 
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/submit",
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/submit",
 			bytes.NewReader([]byte(`{"force_approval":true}`)))
 		resp.Body.Close()
 		notifier.Reset()
 
-		resp, _ = manager.Post("/api/v0/bookings/"+bookingID+"/reject",
+		resp, _ = manager.Post("/api/v1/bookings/"+bookingID+"/reject",
 			bytes.NewReader([]byte(`{}`)))
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
@@ -246,7 +246,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 		notifier.Reset()
 		bookingID := makeBooking()
 
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		resp.Body.Close()
 		// The submit may auto-confirm or need approval depending on the article
 		// level; either way, drain its notification before resetting.
@@ -256,7 +256,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 		})
 		notifier.Reset()
 
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/cancel", nil)
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/cancel", nil)
 		resp.Body.Close()
 
 		waitForMessage(t, notifier, func(m notifications.Message) bool {
@@ -272,7 +272,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 			"severity":    "usable",
 			"description": "Trasig dragkedja",
 		})
-		resp, _ := leader.Post("/api/v0/issues", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/issues", bytes.NewReader(b))
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("create issue: got %d", resp.StatusCode)
@@ -289,7 +289,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 		// propagate notifier errors. The booking submit returns 200.
 		notifier.Reset()
 		bookingID := makeBooking()
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/submit",
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/submit",
 			bytes.NewReader([]byte(`{"force_approval":true}`)))
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {

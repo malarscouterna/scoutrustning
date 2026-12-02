@@ -29,13 +29,13 @@ func TestApprovalFlow(t *testing.T) {
 	projectLeader := env.ClientAs("project-leader")
 
 	// Setup: get location and category
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -51,7 +51,7 @@ func TestApprovalFlow(t *testing.T) {
 			"individually_tracked": true,
 			"approval_level":       approvalLevel,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
@@ -66,7 +66,7 @@ func TestApprovalFlow(t *testing.T) {
 			"individually_tracked": true,
 			"approval_level":       "low",
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 	for i := range 10 {
@@ -78,7 +78,7 @@ func TestApprovalFlow(t *testing.T) {
 			"individually_tracked": true,
 			"approval_level":       "high",
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
@@ -91,7 +91,7 @@ func TestApprovalFlow(t *testing.T) {
 		bookingData := map[string]any{"start_date": startDate, "end_date": endDate, "title": "Test booking"}
 		if len(teamName) > 0 {
 			// Look up team ID by name
-			resp, _ := client.Get("/api/v0/teams")
+			resp, _ := client.Get("/api/v1/teams")
 			var teams []map[string]any
 			json.NewDecoder(resp.Body).Decode(&teams)
 			resp.Body.Close()
@@ -103,14 +103,14 @@ func TestApprovalFlow(t *testing.T) {
 			}
 		}
 		b, _ := json.Marshal(bookingData)
-		resp, _ := client.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := client.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 		bookingID := booking["id"].(string)
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": commercialName, "quantity": 1})
-		resp, _ = client.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, _ = client.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		resp.Body.Close()
 
 		submitBody := map[string]any{}
@@ -121,7 +121,7 @@ func TestApprovalFlow(t *testing.T) {
 			submitBody["force_approval"] = true
 		}
 		b, _ = json.Marshal(submitBody)
-		resp, _ = client.Post("/api/v0/bookings/"+bookingID+"/submit", bytes.NewReader(b))
+		resp, _ = client.Post("/api/v1/bookings/"+bookingID+"/submit", bytes.NewReader(b))
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 
@@ -179,7 +179,7 @@ func TestApprovalFlow(t *testing.T) {
 		bookingID, _ := bookAndSubmit(leader, "LowGear")
 
 		b, _ := json.Marshal(map[string]any{"message": "Godkänt, lycka till!"})
-		resp, err := manager.Post("/api/v0/bookings/"+bookingID+"/approve", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/bookings/"+bookingID+"/approve", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,7 +197,7 @@ func TestApprovalFlow(t *testing.T) {
 		}
 
 		// Verify events
-		resp2, _ := manager.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp2, _ := manager.Get("/api/v1/bookings/" + bookingID + "/events")
 		defer resp2.Body.Close()
 		var events []map[string]any
 		json.NewDecoder(resp2.Body).Decode(&events)
@@ -220,7 +220,7 @@ func TestApprovalFlow(t *testing.T) {
 		bookingID, _ := bookAndSubmit(leader, "LowGear")
 
 		b, _ := json.Marshal(map[string]any{"message": "Boka färre, vi har inte tillräckligt"})
-		resp, err := manager.Post("/api/v0/bookings/"+bookingID+"/reject", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/bookings/"+bookingID+"/reject", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -239,7 +239,7 @@ func TestApprovalFlow(t *testing.T) {
 
 		// Editing the rejected booking reopens it to draft.
 		b, _ = json.Marshal(map[string]any{"title": "Uppdaterad kommentar"})
-		resp3, err := leader.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp3, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -251,7 +251,7 @@ func TestApprovalFlow(t *testing.T) {
 		}
 
 		// Verify rejection event
-		resp2, _ := manager.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp2, _ := manager.Get("/api/v1/bookings/" + bookingID + "/events")
 		defer resp2.Body.Close()
 		var events []map[string]any
 		json.NewDecoder(resp2.Body).Decode(&events)
@@ -267,11 +267,11 @@ func TestApprovalFlow(t *testing.T) {
 	t.Run("adding an item to a rejected booking reopens it to draft", func(t *testing.T) {
 		bookingID, _ := bookAndSubmit(leader, "LowGear")
 		b, _ := json.Marshal(map[string]any{"message": "Nej"})
-		resp, _ := manager.Post("/api/v0/bookings/"+bookingID+"/reject", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/bookings/"+bookingID+"/reject", bytes.NewReader(b))
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "LowGear", "quantity": 1})
-		resp2, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp2, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -281,7 +281,7 @@ func TestApprovalFlow(t *testing.T) {
 			t.Fatalf("expected 201, got %d: %s", resp2.StatusCode, body)
 		}
 
-		resp3, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp3, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp3.Body.Close()
 		var result map[string]any
 		json.NewDecoder(resp3.Body).Decode(&result)
@@ -296,11 +296,11 @@ func TestApprovalFlow(t *testing.T) {
 
 		// Manager rejects
 		b, _ := json.Marshal(map[string]any{"message": "Nej"})
-		resp, _ := manager.Post("/api/v0/bookings/"+bookingID+"/reject", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/bookings/"+bookingID+"/reject", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Leader resubmits
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -322,7 +322,7 @@ func TestApprovalFlow(t *testing.T) {
 		bookingID, _ := bookAndSubmit(leader, "LowGear")
 
 		b, _ := json.Marshal(map[string]any{"message": "I approve myself"})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/approve", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/approve", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -337,7 +337,7 @@ func TestApprovalFlow(t *testing.T) {
 		bookingID, _ := bookAndSubmit(leader, "LowGear")
 
 		b, _ := json.Marshal(map[string]any{"message": "nope"})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/reject", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/reject", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -354,21 +354,21 @@ func TestApprovalFlow(t *testing.T) {
 		startDate := fmt.Sprintf("2027-%02d-01", dateCounter%12+1)
 		endDate := fmt.Sprintf("2027-%02d-05", dateCounter%12+1)
 		b, _ := json.Marshal(map[string]any{"start_date": startDate, "end_date": endDate, "title": "Test booking"})
-		resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 		bookingID := booking["id"].(string)
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "LowGear", "quantity": 1})
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"message": "Vi behöver detta för hajk, kort varsel"})
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", bytes.NewReader(b))
 		resp.Body.Close()
 
-		resp, _ = manager.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp, _ = manager.Get("/api/v1/bookings/" + bookingID + "/events")
 		defer resp.Body.Close()
 		var events []map[string]any
 		json.NewDecoder(resp.Body).Decode(&events)
@@ -398,7 +398,7 @@ func TestApprovalFlow(t *testing.T) {
 	})
 
 	t.Run("manager can list pending approvals", func(t *testing.T) {
-		resp, err := manager.Get("/api/v0/bookings?status=submitted")
+		resp, err := manager.Get("/api/v1/bookings?status=submitted")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -424,7 +424,7 @@ func TestApprovalFlow(t *testing.T) {
 
 		// Leader adds a note while waiting for approval
 		b, _ := json.Marshal(map[string]any{"message": "Glömde säga — vi behöver hämta tidigt på morgonen"})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/events", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/events", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -436,12 +436,12 @@ func TestApprovalFlow(t *testing.T) {
 
 		// Manager approves
 		b, _ = json.Marshal(map[string]any{"message": "OK"})
-		resp2, _ := manager.Post("/api/v0/bookings/"+bookingID+"/approve", bytes.NewReader(b))
+		resp2, _ := manager.Post("/api/v1/bookings/"+bookingID+"/approve", bytes.NewReader(b))
 		resp2.Body.Close()
 
 		// Leader adds another note after approval
 		b, _ = json.Marshal(map[string]any{"message": "Tack! Kan vi lägga till en yxa också?"})
-		resp3, err := leader.Post("/api/v0/bookings/"+bookingID+"/events", bytes.NewReader(b))
+		resp3, err := leader.Post("/api/v1/bookings/"+bookingID+"/events", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -452,7 +452,7 @@ func TestApprovalFlow(t *testing.T) {
 		}
 
 		// Verify events: items_changed, submitted, note, approved, note
-		resp4, _ := manager.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp4, _ := manager.Get("/api/v1/bookings/" + bookingID + "/events")
 		defer resp4.Body.Close()
 		var events []map[string]any
 		json.NewDecoder(resp4.Body).Decode(&events)
@@ -470,7 +470,7 @@ func TestApprovalFlow(t *testing.T) {
 	t.Run("empty note rejected", func(t *testing.T) {
 		bookingID, _ := bookAndSubmit(leader, "LowGear")
 		b, _ := json.Marshal(map[string]any{"message": ""})
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/events", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/events", bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("expected 400 for empty note, got %d", resp.StatusCode)
@@ -483,21 +483,21 @@ func TestApprovalFlow(t *testing.T) {
 
 		// Manager rejects
 		b, _ := json.Marshal(map[string]any{"message": "Boka färre"})
-		resp, _ := manager.Post("/api/v0/bookings/"+bookingID+"/reject", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/bookings/"+bookingID+"/reject", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Leader resubmits with response
 		b, _ = json.Marshal(map[string]any{"message": "Ändrat, tack för tipset!"})
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Manager approves
 		b, _ = json.Marshal(map[string]any{"message": "Godkänt!"})
-		resp, _ = manager.Post("/api/v0/bookings/"+bookingID+"/approve", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/bookings/"+bookingID+"/approve", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Verify full event thread
-		resp, err := manager.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp, err := manager.Get("/api/v1/bookings/" + bookingID + "/events")
 		if err != nil {
 			t.Fatal(err)
 		}

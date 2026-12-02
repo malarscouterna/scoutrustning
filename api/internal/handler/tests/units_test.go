@@ -25,7 +25,7 @@ func TestTeams_CRUD(t *testing.T) {
 
 	t.Run("manager can create team", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"name": "Nytt lag", "type": "troop", "access_level": "trusted"})
-		resp, err := manager.Post("/api/v0/teams", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/teams", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func TestTeams_CRUD(t *testing.T) {
 
 	t.Run("leader cannot create team", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"name": "Nope"})
-		resp, err := leader.Post("/api/v0/teams", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/teams", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,7 +60,7 @@ func TestTeams_CRUD(t *testing.T) {
 	})
 
 	t.Run("all users can list teams", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/teams")
+		resp, err := leader.Get("/api/v1/teams")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func TestImport_ApprovalLevelFromCSV(t *testing.T) {
 	doImport(t, env, manager, csvContent)
 
 	// List articles and check approval_level
-	resp, _ := manager.Get("/api/v0/articles")
+	resp, _ := manager.Get("/api/v1/articles")
 	var articles []map[string]any
 	json.NewDecoder(resp.Body).Decode(&articles)
 	resp.Body.Close()

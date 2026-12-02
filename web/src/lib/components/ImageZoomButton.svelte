@@ -34,7 +34,7 @@
 		event.stopPropagation();
 		if (opening) return;
 		opening = true;
-		const src = `/api/v0/images/${imageId}.webp`;
+		const src = `/api/v1/images/${imageId}.webp`;
 		try {
 			const { width, height } = await getImageSize(src);
 			if (destroyed) return;

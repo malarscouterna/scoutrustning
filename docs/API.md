@@ -1,8 +1,8 @@
-# API Reference - v0 (pre-release)
+# API Reference - v1
 
-Base URL: `/api/v0`
+Base URL: `/api/v1`
 
-All endpoints under `/api/v0` require authentication. In dev mode, use the `X-Dev-Role-Override` header with a persona from `dev-personas.json`.
+All endpoints under `/api/v1` require authentication. In dev mode, use the `X-Dev-Role-Override` header with a persona from `dev-personas.json`.
 
 Endpoints marked 🔒 require `manager` access level.
 
@@ -22,7 +22,7 @@ No auth required.
 
 ## Articles
 
-### `GET /api/v0/articles`
+### `GET /api/v1/articles`
 List all articles for the group. Returns joined location and category names.
 
 **Query parameters** (all optional):
@@ -52,12 +52,12 @@ Article `approval_level` values:
 
 **Response** `200` - array of articles ordered by category, then commercial name, then common name.
 
-### `GET /api/v0/articles/{id}`
+### `GET /api/v1/articles/{id}`
 Get a single article by ID.
 
 **Response** `200` | `404`
 
-### 🔒 `POST /api/v0/articles`
+### 🔒 `POST /api/v1/articles`
 Create an article.
 
 **Body**
@@ -82,12 +82,12 @@ Required: `common_name`, `category_id`, `location_id`. Status defaults to `ok`. 
 
 **Response** `201` | `400` | `403`
 
-### 🔒 `PUT /api/v0/articles/{id}`
+### 🔒 `PUT /api/v1/articles/{id}`
 Update an article. Same body as create.
 
 **Response** `200` | `400` | `403` | `404`
 
-### 🔒 `DELETE /api/v0/articles/{id}`
+### 🔒 `DELETE /api/v1/articles/{id}`
 
 **Response** `204` | `403` | `404`
 
@@ -99,7 +99,7 @@ when the commercial name is empty) share one set, matching how `description` and
 `instructions` propagate. Renaming the product type moves the links with it, and
 deleting the last copy removes them.
 
-Every article in `GET /api/v0/articles` and `GET /api/v0/articles/{id}` includes a
+Every article in `GET /api/v1/articles` and `GET /api/v1/articles/{id}` includes a
 `links` array. Links with `visibility: "trusted"` are omitted unless the caller has
 `trusted` or `manager` access. The public shape is:
 
@@ -107,7 +107,7 @@ Every article in `GET /api/v0/articles` and `GET /api/v0/articles/{id}` includes
 { "id": "uuid", "label": "Användarinstruktion", "url": "https://example.com/manual", "visibility": "public" }
 ```
 
-The same array is included on the grouped `/api/v0/articles/availability`
+The same array is included on the grouped `/api/v1/articles/availability`
 response and on booking items, so the booking flow shows the same links.
 
 Creating, updating and deleting links requires the group's configured
@@ -130,41 +130,41 @@ Rename/merge summary:
 - Renaming the last copy into an existing product → the target's links win and
   the old product's links are removed.
 
-### 🔒 `GET /api/v0/articles/{id}/links`
+### 🔒 `GET /api/v1/articles/{id}/links`
 All links for the article's product type, including checker state
 (`last_status`, `last_http_status`, `last_error`, `failure_kind`,
 `last_checked_at`, `acknowledged`). Requires article edit permission.
 
 **Response** `200` | `403` | `404`
 
-### 🔒 `POST /api/v0/articles/{id}/links`
+### 🔒 `POST /api/v1/articles/{id}/links`
 Add a link (upsert by URL). **Response** `201` | `400` | `403` | `404`
 
-### 🔒 `PUT /api/v0/articles/{id}/links/{linkId}`
+### 🔒 `PUT /api/v1/articles/{id}/links/{linkId}`
 Update label/URL/visibility. **Response** `200` | `400` | `403` | `404` | `409`
 
-### 🔒 `DELETE /api/v0/articles/{id}/links/{linkId}`
+### 🔒 `DELETE /api/v1/articles/{id}/links/{linkId}`
 **Response** `204` | `403` | `404`
 
-### 🔒 `GET /api/v0/group-settings/broken-links`
+### 🔒 `GET /api/v1/group-settings/broken-links`
 Links whose latest check failed, active failures first, then acknowledged ones.
 Manager only. Includes `article_name` and `acknowledged` for display.
 
-### 🔒 `POST /api/v0/group-settings/broken-links/{id}/ack`
+### 🔒 `POST /api/v1/group-settings/broken-links/{id}/ack`
 Mark the current failure as expected ("working for members"). It becomes
 `acknowledged` in the list and is no longer treated as active. It becomes active
 again if a later check fails differently. **Response** `204` | `403` | `404`
 
-### 🔒 `DELETE /api/v0/group-settings/broken-links/{id}/ack`
+### 🔒 `DELETE /api/v1/group-settings/broken-links/{id}/ack`
 Undo an acknowledgement. **Response** `204` | `403` | `404`
 
-### 🔒 `POST /api/v0/group-settings/check-links`
+### 🔒 `POST /api/v1/group-settings/check-links`
 Run the checker now, oldest-checked links first (max 200).
 **Response** `200` `{"checked": 4, "broken": 1, "total": 4, "truncated": false}`
 `truncated` is true when the run hit its deadline or the group has more links
 than the per-run limit.
 
-### 🔒 `GET /api/v0/articles/export.csv`
+### 🔒 `GET /api/v1/articles/export.csv`
 Import-compatible CSV export for every non-archived article. Manager only
 (article edit permission). `Content-Type: text/csv; charset=utf-8`, UTF-8 BOM,
 `Content-Disposition: attachment; filename="articles-export.csv"`.
@@ -191,7 +191,7 @@ commercial_name,common_name,count,description,instructions,manager_notes,locatio
 
 **Response** `200` (CSV stream) | `403`
 
-### 🔒 `POST /api/v0/articles/import/preview`
+### 🔒 `POST /api/v1/articles/import/preview`
 Parse a CSV upload (multipart field `file`) and classify each row without
 writing anything. Manager only. Locations/categories are resolved but never
 created.
@@ -243,7 +243,7 @@ created.
 
 **Response** `200` | `400` (missing file / unreadable header) | `403`
 
-### 🔒 `POST /api/v0/articles/import/confirm`
+### 🔒 `POST /api/v1/articles/import/confirm`
 Apply reviewed rows in one transaction. Manager only. Request body:
 
 ```json
@@ -294,7 +294,7 @@ update rows applied; `skipped` counts skipped rows.
 
 **Response** `200` | `400` | `403`
 
-### `GET /api/v0/articles/availability`
+### `GET /api/v1/articles/availability`
 Check available article counts grouped by commercial_name for a date range.
 
 **Query parameters**:
@@ -308,8 +308,8 @@ Results are grouped by commercial_name + location. Same product in different loc
 
 **Response** `200`
 
-### `PUT /api/v0/articles/{id}/status`
-Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses are set automatically via the issues system (`POST /api/v0/issues`), not via this endpoint. `lost` is not settable through this endpoint; it may be set by the return flow. Use `archived` for confirmed-gone articles.
+### `PUT /api/v1/articles/{id}/status`
+Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses are set automatically via the issues system (`POST /api/v1/issues`), not via this endpoint. `lost` is not settable through this endpoint; it may be set by the return flow. Use `archived` for confirmed-gone articles.
 
 `expected_available_date` is only valid for `incoming` and `under_repair` statuses. When set, the article becomes bookable for date ranges starting on or after this date.
 
@@ -325,7 +325,7 @@ Required: `status`. `comment` optional. `expected_available_date` optional, only
 
 **Response** `200` (updated article) | `400` | `403` | `404`
 
-### `GET /api/v0/articles/{id}/events`
+### `GET /api/v1/articles/{id}/events`
 Get the event history for an article. Returns logged events (status changes, issue reports, resolutions, returns) ordered by most recent first.
 
 **Query parameters** (all optional):
@@ -343,7 +343,7 @@ Event types: `status_change`, `issue_reported`, `issue_resolved`, `count_changed
 
 Events with attached images have `image_ids` (array of UUID strings) in the `metadata` object.
 
-### `POST /api/v0/articles/{id}/events`
+### `POST /api/v1/articles/{id}/events`
 Add a note to an article's event history.
 
 **Body**
@@ -354,7 +354,7 @@ Required: `message`. `image_ids` optional array of issue image UUIDs.
 
 **Response** `204`
 
-### `GET /api/v0/articles/{id}/group-events`
+### `GET /api/v1/articles/{id}/group-events`
 Get the aggregated event history for all articles in a quantity tracked group (matched by commercial_name + location). Returns events from all articles in the group, ordered by most recent first.
 
 **Query parameters** (all optional):
@@ -364,7 +364,7 @@ Get the aggregated event history for all articles in a quantity tracked group (m
 
 ---
 
-### 🔒 `PUT /api/v0/articles/bulk`
+### 🔒 `PUT /api/v1/articles/bulk`
 Bulk update articles. Supports status change, location move, and archive with conflict detection.
 
 For archive: checks active booking conflicts, auto-swaps where a replacement is available, returns unresolved conflicts.
@@ -395,7 +395,7 @@ At least one of `status` or `location_id` required.
 }
 ```
 
-### 🔒 `POST /api/v0/articles/group-count`
+### 🔒 `POST /api/v1/articles/group-count`
 Adjust the count of a quantity tracked article group. Creates or archives article records to match the new count. Logs a single `count_changed` event on the representative (oldest) article. Never archives the representative.
 
 **Body**
@@ -415,7 +415,7 @@ Adjust the count of a quantity tracked article group. Creates or archives articl
 
 ---
 
-### `GET /api/v0/articles/availability/articles`
+### `GET /api/v1/articles/availability/articles`
 List individual available articles for a date range. Used for swap selection during pickup.
 
 **Query parameters**:
@@ -432,14 +432,14 @@ List individual available articles for a date range. Used for swap selection dur
 
 ## Bookings
 
-### `GET /api/v0/bookings`
+### `GET /api/v1/bookings`
 List bookings visible to the current user. Leaders see their own bookings, bookings for their teams, and bookings they participate in (directly or through a participating team). Equipment managers see all bookings in the group.
 
 Each non-manager row includes `is_participant` (true only for explicit participant rows, not owner/team access) and `participant_count`. Manager lists include `participant_count` but not `is_participant`.
 
 **Response** `200`
 
-### `POST /api/v0/bookings`
+### `POST /api/v1/bookings`
 Create a draft booking. When `used_by_team_id` is set, the user must be a member of that team (name must appear in their token claims). Equipment managers are exempt from this check.
 
 **Body**
@@ -457,7 +457,7 @@ Required: `start_date`, `end_date`, `title` (non-empty).
 
 **Response** `201` | `400` | `403` (not a member of the team)
 
-### `GET /api/v0/bookings/{id}`
+### `GET /api/v1/bookings/{id}`
 Get booking with its items (including article details) and participants. Access: creator, equipment manager, primary-team member, or any participant.
 
 **Response** `200` | `403` | `404`
@@ -496,7 +496,7 @@ Get booking with its items (including article details) and participants. Access:
 
 `blocked_items` (docs/implementation/delayed-return-swap.md) lists this booking's own items whose `start_date` has arrived but the exact same article is still held, unresolved, by another `picked_up` booking - empty once auto-swap resolves it or the holder returns the item.
 
-### `PUT /api/v0/bookings/{id}`
+### `PUT /api/v1/bookings/{id}`
 Update a booking. Allowed on draft, submitted, approved, and confirmed bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409.
@@ -515,7 +515,7 @@ All fields are optional - only provided fields are updated. `title`, if provided
 
 **Response** `200` | `400` | `403` | `404` | `409` (items not available for new dates, no equivalent unit found)
 
-### `POST /api/v0/bookings/{id}/items`
+### `POST /api/v1/bookings/{id}/items`
 Add articles to a booking by commercial_name and quantity. Eagerly assigns specific available articles. Allowed on editable bookings (not returned/cancelled). Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Body**
@@ -526,12 +526,12 @@ Add articles to a booking by commercial_name and quantity. Eagerly assigns speci
 
 **Response** `201` | `400` | `404` | `409` (not enough available)
 
-### `DELETE /api/v0/bookings/{id}/items/{itemId}`
+### `DELETE /api/v1/bookings/{id}/items/{itemId}`
 Remove an item from an editable booking. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `204` | `400` | `403` | `404`
 
-### `POST /api/v0/bookings/{id}/submit`
+### `POST /api/v1/bookings/{id}/submit`
 Submit a draft booking. Access: creator, primary-team member, participant with the `editor` role, or equipment manager. Auto-confirms based on the booking's *primary team* access level (read from the database, regardless of who submits) and article approval levels:
 - `none` items: always auto-confirmed
 - `low` items: auto-confirmed for `trusted` and `manager` teams, needs approval for `book`-level teams and personal bookings
@@ -554,7 +554,7 @@ All fields optional.
 
 **Response** `200` | `400` | `403` | `404`
 
-### 🔒 `POST /api/v0/bookings/{id}/approve`
+### 🔒 `POST /api/v1/bookings/{id}/approve`
 Approve a submitted booking. Transitions to `confirmed`. Creates an `approved` booking event.
 
 **Body**
@@ -565,7 +565,7 @@ Approve a submitted booking. Transitions to `confirmed`. Creates an `approved` b
 
 **Response** `200` | `403` | `404`
 
-### 🔒 `POST /api/v0/bookings/{id}/reject`
+### 🔒 `POST /api/v1/bookings/{id}/reject`
 Reject a submitted booking. Transitions back to `draft` so the leader can edit and resubmit. Creates a `rejected` booking event.
 
 **Body**
@@ -576,7 +576,7 @@ Reject a submitted booking. Transitions back to `draft` so the leader can edit a
 
 **Response** `200` | `403` | `404`
 
-### `GET /api/v0/bookings/{id}/events`
+### `GET /api/v1/bookings/{id}/events`
 Get the event history for a booking. Returns all booking events ordered chronologically (oldest first). Access: same as `GET /bookings/{id}` (creator, manager, primary team, or participant).
 
 **Response** `200`
@@ -597,7 +597,7 @@ Get the event history for a booking. Returns all booking events ordered chronolo
 
 Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`.
 
-### `POST /api/v0/bookings/{id}/events`
+### `POST /api/v1/bookings/{id}/events`
 Add a note to a booking. Any user with view access to the booking - including `viewer` participants - can add notes regardless of booking status.
 
 **Body**
@@ -608,12 +608,12 @@ Add a note to a booking. Any user with view access to the booking - including `v
 
 **Response** `201` | `400` | `403` | `404`
 
-### `POST /api/v0/bookings/{id}/cancel`
+### `POST /api/v1/bookings/{id}/cancel`
 Cancel a booking. Drafts are deleted entirely (returns 204). Other bookings transition to `cancelled` (returns 200). Cannot cancel returned or already cancelled bookings. Access: creator, primary-team member, or equipment manager - participants never qualify.
 
 **Response** `200` | `204` | `400` | `403` | `404`
 
-### `POST /api/v0/bookings/{id}/copy`
+### `POST /api/v1/bookings/{id}/copy`
 Create a new draft booking with the same team, title, and items as the source. Dates are set to today + 7 days as placeholders. Items that no longer exist are silently skipped. Requires view access to the source booking.
 
 **Response** `201`
@@ -625,7 +625,7 @@ Create a new draft booking with the same team, title, and items as the source. D
 }
 ```
 
-### `POST /api/v0/bookings/{id}/participants`
+### `POST /api/v1/bookings/{id}/participants`
 Add a participant to a collaborative booking. The target is exactly one of `user_id` or `team_id`; the role is `editor` (may change booking contents) or `viewer` (read + comment only). Access: creator, primary-team member, or equipment manager - participants cannot manage participants.
 
 The target must exist in the caller's group. Adding the booking's creator or its primary team is rejected as redundant, and adding the same target twice returns `409`.
@@ -649,18 +649,18 @@ Returns the updated participant list:
 ```
 Error keys: `booking_participant_invalid_role`, `booking_participant_invalid_target`, `booking_participant_redundant_target`, `booking_participant_duplicate`.
 
-### `DELETE /api/v0/bookings/{id}/participants/{participantId}`
+### `DELETE /api/v1/bookings/{id}/participants/{participantId}`
 Remove a participant. Access: creator, primary-team member, or equipment manager. Returns `404` when the participant is not part of this booking in the caller's group.
 
 **Response** `200` | `403` | `404`
 Returns the updated participant list in the same shape as above.
 
-### `POST /api/v0/bookings/{id}/pickup`
+### `POST /api/v1/bookings/{id}/pickup`
 Transition a confirmed or approved booking to `picked_up`. Once in `picked_up` status, the booking stays there until explicitly cancelled or all items are returned - undoing individual item pickups does not revert the booking status. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `200` | `400` | `403` | `404`
 
-### `POST /api/v0/bookings/{id}/finish-pickup`
+### `POST /api/v1/bookings/{id}/finish-pickup`
 Finish a partial pickup. Items still lacking a pickup status are set to `not_picked_up`, which releases their reservation (they become bookable for overlapping dates) and excludes them from the return checklist. At least one item must already be marked `picked_up` or `swapped`; the booking stays in `picked_up` status so collected items can be returned normally. Logs a `pickup_finished` booking event with the number of released items in `metadata.not_picked_up`. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `200` | `400` | `403` | `404`
@@ -669,7 +669,7 @@ Finish a partial pickup. Items still lacking a pickup status are set to `not_pic
 {"released": 2, "picked": 3}
 ```
 
-### `PUT /api/v0/bookings/{id}/items/{itemId}/pickup`
+### `PUT /api/v1/bookings/{id}/items/{itemId}/pickup`
 Set the pickup status for a single booking item. Booking must be in `picked_up` status. Access: creator, primary-team member, participant with the `editor` role, or equipment manager. Logs a `picked_up` article event with the acting user.
 
 Sending an empty string clears the pickup status (undo). The booking stays in `picked_up` status regardless - undoing all pickups does not revert the booking.
@@ -680,11 +680,11 @@ Sending an empty string clears the pickup status (undo). The booking stays in `p
 ```
 Valid `pickup_status` values for this endpoint: `picked_up`, `""` (undo). Swaps set `swapped` via the swap endpoint, and finishing a partial pickup sets `not_picked_up` via `POST /bookings/{id}/finish-pickup`.
 
-To report an issue discovered at pickup, use `POST /api/v0/issues` separately after marking the item.
+To report an issue discovered at pickup, use `POST /api/v1/issues` separately after marking the item.
 
 **Response** `200` | `400` | `403` | `404`
 
-### `POST /api/v0/bookings/{id}/items/{itemId}/swap`
+### `POST /api/v1/bookings/{id}/items/{itemId}/swap`
 Replace the article on a booking item during pickup. The new article must be available for the booking's date range. Sets pickup_status to `swapped`. Booking must be in `picked_up` status. Access: creator, team members, or equipment manager. Logs a `picked_up` article event for the new article.
 
 **Body**
@@ -694,19 +694,19 @@ Replace the article on a booking item during pickup. The new article must be ava
 
 **Response** `200` | `400` | `403` | `404` | `409` (article not available)
 
-### `POST /api/v0/bookings/{id}/return`
+### `POST /api/v1/bookings/{id}/return`
 Transition a picked_up booking to `returned`. All items must have a final return status (not null, not delayed). Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `200` | `400` | `403` | `404`
 
-### `PUT /api/v0/bookings/{id}/items/{itemId}/return`
+### `PUT /api/v1/bookings/{id}/items/{itemId}/return`
 Set the return status for a single booking item. Booking must be in `picked_up` status. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
-Side effects: `reported_usable`/`reported_unusable`/`missing` no longer set article status directly. The caller is expected to create an issue via `POST /api/v0/issues` with the matching severity and `booking_id`. Article status is then derived from open issues. The `lost` return status has been removed - use `missing` severity when creating an issue.
+Side effects: `reported_usable`/`reported_unusable`/`missing` no longer set article status directly. The caller is expected to create an issue via `POST /api/v1/issues` with the matching severity and `booking_id`. Article status is then derived from open issues. The `lost` return status has been removed - use `missing` severity when creating an issue.
 
 - `returned_ok` - no change to article status, logs `returned` event
 - `delayed` - no article status change, item stays on loan
-- `reported_usable` / `reported_unusable` / `missing` - records return status only; caller must `POST /api/v0/issues` separately
+- `reported_usable` / `reported_unusable` / `missing` - records return status only; caller must `POST /api/v1/issues` separately
 - `""` (undo) - no change to article status
 
 **Body**
@@ -722,7 +722,7 @@ Side effects (docs/implementation/delayed-return-swap.md): `delayed`, `reported_
 
 **Response** `200` | `400` | `403` | `404`
 
-### `GET /api/v0/bookings/{id}/items/{itemId}/delay-preview`
+### `GET /api/v1/bookings/{id}/items/{itemId}/delay-preview`
 Read-only preview (docs/implementation/delayed-return-swap.md) of who would be blocked if this item's return were delayed until the given date - powers the "next expected user" hint while a manager is still filling in the form, before saving. Makes no changes. Access: same as `GET /bookings/{id}` (creator, manager, primary team, or participant).
 
 **Query params**: `expected_return_date` (required, `YYYY-MM-DD`).
@@ -742,17 +742,17 @@ or
 
 Issue reports are first-class entities. Each issue has a URL, lifecycle, assignees, and an event thread. Article status (`reported_usable`, `reported_unusable`, `reported_missing`) is derived from open issues - not set directly.
 
-### `GET /api/v0/issues`
+### `GET /api/v1/issues`
 List issues for the group. Any authenticated user.
 
 **Query params**: `status` (comma-separated: `open,in_progress,resolved,archived`), `severity` (comma-separated: `usable,unusable,missing`), `mine=true` (issues the user reported or is assigned to), `include_mine=true` (adds an `is_mine` boolean per issue; used by managers to split the group list in one request), `article_id` (UUID), `location_ids` (comma-separated location UUIDs; matches issues with at least one linked article at any of the locations), `search` (case-insensitive substring; matches title, description, reporter/assignee names, article and location names, the issue UUID with or without hyphens, and comments in the thread).
 
 **Response** `200` - array of issue objects with nested `articles` and `assignees` arrays, plus `is_mine` (always present; only computed when `include_mine=true`).
 
-### `GET /api/v0/issues/exists`
+### `GET /api/v1/issues/exists`
 Returns `{"exists": true|false}` indicating whether the group has any issues at all, or any of the current user's issues with `mine=true`. Used by the UI to distinguish “no issues yet” from “no issues match the current filters”.
 
-### `POST /api/v0/issues`
+### `POST /api/v1/issues`
 Create an issue. Any authenticated user.
 
 **Body**
@@ -772,7 +772,7 @@ Title is auto-generated from article name + severity (e.g. "Sibley 6p - Ej anvä
 
 **Response** `201` (full issue detail) | `400` | `404`
 
-### `GET /api/v0/issues/{id}`
+### `GET /api/v1/issues/{id}`
 Get full issue detail including events, assignees, and linked articles. Any authenticated user.
 
 **Response** `200` | `404`
@@ -793,7 +793,7 @@ Get full issue detail including events, assignees, and linked articles. Any auth
 
 `can_edit` is true when the current user may edit `description`/`severity` (see `PUT` below) and the issue is `open` or `in_progress`.
 
-### `PUT /api/v0/issues/{id}`
+### `PUT /api/v1/issues/{id}`
 Update issue fields. All fields are optional; only the ones sent are changed.
 
 - `status` requires `issue_resolve_role` (manager by default).
@@ -809,7 +809,7 @@ Update issue fields. All fields are optional; only the ones sent are changed.
 
 **Response** `200` (full issue detail) | `400` | `403` | `404` | `409`
 
-### `POST /api/v0/issues/{id}/comments`
+### `POST /api/v1/issues/{id}/comments`
 Add a comment (with optional images). Any authenticated user.
 
 **Body**
@@ -819,33 +819,33 @@ Add a comment (with optional images). Any authenticated user.
 
 **Response** `201` (full issue detail) | `400` | `404`
 
-### `POST /api/v0/issues/{id}/assignees`
+### `POST /api/v1/issues/{id}/assignees`
 Add a single assignee. Manager only.
 
 **Body** `{"user_id": "string"}`
 
 **Response** `201` (full issue detail) | `400` | `403` | `404` | `409` (`already_assigned`)
 
-### `DELETE /api/v0/issues/{id}/assignees/{userId}`
+### `DELETE /api/v1/issues/{id}/assignees/{userId}`
 Remove an assignee. Manager only.
 
 **Response** `204` | `403` | `404`
 
-### `PUT /api/v0/issues/{id}/assignees`
+### `PUT /api/v1/issues/{id}/assignees`
 Replace the full assignee list. Manager only.
 
 **Body** `{"user_ids": ["string"]}`
 
 **Response** `200` (array of assignees) | `403` | `404`
 
-### `POST /api/v0/issues/{id}/articles`
+### `POST /api/v1/issues/{id}/articles`
 Add an article to the issue. Manager only.
 
 **Body** `{"article_id": "uuid"}`
 
 **Response** `200` (full issue detail) | `403` | `404`
 
-### `DELETE /api/v0/issues/{id}/articles/{articleId}`
+### `DELETE /api/v1/issues/{id}/articles/{articleId}`
 Remove an article from the issue. Manager only.
 
 **Response** `200` (full issue detail) | `403` | `404`
@@ -856,7 +856,7 @@ Remove an article from the issue. Manager only.
 
 Teams represent troops ("Avdelning") and roles ("Roll") - the organizational groups that bookings are made for. Each team has a configurable access level (view, book, trusted, manager). Membership comes from OIDC token claims, mapped via `team_claim_mappings`.
 
-### `GET /api/v0/teams`
+### `GET /api/v1/teams`
 List all teams for the group, ordered by name. Includes claim mappings per team.
 
 **Response** `200`
@@ -867,7 +867,7 @@ List all teams for the group, ordered by name. Includes claim mappings per team.
 ]
 ```
 
-### 🔒 `POST /api/v0/teams`
+### 🔒 `POST /api/v1/teams`
 Create a team with optional claim mapping.
 ```json
 {"name": "Yggdrasil", "type": "troop", "access_level": "book", "claim_scope": "troop", "claim_id": "17443"}
@@ -878,7 +878,7 @@ Create a team with optional claim mapping.
 
 **Response** `201` | `400` | `403`
 
-### 🔒 `PUT /api/v0/teams/{id}`
+### 🔒 `PUT /api/v1/teams/{id}`
 Update a team's name, type, or access level.
 ```json
 {"name": "Yggdrasil", "type": "troop", "access_level": "trusted"}
@@ -887,7 +887,7 @@ All fields optional - only provided fields are updated.
 
 **Response** `200` | `400` | `403` | `404`
 
-### 🔒 `DELETE /api/v0/teams/{id}`
+### 🔒 `DELETE /api/v1/teams/{id}`
 Delete a team. Blocked if the team has active bookings (409).
 
 **Response** `204` | `403` | `404` | `409`
@@ -896,38 +896,38 @@ Delete a team. Blocked if the team has active bookings (409).
 
 ## Locations
 
-### `GET /api/v0/locations`
+### `GET /api/v1/locations`
 List all locations for the group, ordered by sort_order.
 
 **Response** `200`
 
-### 🔒 `POST /api/v0/locations`
+### 🔒 `POST /api/v1/locations`
 ```json
 {"name": "Hajkförrådet", "sort_order": 1}
 ```
 **Response** `201` | `400` | `403`
 
-### 🔒 `PUT /api/v0/locations/{id}`
+### 🔒 `PUT /api/v1/locations/{id}`
 **Response** `200` | `400` | `403` | `404`
 
-### 🔒 `DELETE /api/v0/locations/{id}`
+### 🔒 `DELETE /api/v1/locations/{id}`
 **Response** `204` | `403` | `404` | `409` (`has_articles` with `count`)
 
-### `GET /api/v0/categories`
+### `GET /api/v1/categories`
 List all categories for the group, ordered by sort_order.
 
 **Response** `200`
 
-### 🔒 `POST /api/v0/categories`
+### 🔒 `POST /api/v1/categories`
 ```json
 {"name": "Sova", "parent_id": null, "sort_order": 1}
 ```
 **Response** `201` | `400` | `403`
 
-### 🔒 `PUT /api/v0/categories/{id}`
+### 🔒 `PUT /api/v1/categories/{id}`
 **Response** `200` | `400` | `403` | `404`
 
-### 🔒 `DELETE /api/v0/categories/{id}`
+### 🔒 `DELETE /api/v1/categories/{id}`
 **Response** `204` | `403` | `404` | `409` (`has_articles` with `count`)
 
 ---
@@ -938,7 +938,7 @@ Product images are shared per product type + location (`commercial_name + locati
 
 Images are stored as WebP on a Docker volume. Up to three variants per image: source (2560px longest edge, 2048px for square, q85), thumbnail (400px height, q75), and square (512×512 blurred cover, q75). Thumbnail width varies by format (landscape 533×400, portrait 300×400, square 400×400). Square-format images have no separate square variant - their 1:1 thumbnail is used instead. On-demand JPEG conversion for download.
 
-### 🔒 `POST /api/v0/images/product`
+### 🔒 `POST /api/v1/images/product`
 Upload a product image. Multipart form upload. Accepts JPEG, PNG, WebP, HEIC up to 25MB. Client crops via cropperjs; server validates ratio, strips EXIF, generates source + thumbnail WebP plus a 512×512 square variant for landscape/portrait images. Appends to `image_ids` on all articles matching commercial_name + location_id. Upload permission controlled by `image_upload_role` group setting.
 
 **Form fields**:
@@ -957,7 +957,7 @@ Upload a product image. Multipart form upload. Accepts JPEG, PNG, WebP, HEIC up 
 {"image": {"id": "uuid", "file_id": "uuid", "title": "...", ...}, "image_ids": ["uuid", ...]}
 ```
 
-### 🔒 `POST /api/v0/images/product/from-shared`
+### 🔒 `POST /api/v1/images/product/from-shared`
 Add a shared image to an article group. Creates a new `product_images` row referencing the same files on disk.
 
 **Body** (JSON):
@@ -969,17 +969,17 @@ Add a shared image to an article group. Creates a new `product_images` row refer
 
 **Response** `200` - same as upload
 
-### `GET /api/v0/images/product`
+### `GET /api/v1/images/product`
 List product images for an article group.
 
 **Query parameters**: `commercial_name`, `location_id`
 
 **Response** `200` - array of image objects
 
-### `GET /api/v0/images/product/{imageId}`
+### `GET /api/v1/images/product/{imageId}`
 Get metadata for a single product image, including `ref_count` (how many product_images rows reference the same file).
 
-### `PUT /api/v0/images/product/{imageId}`
+### `PUT /api/v1/images/product/{imageId}`
 Update metadata for a product image. Uploader or equipment manager can edit.
 
 **Body** (JSON):
@@ -994,33 +994,33 @@ Update metadata for a product image. Uploader or equipment manager can edit.
 
 **Response** `200` | `400` | `403` | `404`
 
-### 🔒🔧 `PUT /api/v0/images/product/reorder`
+### 🔒🔧 `PUT /api/v1/images/product/reorder`
 Reorder images for an article group. Manager only.
 
 **Body** (JSON): `{"commercial_name": "...", "location_id": "...", "image_ids": ["uuid", ...]}`
 
-### 🔒 `DELETE /api/v0/images/product/{imageId}`
+### 🔒 `DELETE /api/v1/images/product/{imageId}`
 Delete a product image. Removes from article `image_ids`, deletes `product_images` row. Files deleted only if no other rows reference the same `file_id`. Uploader or equipment manager can delete.
 
 **Query parameters**: `commercial_name`, `location_id`
 
 **Response** `204`
 
-### `GET /api/v0/images/shared`
+### `GET /api/v1/images/shared`
 Browse shared images across all groups plus own group's images. Attribution resolved per `attribution_mode`.
 
 **Query parameters**: `search` (optional, filters on title/description)
 
-### `GET /api/v0/images/my`
+### `GET /api/v1/images/my`
 List images uploaded by the current user, with usage counts (`own_group_count`, `other_group_count`).
 
-### `GET /api/v0/images/my/{imageId}/articles`
+### `GET /api/v1/images/my/{imageId}/articles`
 List article groups using a specific image (deduplicated by commercial_name + location).
 
-### `DELETE /api/v0/images/my/{imageId}`
+### `DELETE /api/v1/images/my/{imageId}`
 Delete own image. Removes from all articles' `image_ids` in the group, deletes row, deletes files if no other references.
 
-### `POST /api/v0/images/issue`
+### `POST /api/v1/images/issue`
 Upload an issue report image. Any authenticated user. No crop. Returns UUID for inclusion in issue report metadata.
 
 **Form fields**: `file` - image file
@@ -1030,25 +1030,25 @@ Upload an issue report image. Any authenticated user. No crop. Returns UUID for 
 {"image_id": "uuid"}
 ```
 
-### `GET /api/v0/images/{uuid}.webp`
+### `GET /api/v1/images/{uuid}.webp`
 Serve the source image. Returns `image/webp` with immutable cache headers.
 
-### `GET /api/v0/images/{uuid}_thumb.webp`
+### `GET /api/v1/images/{uuid}_thumb.webp`
 Serve the thumbnail.
 
-### `GET /api/v0/images/{uuid}_square.webp`
+### `GET /api/v1/images/{uuid}_square.webp`
 Serve a 512×512 square variant with a blurred, cover-cropped copy of the image behind the contained original. Generated at upload for landscape/portrait product images; generated lazily and cached to disk for images uploaded before the variant existed.
 
 For square-format product images (or any source that is already 1:1), this URL serves the existing `{uuid}_thumb.webp` instead - no duplicate `_square.webp` file is created.
 
-### `GET /api/v0/images/{uuid}.webp?format=jpeg`
+### `GET /api/v1/images/{uuid}.webp?format=jpeg`
 Convert and serve as JPEG (quality 85) with `Content-Disposition: attachment` for download.
 
 ---
 
 ## Users
 
-### 🔒 `GET /api/v0/users`
+### 🔒 `GET /api/v1/users`
 Returns users who have logged into the group. Manager only.
 
 **Query params**: `access_levels` - comma-separated list (`trusted,manager`). Filters by the user's highest effective access level. Default: no filter.
@@ -1060,7 +1060,7 @@ In demo mode, returns only configured personas; real user records are hidden.
 [{"id": "string", "name": "string", "email": "string", "access_level": "trusted"}]
 ```
 
-### `GET /api/v0/users/search`
+### `GET /api/v1/users/search`
 Participant picker for collaborative bookings. Requires at least `book` access (view-level users get `403`). Searches group members by name (case-insensitive substring), excludes the caller, and returns at most 20 results. Emails are never included.
 
 **Query params**: `q` - name substring. An empty `q` returns an empty list.
@@ -1070,7 +1070,7 @@ Participant picker for collaborative bookings. Requires at least `book` access (
 [{"id": "3000924", "name": "Hanna Yggdrasil", "picture": "url | null"}]
 ```
 
-### `GET /api/v0/users/{id}`
+### `GET /api/v1/users/{id}`
 Returns another group member's info for the user info card: name, profile picture, notification email, team affiliations, and open bookings. Any authenticated group member can call this.
 
 `open_bookings` includes bookings the user owns, or has participated in via a non-management action (add items, pickup, return - logged on `article_events`). Submit/approve/reject don't count. Status filter depends on the caller's role: managers see all non-terminal statuses (`draft, submitted, approved, rejected, confirmed, picked_up`); non-managers see only `submitted, approved, confirmed, picked_up`.
@@ -1094,7 +1094,7 @@ Returns another group member's info for the user info card: name, profile pictur
 
 ## User
 
-### `GET /api/v0/me`
+### `GET /api/v1/me`
 Returns the authenticated user's resolved profile.
 
 **Response** `200`
@@ -1127,12 +1127,12 @@ Returns the authenticated user's resolved profile.
 
 `groups` lists every registered organisation the member belongs to (from all entity types in the JWT's `memberships` claim, filtered to ones with a matching DB tenant) - normally just one entry. `id` is the internal tenant key (`766` for a group, `district:111` for a district), while `scoutnet_id` is the entity ID in its own Scoutnet namespace; `type` is the Scoutnet entity type. `group_id`/`group_name`/`group_type` reflect whichever organisation is currently active, resolved from an `X-Active-Group-Id` header (set by the frontend from an `active-group-id` cookie) if present and valid, else the primary org, else the first match.
 
-### `DELETE /api/v0/me`
+### `DELETE /api/v1/me`
 Self-service removal of the caller's own profile - **global, across every registered group the member belongs to**, not just the currently-active one. Does not delete any row - scrubs `name`, `email`, `picture`, `notification_email`, `notification_prefs`, `team_ids`, and resets `max_access_level` to `view` on all of the member's `(id, group_id)` rows in one statement, so existing bookings/events/etc. authored by this member stay linked but are no longer attributable. Logging in again with the same member ID restores the full profile for whichever group they log back into (the existing upsert-on-login overwrites the scrubbed fields).
 
 **Response** `204` on success.
 
-### `PUT /api/v0/me/language`
+### `PUT /api/v1/me/language`
 Set the user's personal language preference.
 
 ```json
@@ -1142,7 +1142,7 @@ Set the user's personal language preference.
 
 **Response** `204` | `400` (unsupported language) | `401`
 
-### `GET /api/v0/me/notification-prefs`
+### `GET /api/v1/me/notification-prefs`
 Returns the effective (merged) notification preferences for the active group. Resolution order: user → team → group → system defaults.
 
 **Response** `200`
@@ -1159,7 +1159,7 @@ Returns the effective (merged) notification preferences for the active group. Re
 `source`: `"user"` | `"team_default"` | `"group_default"` | `"system_default"`.
 `default_policy`: the non-user effective default (what the user would get if their override were removed).
 
-### `PUT /api/v0/me/notification-prefs`
+### `PUT /api/v1/me/notification-prefs`
 Partial update — only keys present in the body are changed. A `null` value removes the user's override for that event (reverts to team/group/system default).
 
 **Body**
@@ -1173,12 +1173,12 @@ Partial update — only keys present in the body are changed. A `null` value rem
 
 **Response** `204` | `400`
 
-### `DELETE /api/v0/me/notification-prefs`
+### `DELETE /api/v1/me/notification-prefs`
 Resets all user-level preferences for the active group. Subsequent `GET` returns team/group/system defaults.
 
 **Response** `204`
 
-### 🔒 `GET /api/v0/group-settings/notification-defaults`
+### 🔒 `GET /api/v1/group-settings/notification-defaults`
 Returns group-level notification defaults. Manager only.
 
 **Response** `200`
@@ -1190,7 +1190,7 @@ Returns group-level notification defaults. Manager only.
 }
 ```
 
-### 🔒 `PUT /api/v0/group-settings/notification-defaults`
+### 🔒 `PUT /api/v1/group-settings/notification-defaults`
 Full replacement of group notification defaults. Manager only.
 
 **Body**
@@ -1209,7 +1209,7 @@ Full replacement of group notification defaults. Manager only.
 
 Unless marked otherwise, endpoints in this section require `manager` access level.
 
-### `GET /api/v0/group-settings/contacts`
+### `GET /api/v1/group-settings/contacts`
 Any authenticated group member. Lists the group's equipment managers (users in at
 least one team with `manager` access level) and the manager team(s) that have a
 shared email address, so a member can contact a specific person directly. Users
@@ -1231,7 +1231,7 @@ is deliberately not included - it is only returned by the manager-only
 `email` is the user's `notification_email` when set, otherwise their login email.
 `picture` is `null` when the user has no profile picture.
 
-### 🔒 `GET /api/v0/group-settings`
+### 🔒 `GET /api/v1/group-settings`
 Returns group settings. SMTP key is returned masked.
 
 **Response** `200`
@@ -1257,7 +1257,7 @@ Returns group settings. SMTP key is returned masked.
 group-level setting. Shown to managers as their escalation contact; empty string
 when unset. Never returned to regular members.
 
-### 🔒 `PUT /api/v0/group-settings`
+### 🔒 `PUT /api/v1/group-settings`
 ```json
 {
   "notification_email_from": "utrustning@example.com",
@@ -1279,7 +1279,7 @@ when unset. Never returned to regular members.
 
 ## Signup
 
-### `GET /api/v0/join/contact`
+### `GET /api/v1/join/contact`
 Returns the platform/system admin address for the public `/join` page, so an
 applicant knows who to contact about the service itself. Mounted on the
 `AllowUnmapped` router like `POST /join`, so a ScoutID login is still required,
@@ -1291,7 +1291,7 @@ but no registered group membership is.
 ```
 `admin_email` is an empty string when `ADMIN_EMAIL` is not configured.
 
-### `POST /api/v0/join`
+### `POST /api/v1/join`
 Submit an application to register a Scoutnet organisation. Mounted with auth's
 `AllowUnmapped` mode: the caller must be logged in through ScoutID, but the
 organisation does not need to be registered yet. The submitted `org_id` +

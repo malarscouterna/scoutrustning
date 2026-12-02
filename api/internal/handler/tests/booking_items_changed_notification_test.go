@@ -41,7 +41,7 @@ func TestBookingItemsChangedNotification_OnResubmit(t *testing.T) {
 		"title":           "Diff notification",
 		"used_by_team_id": teamID,
 	})
-	resp, err := leader.Post("/api/v0/bookings", bytes.NewReader(createBody))
+	resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(createBody))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestBookingItemsChangedNotification_OnResubmit(t *testing.T) {
 	addItem := func(commercialName string) string {
 		t.Helper()
 		b, _ := json.Marshal(map[string]any{"commercial_name": commercialName, "quantity": 1})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,7 +66,7 @@ func TestBookingItemsChangedNotification_OnResubmit(t *testing.T) {
 	}
 	submit := func() {
 		t.Helper()
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/submit", bytes.NewReader([]byte(`{"force_approval":true}`)))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/submit", bytes.NewReader([]byte(`{"force_approval":true}`)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestBookingItemsChangedNotification_OnResubmit(t *testing.T) {
 
 	// Remove the first item and add a different one. Adding reopens the booking
 	// to draft; the next submit is the one that should carry the diff.
-	resp, err = leader.Delete("/api/v0/bookings/" + bookingID + "/items/" + firstItemID)
+	resp, err = leader.Delete("/api/v1/bookings/" + bookingID + "/items/" + firstItemID)
 	if err != nil {
 		t.Fatal(err)
 	}

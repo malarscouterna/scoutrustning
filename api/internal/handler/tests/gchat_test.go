@@ -53,7 +53,7 @@ func uploadKey(t *testing.T, client *testutil.TestClient) *http.Response {
 		"key_json":    map[string]any{"type": "service_account", "project_id": "test"},
 		"admin_email": "admin@example.org",
 	})
-	resp, err := client.Post("/api/v0/group-settings/gchat-key", bytes.NewReader(body))
+	resp, err := client.Post("/api/v1/group-settings/gchat-key", bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("POST gchat-key: %v", err)
 	}
@@ -62,7 +62,7 @@ func uploadKey(t *testing.T, client *testutil.TestClient) *http.Response {
 
 func getManagerTeamID(t *testing.T, client *testutil.TestClient) string {
 	t.Helper()
-	resp, _ := client.Get("/api/v0/teams")
+	resp, _ := client.Get("/api/v1/teams")
 	defer resp.Body.Close()
 	var teams []map[string]any
 	json.NewDecoder(resp.Body).Decode(&teams)
@@ -94,7 +94,7 @@ func TestGChatKeyManagement_Auth(t *testing.T) {
 	})
 
 	t.Run("upload key: invalid JSON body returns 400", func(t *testing.T) {
-		resp, _ := manager.Post("/api/v0/group-settings/gchat-key", bytes.NewReader([]byte(`not json`)))
+		resp, _ := manager.Post("/api/v1/group-settings/gchat-key", bytes.NewReader([]byte(`not json`)))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("expected 400, got %d", resp.StatusCode)
@@ -102,7 +102,7 @@ func TestGChatKeyManagement_Auth(t *testing.T) {
 	})
 
 	t.Run("list spaces: returns 400 when gchat not configured", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/group-settings/gchat-spaces")
+		resp, _ := manager.Get("/api/v1/group-settings/gchat-spaces")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("expected 400 when gchat not configured, got %d", resp.StatusCode)
@@ -112,7 +112,7 @@ func TestGChatKeyManagement_Auth(t *testing.T) {
 	t.Run("set team gchat space: requires gchat to be configured", func(t *testing.T) {
 		teamID := getManagerTeamID(t, manager)
 		body, _ := json.Marshal(map[string]any{"gchat_space_id": "spaces/AAA111"})
-		resp, _ := manager.Put(fmt.Sprintf("/api/v0/teams/%s/gchat-space", teamID), bytes.NewReader(body))
+		resp, _ := manager.Put(fmt.Sprintf("/api/v1/teams/%s/gchat-space", teamID), bytes.NewReader(body))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("expected 400 when gchat not configured, got %d", resp.StatusCode)
@@ -137,7 +137,7 @@ func TestGChatKeyManagement_DemoMode(t *testing.T) {
 	})
 
 	t.Run("delete key returns 403", func(t *testing.T) {
-		resp, _ := manager.Delete("/api/v0/group-settings/gchat-key")
+		resp, _ := manager.Delete("/api/v1/group-settings/gchat-key")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("expected 403 in demo mode, got %d", resp.StatusCode)
@@ -172,7 +172,7 @@ func TestGChatKeyManagement_Lifecycle(t *testing.T) {
 			t.Errorf("expected 2 spaces in response, got %v", body["spaces"])
 		}
 
-		gsResp, _ := manager.Get("/api/v0/group-settings")
+		gsResp, _ := manager.Get("/api/v1/group-settings")
 		defer gsResp.Body.Close()
 		var gs map[string]any
 		json.NewDecoder(gsResp.Body).Decode(&gs)
@@ -193,7 +193,7 @@ func TestGChatKeyManagement_Lifecycle(t *testing.T) {
 
 	// --- List spaces ---
 	t.Run("list spaces returns configured spaces", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/group-settings/gchat-spaces")
+		resp, _ := manager.Get("/api/v1/group-settings/gchat-spaces")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -210,13 +210,13 @@ func TestGChatKeyManagement_Lifecycle(t *testing.T) {
 
 	t.Run("link team space marks bot_is_member", func(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{"gchat_space_id": "spaces/AAA111"})
-		resp, _ := manager.Put(fmt.Sprintf("/api/v0/teams/%s/gchat-space", teamID), bytes.NewReader(body))
+		resp, _ := manager.Put(fmt.Sprintf("/api/v1/teams/%s/gchat-space", teamID), bytes.NewReader(body))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d", resp.StatusCode)
 		}
 
-		listResp, _ := manager.Get("/api/v0/group-settings/gchat-spaces")
+		listResp, _ := manager.Get("/api/v1/group-settings/gchat-spaces")
 		defer listResp.Body.Close()
 		var spaces []map[string]any
 		json.NewDecoder(listResp.Body).Decode(&spaces)
@@ -229,13 +229,13 @@ func TestGChatKeyManagement_Lifecycle(t *testing.T) {
 
 	// --- Unlink team from space ---
 	t.Run("clear team space removes bot_is_member", func(t *testing.T) {
-		resp, _ := manager.Delete(fmt.Sprintf("/api/v0/teams/%s/gchat-space", teamID))
+		resp, _ := manager.Delete(fmt.Sprintf("/api/v1/teams/%s/gchat-space", teamID))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d", resp.StatusCode)
 		}
 
-		listResp, _ := manager.Get("/api/v0/group-settings/gchat-spaces")
+		listResp, _ := manager.Get("/api/v1/group-settings/gchat-spaces")
 		defer listResp.Body.Close()
 		var spaces []map[string]any
 		json.NewDecoder(listResp.Body).Decode(&spaces)
@@ -249,15 +249,15 @@ func TestGChatKeyManagement_Lifecycle(t *testing.T) {
 	// --- Re-link to test key-delete clears mappings ---
 	t.Run("delete key clears team space mappings and removes gchat from channels", func(t *testing.T) {
 		linkBody, _ := json.Marshal(map[string]any{"gchat_space_id": "spaces/AAA111"})
-		manager.Put(fmt.Sprintf("/api/v0/teams/%s/gchat-space", teamID), bytes.NewReader(linkBody))
+		manager.Put(fmt.Sprintf("/api/v1/teams/%s/gchat-space", teamID), bytes.NewReader(linkBody))
 
-		delResp, _ := manager.Delete("/api/v0/group-settings/gchat-key")
+		delResp, _ := manager.Delete("/api/v1/group-settings/gchat-key")
 		defer delResp.Body.Close()
 		if delResp.StatusCode != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d", delResp.StatusCode)
 		}
 
-		gsResp, _ := manager.Get("/api/v0/group-settings")
+		gsResp, _ := manager.Get("/api/v1/group-settings")
 		defer gsResp.Body.Close()
 		var gs map[string]any
 		json.NewDecoder(gsResp.Body).Decode(&gs)
@@ -271,7 +271,7 @@ func TestGChatKeyManagement_Lifecycle(t *testing.T) {
 			}
 		}
 
-		teamResp, _ := manager.Get(fmt.Sprintf("/api/v0/teams/%s/notification-settings", teamID))
+		teamResp, _ := manager.Get(fmt.Sprintf("/api/v1/teams/%s/notification-settings", teamID))
 		defer teamResp.Body.Close()
 		var team map[string]any
 		json.NewDecoder(teamResp.Body).Decode(&team)
