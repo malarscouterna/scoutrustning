@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createApiClient, type Booking, type BookingItem } from '#lib/api/client.ts';
 	import BookingItemsList from '#lib/components/BookingItemsList.svelte';
+	import BookingPrintList from '#lib/components/BookingPrintList.svelte';
 	import PickupChecklist from '#lib/components/PickupChecklist.svelte';
 	import ReturnChecklist from '#lib/components/ReturnChecklist.svelte';
 	import AddItemSheet from '#lib/components/AddItemSheet.svelte';
@@ -134,6 +135,8 @@
 	let anyPickedUp = $derived(items.some((i) => i.pickup_status === 'picked_up' || i.pickup_status === 'swapped'));
 	let allPickedUp = $derived(items.length > 0 && items.every((i) => i.pickup_status));
 	let displayStatus = $derived(displayBookingStatus(booking, allPickedUp));
+	let printStatusLabel = $derived(msg(`booking_status_${displayStatus}`) ?? displayStatus);
+	let dateLocale = $derived(data.user?.language === 'en' ? 'en-GB' : 'sv-SE');
 	let anyReturnStarted = $derived(items.some((i) => i.return_status && i.return_status !== 'pending'));
 
 	let pickupMode = $state(false);
@@ -275,7 +278,7 @@
 	}
 </script>
 
-<div class="max-w-4xl mx-auto p-4" class:pb-24={pickupMode || returnMode}>
+<div class="max-w-4xl mx-auto p-4 print:hidden" class:pb-24={pickupMode || returnMode}>
 	{#if message}
 		<div class="bg-green-50 border border-green-200 rounded p-3 mt-4 text-green-800 text-sm">{message}</div>
 	{/if}
@@ -342,9 +345,18 @@
 			{/if}
 
 			<!-- Section 1: booking details -->
-			{#if editable}
-				<a href="/book?id={booking.id}" class="inline-block bg-blue-700 text-white px-4 py-2 rounded text-sm mb-4">{m.btn_edit()}</a>
-			{/if}
+			<div class="flex flex-wrap items-center gap-2 mb-4">
+				{#if editable}
+					<a href="/book?id={booking.id}" class="inline-block bg-blue-700 text-white px-4 py-2 rounded text-sm">{m.btn_edit()}</a>
+				{/if}
+				<button
+					type="button"
+					onclick={() => window.print()}
+					class="rounded border border-neutral-300 px-3 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
+				>
+					{m.page_browse_btn_print()}
+				</button>
+			</div>
 
 			{#if booking.status === 'picked_up'}
 				<div class="flex flex-wrap gap-2 mb-4">
@@ -451,8 +463,16 @@
 	{/if}
 </div>
 
+<BookingPrintList
+	booking={booking}
+	items={items}
+	groupName={page.data.user?.group_name ?? ''}
+	statusLabel={printStatusLabel}
+	{dateLocale}
+/>
+
 {#if pickupMode || returnMode}
-	<div class="fixed bottom-0 left-0 right-0 bg-white border-t px-4 py-3 flex gap-3 z-40 shadow-lg">
+	<div class="fixed bottom-0 left-0 right-0 bg-white border-t px-4 py-3 flex gap-3 z-40 shadow-lg print:hidden">
 		<button
 			onclick={() => { pickupMode = false; returnMode = false; }}
 			class="border rounded px-4 py-2 text-sm text-neutral-700"

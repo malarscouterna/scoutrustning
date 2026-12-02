@@ -81,12 +81,12 @@
 {#if open}
 	<button
 		type="button"
-		class="fixed inset-0 z-40 bg-black/60"
+		class="fixed inset-0 z-40 bg-black/60 print:hidden"
 		aria-label={m.btn_close()}
 		onclick={close}
 	></button>
 
-	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none print:hidden">
 		<div
 			class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5 pointer-events-auto"
 			role="dialog"
