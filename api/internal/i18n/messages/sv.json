@@ -1016,5 +1016,16 @@
   "page_profile_links_col_link": "Länk",
   "page_profile_links_col_error": "Fel",
   "page_profile_links_col_checked": "Senast kontrollerad",
-  "page_profile_links_never": "Aldrig"
+  "page_profile_links_never": "Aldrig",
+  "page_footer_contact_link": "Kontakta utrustningsansvariga",
+  "contact_managers_heading": "Utrustningsansvariga",
+  "contact_managers_intro": "Har du frågor om utrustning eller en bokning? Kontakta kårens utrustningsansvariga.",
+  "contact_managers_loading": "Laddar...",
+  "contact_managers_error": "Kunde inte hämta kontaktuppgifterna.",
+  "contact_managers_shared_address": "Gemensam adress",
+  "contact_managers_people_heading": "Kontaktpersoner",
+  "contact_managers_empty": "Kåren har inte angett några kontaktuppgifter ännu.",
+  "page_settings_admin_contact_heading": "Systemadministratör",
+  "page_settings_admin_contact_desc": "För problem med själva tjänsten - inte utrustning eller bokningar.",
+  "page_join_system_contact_text": "Frågor om tjänsten? Kontakta systemadministratören:"
 }

@@ -2057,6 +2057,15 @@
 				{/if}
 			</section>
 
+			<!-- Platform/system contact (deployment ADMIN_EMAIL) -->
+			{#if groupSettings?.admin_email}
+				<section class="mb-6 border rounded-lg p-4">
+					<h3 class="font-medium mb-1">{m.page_settings_admin_contact_heading()}</h3>
+					<p class="text-xs text-neutral-500 mb-2">{m.page_settings_admin_contact_desc()}</p>
+					<a href="mailto:{groupSettings.admin_email}" class="text-sm text-blue-700 hover:underline break-all">{groupSettings.admin_email}</a>
+				</section>
+			{/if}
+
 			<!-- Permissions -->
 			<section class="mb-6 border rounded-lg p-4">
 				<h3 class="font-medium mb-1">{m.page_profile_access_section()}</h3>

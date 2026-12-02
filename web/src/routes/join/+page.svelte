@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import * as m from '#lib/paraglide/messages.js';
 	import { createApiClient } from '#lib/api/client.ts';
 	import { orgTypeLabel } from '#lib/org.ts';
@@ -48,6 +49,18 @@
 	let sent = $state(false);
 
 	const api = createApiClient();
+
+	// Platform/system admin contact (deployment ADMIN_EMAIL). Empty when unset,
+	// in which case the line is hidden. Fetched client-side so the server load
+	// can keep decoding the OIDC token without an extra API round-trip.
+	let adminEmail = $state('');
+	onMount(async () => {
+		try {
+			adminEmail = (await api.getJoinContact()).admin_email;
+		} catch {
+			adminEmail = '';
+		}
+	});
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -195,6 +208,13 @@
 				</button>
 			</fieldset>
 			</form>
+		{/if}
+
+		{#if adminEmail}
+			<p class="text-xs text-neutral-400 mt-6 text-center">
+				{m.page_join_system_contact_text()}
+				<a href="mailto:{adminEmail}" class="underline underline-offset-2 hover:text-neutral-700 break-all">{adminEmail}</a>
+			</p>
 		{/if}
 
 		<PublicLanguageSwitcher />
