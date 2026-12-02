@@ -39,6 +39,23 @@ UPDATE teams SET
 WHERE id = @id AND group_id = @group_id
 RETURNING *;
 
+-- name: SetTeamNotificationEmail :exec
+-- Targeted update used by `init-group --contact-email` to seed the manager
+-- team's shared mailbox without touching its notification prefs or channels.
+UPDATE teams SET notification_email = @notification_email
+WHERE id = @id AND group_id = @group_id;
+
+-- name: ListManagerTeamsWithNotificationEmail :many
+-- Shared mailboxes of the group's manager team(s), shown next to the individual
+-- manager contacts by the member-facing contact list.
+SELECT id, name, type, notification_email
+FROM teams
+WHERE group_id = @group_id
+    AND access_level = 'manager'
+    AND notification_email IS NOT NULL
+    AND notification_email <> ''
+ORDER BY name;
+
 -- name: SetTeamGruppkanalChannels :exec
 UPDATE teams SET gruppkanal_channels = @gruppkanal_channels
 WHERE id = @id AND group_id = @group_id;

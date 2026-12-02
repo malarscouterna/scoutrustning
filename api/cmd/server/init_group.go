@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pressly/goose/v3"
 
@@ -27,6 +28,7 @@ func runInitGroup(args []string) {
 	groupName := fs.String("group-name", "", "Display name for the organisation (only used on first run; ignored if it already exists)")
 	roleKey := fs.String("role-key", "", "Scoutnet role key granting manager access, e.g. it_manager (required)")
 	teamName := fs.String("team-name", "", "Name for the manager team (optional; defaults to role key)")
+	contactEmail := fs.String("contact-email", "", "Shared contact email for the manager team, e.g. a group mailbox (optional)")
 	seedLocations := fs.Bool("seed-locations", false, "Create default locations for Mälarscouterna")
 	fs.Parse(args)
 
@@ -128,6 +130,20 @@ func runInitGroup(args []string) {
 		fmt.Printf("Created team: %s (manager)\n", resolvedTeamName)
 	} else {
 		fmt.Printf("Team already exists: %s (access_level=%s)\n", team.Name, team.AccessLevel)
+	}
+
+	// 4b. Seed the manager team's shared contact email when provided. Re-running
+	// with the flag overwrites; without it, any existing value is left untouched.
+	if *contactEmail != "" {
+		if err := q.SetTeamNotificationEmail(ctx, db.SetTeamNotificationEmailParams{
+			ID:                team.ID,
+			GroupID:           tenantID,
+			NotificationEmail: pgtype.Text{String: *contactEmail, Valid: true},
+		}); err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to set manager team contact email: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Set manager team contact email: %s\n", *contactEmail)
 	}
 
 	// 5. Create claim mapping (idempotent via ON CONFLICT DO NOTHING)

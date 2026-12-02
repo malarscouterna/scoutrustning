@@ -228,6 +228,50 @@ func (q *Queries) IsTeamMember(ctx context.Context, arg IsTeamMemberParams) (boo
 	return is_member, err
 }
 
+const listManagerTeamsWithNotificationEmail = `-- name: ListManagerTeamsWithNotificationEmail :many
+SELECT id, name, type, notification_email
+FROM teams
+WHERE group_id = $1
+    AND access_level = 'manager'
+    AND notification_email IS NOT NULL
+    AND notification_email <> ''
+ORDER BY name
+`
+
+type ListManagerTeamsWithNotificationEmailRow struct {
+	ID                pgtype.UUID `json:"id"`
+	Name              string      `json:"name"`
+	Type              string      `json:"type"`
+	NotificationEmail pgtype.Text `json:"notification_email"`
+}
+
+// Shared mailboxes of the group's manager team(s), shown next to the individual
+// manager contacts by the member-facing contact list.
+func (q *Queries) ListManagerTeamsWithNotificationEmail(ctx context.Context, groupID string) ([]ListManagerTeamsWithNotificationEmailRow, error) {
+	rows, err := q.db.Query(ctx, listManagerTeamsWithNotificationEmail, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListManagerTeamsWithNotificationEmailRow{}
+	for rows.Next() {
+		var i ListManagerTeamsWithNotificationEmailRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Type,
+			&i.NotificationEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeams = `-- name: ListTeams :many
 SELECT t.id, t.group_id, t.name, t.type, t.access_level, t.created_at, t.notification_email, t.notification_prefs, t.gchat_space_id, t.gruppkanal_channels,
     COALESCE(
@@ -404,6 +448,24 @@ type SetTeamGruppkanalChannelsParams struct {
 
 func (q *Queries) SetTeamGruppkanalChannels(ctx context.Context, arg SetTeamGruppkanalChannelsParams) error {
 	_, err := q.db.Exec(ctx, setTeamGruppkanalChannels, arg.GruppkanalChannels, arg.ID, arg.GroupID)
+	return err
+}
+
+const setTeamNotificationEmail = `-- name: SetTeamNotificationEmail :exec
+UPDATE teams SET notification_email = $1
+WHERE id = $2 AND group_id = $3
+`
+
+type SetTeamNotificationEmailParams struct {
+	NotificationEmail pgtype.Text `json:"notification_email"`
+	ID                pgtype.UUID `json:"id"`
+	GroupID           string      `json:"group_id"`
+}
+
+// Targeted update used by `init-group --contact-email` to seed the manager
+// team's shared mailbox without touching its notification prefs or channels.
+func (q *Queries) SetTeamNotificationEmail(ctx context.Context, arg SetTeamNotificationEmailParams) error {
+	_, err := q.db.Exec(ctx, setTeamNotificationEmail, arg.NotificationEmail, arg.ID, arg.GroupID)
 	return err
 }
 
