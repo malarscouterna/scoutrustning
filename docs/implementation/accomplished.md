@@ -6,9 +6,9 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-02
 
-### Pre-release completion: collaborative bookings, CSV round-trip, contacts, v1
+### Pre-release completion: booking sharing, CSV round-trip, contacts, v1
 
-- **Collaborative bookings** (`booking_participants`, migration `00026`): users or teams added as editor/viewer; view/edit/manage access split; primary-team approval resolution; participant and user-search endpoints; participant UI, list badges and role gating. See [collaborative-bookings.md](collaborative-bookings.md). Commits `5387430`, `6199852`.
+- **Booking sharing** (`booking_shares`, migration `00026`): a booking can be shared with users or teams, with permission `edit` (Kan ändra) or `view` (Kan bara se). Ownership never changes; the booking still belongs to its owner and primary team. View/edit/manage access split, primary-team approval resolution, share and user-search endpoints, and the Delad med ("Shared with") UI. See [booking-sharing.md](booking-sharing.md). Commits `5387430`, `6199852`.
 - **CSV round-trip**: server-side import-compatible export, preview/confirm import with per-row duplicate actions, settings UI, updated help text and guide. The legacy one-shot import was removed. See [csv-roundtrip.md](csv-roundtrip.md). Commits `8980a61`, `901e529`, `a5d7a05`.
 - **Contact surfaces**: logged-in footer with guide + contact modal, group manager contacts endpoint, `ADMIN_EMAIL` scoping, `/join` system contact and `init-group --contact-email`. Commits `6cb7f9c`, `a063770`.
 - **Print-friendly pickup list** on booking detail: `c77acc9`.

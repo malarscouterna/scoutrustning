@@ -25,7 +25,7 @@ func (h *UserHandler) Routes() chi.Router {
 	return r
 }
 
-// Search returns a name-only participant picker for collaborative bookings.
+// Search returns a name-only user picker for sharing a booking.
 // Any member with at least book access may use it; emails are never returned.
 func (h *UserHandler) Search(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())

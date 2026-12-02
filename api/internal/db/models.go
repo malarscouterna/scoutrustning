@@ -111,15 +111,15 @@ type BookingItem struct {
 	ExpectedReturnDate pgtype.Date `json:"expected_return_date"`
 }
 
-type BookingParticipant struct {
-	ID        pgtype.UUID        `json:"id"`
-	GroupID   string             `json:"group_id"`
-	BookingID pgtype.UUID        `json:"booking_id"`
-	UserID    pgtype.Text        `json:"user_id"`
-	TeamID    pgtype.UUID        `json:"team_id"`
-	Role      string             `json:"role"`
-	CreatedBy string             `json:"created_by"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+type BookingShare struct {
+	ID         pgtype.UUID        `json:"id"`
+	GroupID    string             `json:"group_id"`
+	BookingID  pgtype.UUID        `json:"booking_id"`
+	UserID     pgtype.Text        `json:"user_id"`
+	TeamID     pgtype.UUID        `json:"team_id"`
+	Permission string             `json:"permission"`
+	CreatedBy  string             `json:"created_by"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
 type Category struct {

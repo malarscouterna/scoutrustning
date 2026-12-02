@@ -13,7 +13,7 @@ import (
 	"github.com/malarscouterna/scoutrustning/api/internal/testutil"
 )
 
-func mountCollaborative(env *testutil.TestEnv) {
+func mountBookingShares(env *testutil.TestEnv) {
 	perms := handler.NewPermissionCache(env.Queries)
 	env.V1(func(r chi.Router) {
 		r.Mount("/articles", (&handler.ArticleHandler{Q: env.Queries, Pool: env.Pool, Perms: perms}).Routes())
@@ -26,7 +26,7 @@ func mountCollaborative(env *testutil.TestEnv) {
 }
 
 // ensureUser makes one request so the auth middleware upserts the persona's
-// user row - participant FKs require the user to exist in the group.
+// user row - share FKs require the user to exist in the group.
 func ensureUser(t *testing.T, client *testutil.TestClient) {
 	t.Helper()
 	resp, err := client.Get("/api/v1/bookings")
@@ -57,7 +57,7 @@ func createBookingWithDates(t *testing.T, client *testutil.TestClient, teamID, s
 	t.Helper()
 	b, _ := json.Marshal(map[string]any{
 		"start_date": start, "end_date": end,
-		"used_by_team_id": teamID, "title": "Collaborative test booking",
+		"used_by_team_id": teamID, "title": "Shared test booking",
 	})
 	resp, err := client.Post("/api/v1/bookings", bytes.NewReader(b))
 	if err != nil {
@@ -69,18 +69,18 @@ func createBookingWithDates(t *testing.T, client *testutil.TestClient, teamID, s
 	return booking["id"].(string)
 }
 
-// addParticipant returns the updated participant list.
-func addParticipant(t *testing.T, client *testutil.TestClient, bookingID string, payload map[string]any) []map[string]any {
+// addShare returns the updated share list.
+func addShare(t *testing.T, client *testutil.TestClient, bookingID string, payload map[string]any) []map[string]any {
 	t.Helper()
 	b, _ := json.Marshal(payload)
-	resp, err := client.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
 	body := expectStatus(t, resp, http.StatusCreated)
-	var participants []map[string]any
-	json.NewDecoder(bytes.NewReader(body)).Decode(&participants)
-	return participants
+	var shares []map[string]any
+	json.NewDecoder(bytes.NewReader(body)).Decode(&shares)
+	return shares
 }
 
 func bookingDetail(t *testing.T, client *testutil.TestClient, bookingID string) map[string]any {
@@ -95,9 +95,9 @@ func bookingDetail(t *testing.T, client *testutil.TestClient, bookingID string) 
 	return detail
 }
 
-func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
+func TestBookingShares_EditorCanManageBooking(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	manager := env.ClientAs("manager-equipment")
 	owner := env.ClientAs("leader-yggdrasil")
@@ -110,34 +110,34 @@ func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
 	teamID := getTeamID(t, owner, "Yggdrasil")
 	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-01", "2026-05-05")
 
-	participants := addParticipant(t, owner, bookingID, map[string]any{
-		"user_id": "3000006", "role": "editor",
+	shares := addShare(t, owner, bookingID, map[string]any{
+		"user_id": "3000006", "permission": "edit",
 	})
-	if len(participants) != 1 || participants[0]["role"] != "editor" {
-		t.Fatalf("expected one editor participant, got %+v", participants)
+	if len(shares) != 1 || shares[0]["permission"] != "edit" {
+		t.Fatalf("expected one edit share, got %+v", shares)
 	}
-	if participants[0]["user_id"] != "3000006" {
-		t.Errorf("expected user_id 3000006, got %v", participants[0]["user_id"])
+	if shares[0]["user_id"] != "3000006" {
+		t.Errorf("expected user_id 3000006, got %v", shares[0]["user_id"])
 	}
-	if participants[0]["name"] != "Fredrik Flaskpost" {
-		t.Errorf("expected participant name, got %v", participants[0]["name"])
+	if shares[0]["name"] != "Fredrik Flaskpost" {
+		t.Errorf("expected share name, got %v", shares[0]["name"])
 	}
 
-	t.Run("editor sees the booking with editor role", func(t *testing.T) {
+	t.Run("editor sees the booking with edit access", func(t *testing.T) {
 		detail := bookingDetail(t, editor, bookingID)
-		if detail["caller_role"] != "editor" {
-			t.Errorf("expected caller_role editor, got %v", detail["caller_role"])
+		if detail["caller_access"] != "edit" {
+			t.Errorf("expected caller_access edit, got %v", detail["caller_access"])
 		}
-		if detail["can_manage_participants"] != false {
-			t.Errorf("expected can_manage_participants false for editor, got %v", detail["can_manage_participants"])
+		if detail["can_manage_shares"] != false {
+			t.Errorf("expected can_manage_shares false for editor, got %v", detail["can_manage_shares"])
 		}
-		if got := detail["participants"].([]any); len(got) != 1 {
-			t.Errorf("expected 1 participant, got %d", len(got))
+		if got := detail["shares"].([]any); len(got) != 1 {
+			t.Errorf("expected 1 share, got %d", len(got))
 		}
 	})
 
 	t.Run("editor can update the booking", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"title": "Edited by collaborator"})
+		b, _ := json.Marshal(map[string]any{"title": "Edited via share"})
 		resp, err := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
@@ -145,7 +145,7 @@ func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
 		body := expectStatus(t, resp, http.StatusOK)
 		var updated map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&updated)
-		if updated["title"] != "Edited by collaborator" {
+		if updated["title"] != "Edited via share" {
 			t.Errorf("expected updated title, got %v", updated["title"])
 		}
 	})
@@ -183,9 +183,9 @@ func TestCollaborativeBookings_EditorCanManageBooking(t *testing.T) {
 	})
 }
 
-func TestCollaborativeBookings_ViewerIsReadOnly(t *testing.T) {
+func TestBookingShares_ViewerIsReadOnly(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	manager := env.ClientAs("manager-equipment")
 	owner := env.ClientAs("leader-yggdrasil")
@@ -197,12 +197,12 @@ func TestCollaborativeBookings_ViewerIsReadOnly(t *testing.T) {
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
 	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-02", "2026-05-06")
-	addParticipant(t, owner, bookingID, map[string]any{"user_id": "3000007", "role": "viewer"})
+	addShare(t, owner, bookingID, map[string]any{"user_id": "3000007", "permission": "view"})
 
 	t.Run("viewer can read the booking", func(t *testing.T) {
 		detail := bookingDetail(t, viewer, bookingID)
-		if detail["caller_role"] != "viewer" {
-			t.Errorf("expected caller_role viewer, got %v", detail["caller_role"])
+		if detail["caller_access"] != "view" {
+			t.Errorf("expected caller_access view, got %v", detail["caller_access"])
 		}
 	})
 
@@ -232,9 +232,9 @@ func TestCollaborativeBookings_ViewerIsReadOnly(t *testing.T) {
 	})
 }
 
-func TestCollaborativeBookings_NonParticipantDenied(t *testing.T) {
+func TestBookingShares_OutsiderDenied(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	manager := env.ClientAs("manager-equipment")
 	owner := env.ClientAs("leader-yggdrasil")
@@ -282,9 +282,9 @@ func TestCollaborativeBookings_NonParticipantDenied(t *testing.T) {
 	})
 }
 
-func TestCollaborativeBookings_TeamParticipant(t *testing.T) {
+func TestBookingShares_TeamShare(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	manager := env.ClientAs("manager-equipment")
 	owner := env.ClientAs("leader-yggdrasil")
@@ -300,12 +300,12 @@ func TestCollaborativeBookings_TeamParticipant(t *testing.T) {
 	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-04", "2026-05-08")
 
 	valborgID := getTeamID(t, owner, "Valborgskommittén")
-	addParticipant(t, owner, bookingID, map[string]any{"team_id": valborgID, "role": "viewer"})
+	addShare(t, owner, bookingID, map[string]any{"team_id": valborgID, "permission": "view"})
 
 	t.Run("member of the added team gets access", func(t *testing.T) {
 		detail := bookingDetail(t, memberOfAddedTeam, bookingID)
-		if detail["caller_role"] != "viewer" {
-			t.Errorf("expected caller_role viewer, got %v", detail["caller_role"])
+		if detail["caller_access"] != "view" {
+			t.Errorf("expected caller_access view, got %v", detail["caller_access"])
 		}
 	})
 
@@ -315,9 +315,9 @@ func TestCollaborativeBookings_TeamParticipant(t *testing.T) {
 	})
 }
 
-func TestCollaborativeBookings_ParticipantManagement(t *testing.T) {
+func TestBookingShares_Management(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	manager := env.ClientAs("manager-equipment")
 	owner := env.ClientAs("leader-yggdrasil")
@@ -333,14 +333,14 @@ func TestCollaborativeBookings_ParticipantManagement(t *testing.T) {
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
 	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-05", "2026-05-09")
-	addParticipant(t, owner, bookingID, map[string]any{"user_id": "3000006", "role": "editor"})
+	addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
 
-	t.Run("editor and viewer cannot manage participants", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"user_id": "3000007", "role": "viewer"})
-		resp, _ := editor.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+	t.Run("editor and viewer cannot manage shares", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{"user_id": "3000007", "permission": "view"})
+		resp, _ := editor.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 
-		resp, _ = viewer.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		resp, _ = viewer.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 
@@ -349,59 +349,65 @@ func TestCollaborativeBookings_ParticipantManagement(t *testing.T) {
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 
-	t.Run("owner and manager can manage participants", func(t *testing.T) {
-		participants := addParticipant(t, owner, bookingID, map[string]any{
-			"user_id": "3000007", "role": "viewer",
+	t.Run("owner and manager can manage shares", func(t *testing.T) {
+		shares := addShare(t, owner, bookingID, map[string]any{
+			"user_id": "3000007", "permission": "view",
 		})
-		if len(participants) != 2 {
-			t.Fatalf("expected 2 participants, got %d", len(participants))
+		if len(shares) != 2 {
+			t.Fatalf("expected 2 shares, got %d", len(shares))
 		}
 
-		participants = addParticipant(t, manager, bookingID, map[string]any{
-			"user_id": "3000004", "role": "viewer",
+		shares = addShare(t, manager, bookingID, map[string]any{
+			"user_id": "3000004", "permission": "view",
 		})
-		if len(participants) != 3 {
-			t.Fatalf("expected 3 participants, got %d", len(participants))
+		if len(shares) != 3 {
+			t.Fatalf("expected 3 shares, got %d", len(shares))
 		}
 
-		var viewerParticipantID string
-		for _, p := range participants {
-			if p["user_id"] == "3000007" {
-				viewerParticipantID = p["id"].(string)
+		var viewerShareID string
+		for _, s := range shares {
+			if s["user_id"] == "3000007" {
+				viewerShareID = s["id"].(string)
 			}
 		}
-		if viewerParticipantID == "" {
-			t.Fatal("viewer participant not found")
+		if viewerShareID == "" {
+			t.Fatal("viewer share not found")
 		}
-		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/participants/" + viewerParticipantID)
+		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/shares/" + viewerShareID)
 		expectStatus(t, resp, http.StatusOK)
 	})
 
-	t.Run("participant removal rejects unknown ids", func(t *testing.T) {
-		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/participants/00000000-0000-0000-0000-000000000000")
+	t.Run("share removal rejects unknown ids", func(t *testing.T) {
+		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/shares/00000000-0000-0000-0000-000000000000")
 		expectStatus(t, resp, http.StatusNotFound)
 	})
 
-	t.Run("duplicate participant is a conflict", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"user_id": "3000006", "role": "viewer"})
-		resp, _ := owner.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+	t.Run("duplicate share is a conflict", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{"user_id": "3000006", "permission": "view"})
+		resp, _ := owner.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusConflict)
 	})
 
+	t.Run("invalid permission is rejected", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{"user_id": "3000007", "permission": "owner"})
+		resp, _ := owner.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
+		expectStatus(t, resp, http.StatusBadRequest)
+	})
+
 	t.Run("primary team and creator cannot be added", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"team_id": teamID, "role": "editor"})
-		resp, _ := owner.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		b, _ := json.Marshal(map[string]any{"team_id": teamID, "permission": "edit"})
+		resp, _ := owner.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusBadRequest)
 
-		b, _ = json.Marshal(map[string]any{"user_id": "3000005", "role": "editor"})
-		resp, _ = owner.Post("/api/v1/bookings/"+bookingID+"/participants", bytes.NewReader(b))
+		b, _ = json.Marshal(map[string]any{"user_id": "3000005", "permission": "edit"})
+		resp, _ = owner.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusBadRequest)
 	})
 }
 
-func TestCollaborativeBookings_ApprovalUsesPrimaryTeam(t *testing.T) {
+func TestBookingShares_ApprovalUsesPrimaryTeam(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	manager := env.ClientAs("manager-equipment")
 	leaderBookTeam := env.ClientAs("leader-yggdrasil") // Yggdrasil: book
@@ -435,7 +441,7 @@ func TestCollaborativeBookings_ApprovalUsesPrimaryTeam(t *testing.T) {
 		// Booking is for Valborgskommittén (trusted); the editor only belongs to
 		// Yggdrasil (book). Approval must follow the primary team, not the actor.
 		bookingID := createBookingWithDates(t, trustedEditor, valborgID, "2026-06-01", "2026-06-05")
-		addParticipant(t, trustedEditor, bookingID, map[string]any{"user_id": "3000005", "role": "editor"})
+		addShare(t, trustedEditor, bookingID, map[string]any{"user_id": "3000005", "permission": "edit"})
 		addItem(leaderBookTeam, bookingID)
 		if status := submit(leaderBookTeam, bookingID); status != "confirmed" {
 			t.Errorf("expected confirmed, got %s", status)
@@ -444,7 +450,7 @@ func TestCollaborativeBookings_ApprovalUsesPrimaryTeam(t *testing.T) {
 
 	t.Run("book-level primary team still needs approval when a trusted editor submits", func(t *testing.T) {
 		bookingID := createBookingWithDates(t, leaderBookTeam, yggID, "2026-07-01", "2026-07-05")
-		addParticipant(t, leaderBookTeam, bookingID, map[string]any{"user_id": "3000007", "role": "editor"})
+		addShare(t, leaderBookTeam, bookingID, map[string]any{"user_id": "3000007", "permission": "edit"})
 		addItem(trustedEditor, bookingID)
 		if status := submit(trustedEditor, bookingID); status != "submitted" {
 			t.Errorf("expected submitted, got %s", status)
@@ -460,9 +466,9 @@ func TestCollaborativeBookings_ApprovalUsesPrimaryTeam(t *testing.T) {
 	})
 }
 
-func TestCollaborativeBookings_ParticipantVisibleInList(t *testing.T) {
+func TestBookingShares_VisibleInList(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	manager := env.ClientAs("manager-equipment")
 	owner := env.ClientAs("leader-yggdrasil")
@@ -476,8 +482,8 @@ func TestCollaborativeBookings_ParticipantVisibleInList(t *testing.T) {
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
 	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-06", "2026-05-10")
-	addParticipant(t, owner, bookingID, map[string]any{"user_id": "3000006", "role": "editor"})
-	addParticipant(t, owner, bookingID, map[string]any{"user_id": "3000007", "role": "viewer"})
+	addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
+	addShare(t, owner, bookingID, map[string]any{"user_id": "3000007", "permission": "view"})
 
 	find := func(bookings []map[string]any) map[string]any {
 		for _, b := range bookings {
@@ -488,58 +494,50 @@ func TestCollaborativeBookings_ParticipantVisibleInList(t *testing.T) {
 		return nil
 	}
 
-	t.Run("participant list entry marks is_participant", func(t *testing.T) {
+	t.Run("shared booking appears in the editor's list", func(t *testing.T) {
 		resp, _ := editor.Get("/api/v1/bookings")
 		body := expectStatus(t, resp, http.StatusOK)
 		var bookings []map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&bookings)
-		b := find(bookings)
-		if b == nil {
-			t.Fatal("booking not in participant's list")
-		}
-		if b["is_participant"] != true {
-			t.Errorf("expected is_participant true, got %v", b["is_participant"])
-		}
-		if b["participant_count"] != float64(2) {
-			t.Errorf("expected participant_count 2, got %v", b["participant_count"])
+		if find(bookings) == nil {
+			t.Fatal("booking not in editor's list")
 		}
 	})
 
-	t.Run("owner entry is not marked as participant", func(t *testing.T) {
+	t.Run("shared booking appears in the viewer's list", func(t *testing.T) {
+		resp, _ := viewer.Get("/api/v1/bookings")
+		body := expectStatus(t, resp, http.StatusOK)
+		var bookings []map[string]any
+		json.NewDecoder(bytes.NewReader(body)).Decode(&bookings)
+		if find(bookings) == nil {
+			t.Fatal("booking not in viewer's list")
+		}
+	})
+
+	t.Run("owner still sees their booking", func(t *testing.T) {
 		resp, _ := owner.Get("/api/v1/bookings")
 		body := expectStatus(t, resp, http.StatusOK)
 		var bookings []map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&bookings)
-		b := find(bookings)
-		if b == nil {
+		if find(bookings) == nil {
 			t.Fatal("booking not in owner's list")
-		}
-		if b["is_participant"] != false {
-			t.Errorf("expected is_participant false for owner, got %v", b["is_participant"])
-		}
-		if b["participant_count"] != float64(2) {
-			t.Errorf("expected participant_count 2, got %v", b["participant_count"])
 		}
 	})
 
-	t.Run("manager list includes participant_count", func(t *testing.T) {
+	t.Run("manager sees the booking", func(t *testing.T) {
 		resp, _ := manager.Get("/api/v1/bookings")
 		body := expectStatus(t, resp, http.StatusOK)
 		var bookings []map[string]any
 		json.NewDecoder(bytes.NewReader(body)).Decode(&bookings)
-		b := find(bookings)
-		if b == nil {
+		if find(bookings) == nil {
 			t.Fatal("booking not in manager's list")
-		}
-		if b["participant_count"] != float64(2) {
-			t.Errorf("expected participant_count 2, got %v", b["participant_count"])
 		}
 	})
 }
 
-func TestCollaborativeBookings_UserSearch(t *testing.T) {
+func TestBookingShares_UserSearch(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	mountCollaborative(env)
+	mountBookingShares(env)
 
 	leader := env.ClientAs("leader-yggdrasil")
 	other := env.ClientAs("leader-flaskpost")

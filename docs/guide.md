@@ -7,7 +7,7 @@ Välkommen till Scoutrustning, bokningssystemet där du bokar utrustning från d
 Längst upp på alla sidor finns en menyrad med logotypen till vänster och länkarna **Hem** och **Bokningar** till höger.
 
 - **Hem** - startsidan med dina bokningar, ärenden och genvägar till vanliga åtgärder.
-- **Bokningar** - din bokningslista med alla aktiva och avslutade bokningar, inklusive bokningar du deltar i.
+- **Bokningar** - din bokningslista med alla aktiva och avslutade bokningar, inklusive bokningar som delats med dig.
 
 ---
 
@@ -18,7 +18,7 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Bläddra utrustning](#bläddra-utrustning)
   - [Bilder](#bilder)
   - [Boka utrustning](#boka-utrustning)
-  - [Deltagare i en bokning](#deltagare-i-en-bokning)
+  - [Dela en bokning](#dela-en-bokning)
   - [Profilkort för personer](#profilkort-för-personer)
   - [Hur tilldelning fungerar](#hur-tilldelning-fungerar)
   - [Godkännande](#godkännande)
@@ -140,25 +140,25 @@ En personlig bokning gäller dig som person i stället för en avdelning eller r
 - Vem som får skapa personliga bokningar styrs av kårinställningen **Skapa personlig bokning** (standard: alla som får boka).
 - I bokningslistan visas personliga bokningar med märket **Personlig** och skaparens namn, så utrustningsansvariga kan se vems bokning det är.
 
-### Deltagare i en bokning
+### Dela en bokning
 
-Flera avdelningar, roller eller personer kan samarbeta i samma bokning utan att dela inloggning. Bokningens ägare behåller ansvaret; deltagare får åtkomst till bokningen.
+En bokning tillhör en avdelning, roll eller person. Du kan dela den med andra avdelningar, roller eller personer så att ni kan samarbeta kring samma aktivitet utan att dela inloggning. Ägaren behåller alltid bokningen - delning ändrar aldrig vem som äger den.
 
-På bokningssidan finns avsnittet **Deltagare**. Ägaren, medlemmar i den bokade avdelningen eller rollen och utrustningsansvariga kan klicka **Lägg till deltagare** och välja:
+På bokningssidan finns raden **Delad med**. Ägaren, medlemmar i den bokade avdelningen eller rollen och utrustningsansvariga kan klicka **Dela** och välja:
 
 - **Person** - sök på namn och välj person.
-- **Team** - välj en avdelning eller roll.
-- **Roll** - **Redigerare** eller **Visare**.
+- **Avdelning eller roll** - välj en avdelning eller roll.
+- **Behörighet** - **Kan ändra** eller **Kan bara se**.
 
-**Redigerare** kan ändra datum och utrustning, kommentera, skicka in bokningen och hämta ut samt lämna tillbaka. **Visare** kan bara läsa bokningen och skriva kommentarer. Ingen av rollerna kan avboka bokningen eller lägga till och ta bort deltagare - det kan bara ägaren, medlemmar i den bokade avdelningen eller rollen och utrustningsansvariga.
+**Kan ändra** kan ändra datum och utrustning, kommentera, skicka in bokningen och hämta ut samt lämna tillbaka. **Kan bara se** kan bara läsa bokningen och skriva kommentarer. Ingen av behörigheterna kan avboka bokningen eller dela den vidare - det kan bara ägaren, medlemmar i den bokade avdelningen eller rollen och utrustningsansvariga.
 
-Godkännandereglerna följer alltid bokningens avdelning eller roll, inte deltagaren. Att bli tillagd som redigerare ger alltså inte högre behörighet än den du har själv, och påverkar inte om bokningen behöver godkännas.
+Godkännandereglerna följer alltid bokningens avdelning eller roll, inte den du delat med. Att få **Kan ändra** ger alltså inte högre behörighet än den du har själv, och påverkar inte om bokningen behöver godkännas.
 
-Deltagare får ingen notis när de läggs till. Bokningar du deltar i visas i din bokningslista med märket **Deltar**, och kortet visar hur många deltagare bokningen har.
+Delning är tyst - den du delar med får ingen notis. Du kan dela en bokning i vilket läge som helst, även efter att den lämnats tillbaka. Bokningar som delats med dig visas i din bokningslista som vilken bokning som helst, utan märke eller räknare, och det finns ingen mottagarnotis på bokningssidan.
 
 ### Profilkort för personer
 
-Klicka på en persons namn eller bild i en bokning - skaparen, någon som kommenterat, en deltagare eller den som har ett försenat föremål - för att öppna deras profilkort. Kortet visar namn, bild, kontakt-e-post för notiser, vilka avdelningar och roller personen tillhör samt personens andra öppna bokningar.
+Klicka på en persons namn eller bild i en bokning - skaparen, någon som kommenterat, någon som bokningen delats med eller den som har ett försenat föremål - för att öppna deras profilkort. Kortet visar namn, bild, kontakt-e-post för notiser, vilka avdelningar och roller personen tillhör samt personens andra öppna bokningar.
 
 Om du är utrustningsansvarig visas dessutom utkast och nekade bokningar i ett eget avsnitt märkt **Endast synligt för utrustningsansvariga**. Har du behörighet att hantera ärenden ser du också personens öppna ärenden.
 
@@ -187,7 +187,7 @@ Vissa artiklar kräver godkännande från utrustningsansvarig innan bokningen be
 - **Låg nivå**: betrodda avdelningar/roller får automatiskt godkännande. Övriga behöver godkännande från utrustningsansvarig.
 - **Hög nivå**: alla behöver godkännande, även utrustningsansvariga.
 
-Vilken nivå din avdelning eller roll har bestäms av utrustningsansvarig i inställningarna. Personliga bokningar kräver alltid godkännande från utrustningsansvarig, oavsett artiklarnas nivå. Om andra deltagare har lagts till i bokningen följer godkännandet fortfarande bokningens avdelning eller roll - inte den som råkar redigera.
+Vilken nivå din avdelning eller roll har bestäms av utrustningsansvarig i inställningarna. Personliga bokningar kräver alltid godkännande från utrustningsansvarig, oavsett artiklarnas nivå. Om bokningen har delats med andra följer godkännandet fortfarande bokningens avdelning eller roll - inte den som råkar redigera.
 
 Om *någon* artikel i din bokning kräver godkännande, väntar hela bokningen. Du ser statusen på bokningssidan.
 
@@ -211,7 +211,7 @@ När din bokning är bekräftad (eller godkänd) kan du starta utlämningen:
 
 Bokningen kan inte redigeras (datum, avdelning/roll eller titel) efter att utlämningen startats. Vill du lägga till mer utrustning skapar du en ny bokning.
 
-Alla som tillhör samma avdelning eller roll kan se och hantera bokningen, det behöver inte vara samma person som skapade den. Det gäller hela flödet: se bokningsdetaljer, följa godkännandekonversationen, hämta ut, och lämna tillbaka. Deltagare som lagts till i bokningen har samma åtkomst enligt sin roll, se avsnittet Deltagare i en bokning. Det går till och med att vara inne i bokningen flera samtidigt, ifall ni står tillsammans för att hämta ut saker eller har delat upp er på olika förråd.
+Alla som tillhör samma avdelning eller roll kan se och hantera bokningen, det behöver inte vara samma person som skapade den. Det gäller hela flödet: se bokningsdetaljer, följa godkännandekonversationen, hämta ut, och lämna tillbaka. Bokningar som delats med dig har samma åtkomst enligt din behörighet, se avsnittet Dela en bokning. Det går till och med att vara inne i bokningen flera samtidigt, ifall ni står tillsammans för att hämta ut saker eller har delat upp er på olika förråd.
 
 ### Skriva ut en hämtlista
 

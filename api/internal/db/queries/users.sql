@@ -17,8 +17,8 @@ WHERE group_id = @group_id
 ORDER BY name;
 
 -- name: SearchUsers :many
--- Participant picker for collaborative bookings: group-scoped, caller excluded,
--- name-only match, and deliberately no email in the result.
+-- User picker for sharing a booking: group-scoped, caller excluded, name-only
+-- match, and deliberately no email in the result.
 SELECT id, name, picture FROM users
 WHERE group_id = @group_id
     AND id != @exclude_id

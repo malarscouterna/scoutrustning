@@ -460,8 +460,8 @@ type SearchUsersRow struct {
 	Picture pgtype.Text `json:"picture"`
 }
 
-// Participant picker for collaborative bookings: group-scoped, caller excluded,
-// name-only match, and deliberately no email in the result.
+// User picker for sharing a booking: group-scoped, caller excluded, name-only
+// match, and deliberately no email in the result.
 func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]SearchUsersRow, error) {
 	rows, err := q.db.Query(ctx, searchUsers, arg.GroupID, arg.ExcludeID, arg.Query)
 	if err != nil {

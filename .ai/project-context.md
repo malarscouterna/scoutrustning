@@ -104,7 +104,7 @@ ms-utrustning/
 ## Booking model
 
 - A booking is owned by its creator and optionally a primary team. `title` is required on submit.
-- `booking_participants` adds users or teams as `editor` (change items/dates, submit, pickup/return) or `viewer` (read and comment). Access is resolved as view/edit/manage: only the owner, the primary team and managers can cancel or manage participants. Approval always follows the primary booker/primary team's access level, never a participant's. See `docs/implementation/collaborative-bookings.md`.
+- `booking_shares` lets a booking be shared with users or teams, with permission `edit` (change items/dates, submit, pickup/return) or `view` (read and comment). Ownership never changes - the booking still belongs to its creator and primary team. Access is resolved as view/edit/manage: only the owner, the primary team and managers can cancel or manage shares. Approval always follows the primary booker/primary team's access level, never a share's. Sharing is silent and available in every status; shared bookings are not distinguished in lists and there is no recipient note on the booking page. See `docs/implementation/booking-sharing.md`.
 - Editing a submitted/approved/confirmed booking reopens it to `draft`; rejected bookings stay `rejected` until edited or resubmitted. Rejected bookings still hold their items (they are a reserving status) until resubmitted or auto-archived.
 - Auto-archive: drafts expire after `draft_archive_days` (default 3) and rejected bookings after `rejected_archive_days` (default 7); 0 disables. Deadlines run from creation/rejection and do not reset on edits.
 - The booking detail page has three sections: details, comment thread (always visible, viewers may comment), and the approval/action area.
