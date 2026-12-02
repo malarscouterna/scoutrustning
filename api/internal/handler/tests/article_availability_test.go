@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 )
@@ -107,5 +108,130 @@ func TestArticleListAvailabilityIncludesDraftReservations(t *testing.T) {
 	}
 	if draftReserved["current_booking_status"] != "" {
 		t.Errorf("expected empty current_booking_status for a draft reservation, got %v", draftReserved["current_booking_status"])
+	}
+}
+
+// A rejected booking keeps its items reserved until the leader resubmits it or
+// the rejected-booking auto-archive releases it. Availability must still count
+// it as a reserving status, otherwise the same articles can be double-booked
+// while the rejection waits for resubmission.
+func TestRejectedBookingReservesItems(t *testing.T) {
+	manager, leader := setupBookingEditEnv(t)
+
+	startDate := "2026-08-01"
+	endDate := "2026-08-05"
+
+	availableStormkok := func(t *testing.T) int {
+		t.Helper()
+		q := url.Values{}
+		q.Set("start_date", startDate)
+		q.Set("end_date", endDate)
+		q.Set("commercial_name", "Stormkök")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?" + q.Encode())
+		if err != nil {
+			t.Fatalf("list available articles: %v", err)
+		}
+		var articles []map[string]any
+		body := expectStatus(t, resp, http.StatusOK)
+		if err := json.Unmarshal(body, &articles); err != nil {
+			t.Fatalf("decode available articles: %v", err)
+		}
+		return len(articles)
+	}
+
+	// Two Stormkök exist; a rejected booking must hold exactly one of them.
+	bookingID, _ := createTeamBooking(t, leader, true, startDate, endDate, "Avvisad bokning")
+	if got := getBookingStatus(t, leader, bookingID); got != "submitted" {
+		t.Fatalf("expected submitted before rejection, got %s", got)
+	}
+	if got := availableStormkok(t); got != 1 {
+		t.Fatalf("expected 1 Stormkök available while submitted, got %d", got)
+	}
+
+	b, _ := json.Marshal(map[string]any{"message": "Boka ett annat datum"})
+	resp, err := manager.Post("/api/v1/bookings/"+bookingID+"/reject", bytes.NewReader(b))
+	if err != nil {
+		t.Fatalf("reject booking: %v", err)
+	}
+	expectStatus(t, resp, http.StatusOK)
+	if got := getBookingStatus(t, leader, bookingID); got != "rejected" {
+		t.Fatalf("expected rejected, got %s", got)
+	}
+
+	// Still reserved for an overlapping range.
+	if got := availableStormkok(t); got != 1 {
+		t.Errorf("expected 1 Stormkök available while rejected, got %d", got)
+	}
+
+	// The enriched article list must mark the held article unavailable too.
+	resp, err = leader.Get("/api/v1/articles?with_availability=true&date=2026-08-02")
+	if err != nil {
+		t.Fatalf("list articles with availability: %v", err)
+	}
+	body := expectStatus(t, resp, http.StatusOK)
+	var articles []map[string]any
+	if err := json.Unmarshal(body, &articles); err != nil {
+		t.Fatalf("decode articles: %v", err)
+	}
+	if len(articles) != 2 {
+		t.Fatalf("expected both Stormkök articles in the list, got %d", len(articles))
+	}
+	unavailable := 0
+	for _, article := range articles {
+		if !article["is_available_on"].(bool) {
+			unavailable++
+		}
+	}
+	if unavailable != 1 {
+		t.Errorf("expected exactly 1 article marked unavailable by the rejected booking, got %d", unavailable)
+	}
+
+	// Cancelling (or the auto-archive expiring) the rejected booking releases it.
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/cancel", nil)
+	if err != nil {
+		t.Fatalf("cancel booking: %v", err)
+	}
+	expectStatus(t, resp, http.StatusOK)
+	if got := availableStormkok(t); got != 2 {
+		t.Errorf("expected 2 Stormkök available after cancelling the rejected booking, got %d", got)
+	}
+
+	// Guard against over-correction: a plain unsubmitted draft still reserves
+	// its item (creating a booking and adding an item never auto-submits).
+	draftBody, _ := json.Marshal(map[string]any{
+		"start_date":      "2026-09-01",
+		"end_date":        "2026-09-05",
+		"title":           "Utkast",
+		"used_by_team_id": getTeamID(t, leader, "Yggdrasil"),
+	})
+	resp, err = leader.Post("/api/v1/bookings", bytes.NewReader(draftBody))
+	if err != nil {
+		t.Fatalf("create draft booking: %v", err)
+	}
+	var draft map[string]any
+	body = expectStatus(t, resp, http.StatusCreated)
+	if err := json.Unmarshal(body, &draft); err != nil {
+		t.Fatalf("decode draft booking: %v", err)
+	}
+	draftID := draft["id"].(string)
+	itemBody, _ := json.Marshal(map[string]any{"commercial_name": "Stormkök", "quantity": 1})
+	resp, err = leader.Post("/api/v1/bookings/"+draftID+"/items", bytes.NewReader(itemBody))
+	if err != nil {
+		t.Fatalf("add draft booking item: %v", err)
+	}
+	expectStatus(t, resp, http.StatusCreated)
+	if got := getBookingStatus(t, leader, draftID); got != "draft" {
+		t.Fatalf("expected draft, got %s", got)
+	}
+	resp, err = leader.Get("/api/v1/articles/availability/articles?start_date=2026-09-01&end_date=2026-09-05&commercial_name=" + url.QueryEscape("Stormkök"))
+	if err != nil {
+		t.Fatalf("list available articles: %v", err)
+	}
+	body = expectStatus(t, resp, http.StatusOK)
+	if err := json.Unmarshal(body, &articles); err != nil {
+		t.Fatalf("decode available articles: %v", err)
+	}
+	if len(articles) != 1 {
+		t.Errorf("expected 1 Stormkök available while held by a draft, got %d", len(articles))
 	}
 }

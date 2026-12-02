@@ -394,7 +394,7 @@ WHERE a.group_id = $1
         SELECT bi.article_id FROM booking_items bi
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = $1
-            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'draft')
+            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
             AND b.start_date <= $6
             AND b.end_date >= $7
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
@@ -418,7 +418,8 @@ type FindReplacementArticleParams struct {
 // Finds a replacement article with the same commercial_name + location, status
 // in the given allowed list (e.g. ['ok', 'reported_usable'] normally, or just
 // ['ok'] for the delayed-return-swap opportunistic-upgrade case), not in the
-// given exclude list, and not in any overlapping active booking.
+// given exclude list, and not held by any overlapping reserving booking
+// (draft, submitted, rejected, confirmed, approved, picked_up).
 //
 // FOR UPDATE SKIP LOCKED so concurrent callers (the nightly job and a
 // manager's request-time swap) racing on the same candidate pool never pick
@@ -1000,7 +1001,7 @@ SELECT a.id, a.group_id, a.commercial_name, a.common_name, a.category_id, a.loca
             JOIN bookings b ON bi.booking_id = b.id
             WHERE bi.article_id = a.id
                 AND b.group_id = a.group_id
-                AND b.status IN ('draft', 'submitted', 'confirmed', 'approved', 'picked_up')
+                AND b.status IN ('draft', 'submitted', 'rejected', 'confirmed', 'approved', 'picked_up')
                 AND b.start_date <= $1
                 AND b.end_date >= $1
                 AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
@@ -1074,8 +1075,8 @@ type ListArticlesWithAvailabilityRow struct {
 
 // Returns articles enriched with current booking context for a given date.
 // is_available_on treats every reserving booking status as blocking (draft,
-// submitted, confirmed, approved, picked_up), matching AvailableArticles and
-// AvailableArticlesExcludingBooking. current_booking_* stays limited to
+// submitted, rejected, confirmed, approved, picked_up), matching
+// AvailableArticles and AvailableArticlesExcludingBooking. current_booking_* stays limited to
 // confirmed/approved/picked_up holders for display purposes.
 func (q *Queries) ListArticlesWithAvailability(ctx context.Context, arg ListArticlesWithAvailabilityParams) ([]ListArticlesWithAvailabilityRow, error) {
 	rows, err := q.db.Query(ctx, listArticlesWithAvailability,
@@ -1143,7 +1144,7 @@ WHERE a.group_id = $1
         SELECT bi.article_id FROM booking_items bi
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = $1
-            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'draft')
+            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
             AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
     )
@@ -1157,7 +1158,9 @@ type ListNewestInGroupParams struct {
 }
 
 // Returns articles in a group ordered newest first, for archiving excess.
-// Excludes articles in active bookings.
+// Excludes articles held by reserving bookings (draft, submitted, rejected,
+// confirmed, approved, picked_up) so reducing a count never archives an item
+// that a pending booking still needs.
 func (q *Queries) ListNewestInGroup(ctx context.Context, arg ListNewestInGroupParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listNewestInGroup, arg.GroupID, arg.CommercialName, arg.LocationID)
 	if err != nil {

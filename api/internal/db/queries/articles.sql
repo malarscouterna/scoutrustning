@@ -92,8 +92,8 @@ ORDER BY c.sort_order, c.name, a.commercial_name, a.common_name;
 -- name: ListArticlesWithAvailability :many
 -- Returns articles enriched with current booking context for a given date.
 -- is_available_on treats every reserving booking status as blocking (draft,
--- submitted, confirmed, approved, picked_up), matching AvailableArticles and
--- AvailableArticlesExcludingBooking. current_booking_* stays limited to
+-- submitted, rejected, confirmed, approved, picked_up), matching
+-- AvailableArticles and AvailableArticlesExcludingBooking. current_booking_* stays limited to
 -- confirmed/approved/picked_up holders for display purposes.
 SELECT a.*,
     l.name AS location_name,
@@ -115,7 +115,7 @@ SELECT a.*,
             JOIN bookings b ON bi.booking_id = b.id
             WHERE bi.article_id = a.id
                 AND b.group_id = a.group_id
-                AND b.status IN ('draft', 'submitted', 'confirmed', 'approved', 'picked_up')
+                AND b.status IN ('draft', 'submitted', 'rejected', 'confirmed', 'approved', 'picked_up')
                 AND b.start_date <= @as_of_date
                 AND b.end_date >= @as_of_date
                 AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
@@ -191,7 +191,8 @@ WHERE a.id = ANY(@ids::uuid[]) AND a.group_id = @group_id
 -- Finds a replacement article with the same commercial_name + location, status
 -- in the given allowed list (e.g. ['ok', 'reported_usable'] normally, or just
 -- ['ok'] for the delayed-return-swap opportunistic-upgrade case), not in the
--- given exclude list, and not in any overlapping active booking.
+-- given exclude list, and not held by any overlapping reserving booking
+-- (draft, submitted, rejected, confirmed, approved, picked_up).
 --
 -- FOR UPDATE SKIP LOCKED so concurrent callers (the nightly job and a
 -- manager's request-time swap) racing on the same candidate pool never pick
@@ -211,7 +212,7 @@ WHERE a.group_id = @group_id
         SELECT bi.article_id FROM booking_items bi
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = @group_id
-            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'draft')
+            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
             AND b.start_date <= @end_date
             AND b.end_date >= @start_date
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
@@ -262,7 +263,9 @@ ORDER BY a.created_at;
 
 -- name: ListNewestInGroup :many
 -- Returns articles in a group ordered newest first, for archiving excess.
--- Excludes articles in active bookings.
+-- Excludes articles held by reserving bookings (draft, submitted, rejected,
+-- confirmed, approved, picked_up) so reducing a count never archives an item
+-- that a pending booking still needs.
 SELECT a.id
 FROM articles a
 WHERE a.group_id = @group_id
@@ -273,7 +276,7 @@ WHERE a.group_id = @group_id
         SELECT bi.article_id FROM booking_items bi
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = @group_id
-            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'draft')
+            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
             AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
     )
