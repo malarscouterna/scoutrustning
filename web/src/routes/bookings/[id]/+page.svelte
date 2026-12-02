@@ -10,7 +10,7 @@
 	import BookingCommentThread from '#lib/components/BookingCommentThread.svelte';
 	import CopyBookingModal from '#lib/components/CopyBookingModal.svelte';
 	import BookingSharingDialog from '#lib/components/BookingSharingDialog.svelte';
-	import { isManager as checkManager, canBook } from '#lib/user.ts';
+	import { isManager as checkManager } from '#lib/user.ts';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
@@ -18,7 +18,7 @@
 	import { onDestroy } from 'svelte';
 	import { msg } from '#lib/msg.ts';
 	import { bookingStatusColors } from '#lib/styles.ts';
-	import { displayBookingStatus } from '#lib/bookings.ts';
+	import { displayBookingStatus, canCopyBooking } from '#lib/bookings.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
 
@@ -506,7 +506,7 @@
 						{booking.status === 'draft' ? m.page_booking_btn_delete_draft() : m.page_booking_btn_cancel()}
 					</button>
 				{/if}
-				{#if canBook(data.user)}
+				{#if canCopyBooking(data.user, booking)}
 					<button
 						onclick={() => showCopyModal = true}
 						class="text-sm text-blue-700 underline"

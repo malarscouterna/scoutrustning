@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { canBook, isManager as checkManager } from '#lib/user.ts';
+	import { canCopyBooking } from '#lib/bookings.ts';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import BookingCard from '#lib/components/BookingCard.svelte';
 	import IssueCard from '#lib/components/IssueCard.svelte';
@@ -146,7 +147,7 @@
 						<BookingCard
 							{booking}
 							href="/bookings/{booking.id}"
-							onCopy={showBook ? () => (copySource = booking) : undefined}
+							onCopy={canCopyBooking(data.user, booking) ? () => (copySource = booking) : undefined}
 						/>
 					{/each}
 				</div>
@@ -159,7 +160,7 @@
 						<BookingCard
 							{booking}
 							href="/bookings/{booking.id}"
-							onCopy={showBook ? () => (copySource = booking) : undefined}
+							onCopy={canCopyBooking(data.user, booking) ? () => (copySource = booking) : undefined}
 						/>
 					{/each}
 				</div>

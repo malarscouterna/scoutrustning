@@ -794,3 +794,47 @@ func TestBookingShares_UserSearch(t *testing.T) {
 		}
 	})
 }
+
+// Managers may book for any team in their own group, but never for another
+// tenant's team.
+func TestBookingOwnership_CrossGroupTeamRejected(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountBookingShares(env)
+
+	manager := env.ClientAs("manager-equipment")
+	otherGroup := env.ClientAs("other-kar-leader")
+
+	// Exists, but in group 999 rather than the caller's group 766.
+	foreignTeamID := getTeamID(t, otherGroup, "Avdelning 1")
+
+	t.Run("create rejects a team from another group", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{
+			"start_date":      "2026-11-01",
+			"end_date":        "2026-11-03",
+			"title":           "Cross-group booking",
+			"used_by_team_id": foreignTeamID,
+		})
+		resp, err := manager.Post("/api/v1/bookings", bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusBadRequest)
+	})
+
+	t.Run("update rejects a team from another group and leaves ownership unchanged", func(t *testing.T) {
+		ownTeamID := getTeamID(t, manager, "Yggdrasil")
+		bookingID := createBookingWithDates(t, manager, ownTeamID, "2026-11-05", "2026-11-07")
+
+		b, _ := json.Marshal(map[string]any{"used_by_team_id": foreignTeamID})
+		resp, err := manager.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusBadRequest)
+
+		detail := bookingDetail(t, manager, bookingID)
+		if got := detail["booking"].(map[string]any)["used_by_team_id"]; got != ownTeamID {
+			t.Errorf("ownership changed despite 400: got %v, want %s", got, ownTeamID)
+		}
+	})
+}

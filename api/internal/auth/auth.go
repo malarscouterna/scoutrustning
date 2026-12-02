@@ -169,15 +169,6 @@ func (c Claims) CanBook() bool {
 	return AccessAtLeast(c.MaxAccess, AccessBook)
 }
 
-func (c Claims) AccessForTeam(teamID string) string {
-	for _, t := range c.Teams {
-		if t.TeamID == teamID {
-			return t.AccessLevel
-		}
-	}
-	return AccessBook // personal booking fallback
-}
-
 // TeamIDs returns the team IDs carried by the memberships, for ID-based access
 // filtering. Team names are only unique per (group, name, type), so access
 // checks must use IDs. Placeholder memberships without an ID (e.g. hand-built

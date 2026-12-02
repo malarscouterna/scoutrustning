@@ -226,16 +226,16 @@ func (h *BookingHandler) Create(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusBadRequest, "invalid used_by_team_id")
 			return
 		}
-		if !claims.IsManager() {
-			team, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: id, GroupID: claims.GroupID})
-			if err != nil {
-				WriteError(w, http.StatusBadRequest, "team not found")
-				return
-			}
-			if !callerInTeam(claims, team) {
-				WriteError(w, http.StatusForbidden, "you are not a member of this team")
-				return
-			}
+		// Always resolve the team inside the caller's group - a manager may
+		// book for any team in the group, but never for another tenant's team.
+		team, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: id, GroupID: claims.GroupID})
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, "team not found")
+			return
+		}
+		if !claims.IsManager() && !callerInTeam(claims, team) {
+			WriteError(w, http.StatusForbidden, "you are not a member of this team")
+			return
 		}
 		params.UsedByTeamID = id
 	} else if !claims.IsManager() {
@@ -304,16 +304,21 @@ func callerInTeam(claims auth.Claims, team db.Team) bool {
 // Managers may target any owner; everyone else must belong to the team, or hold
 // the personal-booking permission when the booking is personal.
 func (h *BookingHandler) canOwnBookingAs(r *http.Request, claims auth.Claims, teamID pgtype.UUID) bool {
-	if claims.IsManager() {
-		return true
-	}
 	if !teamID.Valid {
+		if claims.IsManager() {
+			return true
+		}
 		perms := h.Perms.Get(r, claims.GroupID)
 		return auth.AccessAtLeast(claims.MaxAccess, perms.PersonalBooking)
 	}
+	// Resolve the team group-scoped even for managers: a manager may book for
+	// any team in their own group, but never for another tenant's team.
 	team, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: teamID, GroupID: claims.GroupID})
 	if err != nil {
 		return false
+	}
+	if claims.IsManager() {
+		return true
 	}
 	return callerInTeam(claims, team)
 }
@@ -547,6 +552,12 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 				WriteError(w, http.StatusBadRequest, "invalid used_by_team_id")
 				return
 			}
+			// Reject a team that does not belong to the caller's group, whether
+			// or not the caller is a manager - ownership can never cross tenants.
+			if _, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: id, GroupID: claims.GroupID}); err != nil {
+				WriteError(w, http.StatusBadRequest, "team not found")
+				return
+			}
 			params.UsedByTeamID = id
 		}
 	}
@@ -580,8 +591,6 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-
-	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
 	// If dates changed, re-validate availability for all existing items.
 	// Compared via .Time.Equal() rather than struct !=: pgtype.Date embeds
@@ -720,6 +729,10 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Only downgrade the booking once every validation has passed: a rejected
+	// edit (bad dates, unavailable items) must leave the status untouched.
+	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
+
 	updated, err := h.Q.UpdateBooking(r.Context(), params)
 	if err != nil {
 		slog.Error("failed to update booking", "error", err)
@@ -782,7 +795,6 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return
 	}
-	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
 	var req struct {
 		CommercialName string `json:"commercial_name"`
@@ -823,6 +835,10 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		WriteErrorWithParams(w, http.StatusConflict, "insufficient_availability", map[string]string{"available": fmt.Sprintf("%d", len(matching)), "requested": fmt.Sprintf("%d", req.Quantity)})
 		return
 	}
+
+	// Only downgrade the booking once the request is valid and the items are
+	// actually available: a failed add must leave the status untouched.
+	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
 	var added []db.BookingItem
 	for i := range req.Quantity {
@@ -888,7 +904,6 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return
 	}
-	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
 	items, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
@@ -898,12 +913,22 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var removedName string
+	found := false
 	for _, item := range items {
 		if item.ID == itemID {
 			removedName = item.CommonName
+			found = true
 			break
 		}
 	}
+	if !found {
+		WriteError(w, http.StatusNotFound, "item not found")
+		return
+	}
+
+	// Only downgrade the booking once the item is known to exist and belong to
+	// this booking: a 404 must leave the status untouched.
+	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
 	err = h.Q.RemoveBookingItem(r.Context(), db.RemoveBookingItemParams{
 		ID: itemID, GroupID: claims.GroupID, BookingID: bookingID,
