@@ -2,6 +2,7 @@
 	import { createApiClient, type BookingEvent } from '#lib/api/client.ts';
 	import UserBadge from '#lib/components/UserBadge.svelte';
 	import * as m from '#lib/paraglide/messages.js';
+	import { msg } from '#lib/msg.ts';
 	import { translateError } from '#lib/errors.ts';
 
 	interface Props {
@@ -51,13 +52,13 @@
 
 {#if events.length > 0}
 	<div class="border rounded mb-3 divide-y">
-		{#each events as event}
+		{#each events as event (event.id)}
 			<div class="px-4 py-2 text-sm {event.event_type === 'rejected' ? 'bg-red-50' : event.event_type === 'approved' ? 'bg-green-50' : 'bg-neutral-50'}">
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500 mb-0.5">
 					<UserBadge userId={event.actor_id} name={event.actor_name} picture={event.actor_picture} contextBookingId={bookingId} size={18} />
 					{#if event.event_type !== 'items_changed'}
 						<span>
-							{({'submitted': m.page_booking_event_submitted(), 'approved': m.page_booking_event_approved(), 'rejected': m.page_booking_event_rejected(), 'cancelled': m.page_booking_event_cancelled(), 'note': m.page_booking_event_commented()} as Record<string,string>)[event.event_type] ?? event.event_type}
+							{msg(`page_booking_event_${event.event_type}`) ?? event.event_type}
 						</span>
 					{/if}
 					<span>{new Date(event.created_at).toLocaleDateString('sv', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>

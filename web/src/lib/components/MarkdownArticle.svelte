@@ -6,7 +6,8 @@
 	// Sanitize here, not at each caller, so every consumer of this component
 	// is covered regardless of whether its markdown source is a developer-
 	// controlled file (today) or user/DB-editable content (planned).
-	let safeHtml = $derived(DOMPurify.sanitize(html));
+	// `id` keeps heading anchors intact for in-document table-of-contents links.
+	let safeHtml = $derived(DOMPurify.sanitize(html, { ADD_ATTR: ['id'] }));
 </script>
 
 <article class="prose-doc">
@@ -14,6 +15,13 @@
 </article>
 
 <style>
+	/* Keep anchored headings clear of the sticky top bar. */
+	.prose-doc :global(h1),
+	.prose-doc :global(h2),
+	.prose-doc :global(h3) {
+		scroll-margin-top: 5rem;
+	}
+
 	.prose-doc :global(h1) {
 		font-size: 1.5rem;
 		font-weight: 700;

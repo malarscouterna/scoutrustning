@@ -7,10 +7,18 @@
 		name: string;
 		picture?: string | null;
 		contextBookingId?: string;
+		contextIssueId?: string;
 		size?: number;
 	}
 
-	let { userId, name, picture = null, contextBookingId, size = 24 }: Props = $props();
+	let {
+		userId,
+		name,
+		picture = null,
+		contextBookingId,
+		contextIssueId,
+		size = 24
+	}: Props = $props();
 
 	let open = $state(false);
 </script>
@@ -24,4 +32,4 @@
 	<span class="text-sm">{name}</span>
 </button>
 
-<UserInfoCard bind:open {userId} {contextBookingId} />
+<UserInfoCard bind:open {userId} {contextBookingId} {contextIssueId} />

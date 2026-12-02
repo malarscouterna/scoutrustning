@@ -147,6 +147,9 @@
 	let displayStatus = $derived(displayBookingStatus(booking, allPickedUp));
 	let printStatusLabel = $derived(msg(`booking_status_${displayStatus}`) ?? displayStatus);
 	let dateLocale = $derived(data.user?.language === 'en' ? 'en-GB' : 'sv-SE');
+	let blockedDateFormatter = $derived(
+		new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeZone: 'Europe/Stockholm' })
+	);
 	let anyReturnStarted = $derived(items.some((i) => i.return_status && i.return_status !== 'pending'));
 
 	let pickupMode = $state(false);
@@ -468,6 +471,9 @@
 						<div class="flex items-center gap-2 flex-wrap">
 							<span>{m.page_booking_blocked_item_row({ name: blocked.common_name || blocked.commercial_name })}</span>
 							<UserBadge userId={blocked.holder_user_id} name={blocked.holder_name ?? ''} picture={blocked.holder_picture} contextBookingId={blocked.holder_booking_id} size={18} />
+							{#if blocked.expected_return_date}
+								<span>{m.page_booking_blocked_expected_return({ date: blockedDateFormatter.format(new Date(blocked.expected_return_date)) })}</span>
+							{/if}
 						</div>
 					{/each}
 				</div>

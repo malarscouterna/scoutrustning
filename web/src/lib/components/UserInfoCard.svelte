@@ -11,9 +11,10 @@
 		userId: string;
 		open: boolean;
 		contextBookingId?: string;
+		contextIssueId?: string;
 	}
 
-	let { userId, open = $bindable(), contextBookingId }: Props = $props();
+	let { userId, open = $bindable(), contextBookingId, contextIssueId }: Props = $props();
 
 	const api = createApiClient();
 
@@ -132,7 +133,7 @@
 								<ul
 									class="absolute z-20 mt-1 bg-white border rounded-lg shadow-lg min-w-48 py-1"
 								>
-									{#each groups as group}
+									{#each groups as group (group.id)}
 										<li>
 											<button
 												type="button"
@@ -175,7 +176,7 @@
 						<p class="text-sm text-neutral-500">{m.user_info_card_no_teams()}</p>
 					{:else}
 						<ul class="space-y-1">
-							{#each info.teams as team}
+							{#each info.teams as team (team.id)}
 								<li
 									class="text-sm flex items-center justify-between gap-2 rounded px-2 py-1 {team.id === highlightedTeamId ? 'bg-blue-50 font-medium' : ''}"
 								>
@@ -193,7 +194,7 @@
 						<p class="text-sm text-neutral-500">{m.user_info_card_no_open_bookings()}</p>
 					{:else}
 						<ul class="space-y-2">
-							{#each visibleBookings as booking}
+							{#each visibleBookings as booking (booking.id)}
 								{@render bookingRow(booking)}
 							{/each}
 						</ul>
@@ -204,7 +205,7 @@
 					<div>
 						<p class="text-xs font-medium text-amber-700 mb-1">{m.user_info_card_manager_only_heading()}</p>
 						<ul class="space-y-2">
-							{#each managerOnlyBookings as booking}
+							{#each managerOnlyBookings as booking (booking.id)}
 								{@render bookingRow(booking)}
 							{/each}
 						</ul>
@@ -217,8 +218,8 @@
 						<p class="text-sm text-neutral-500">{m.user_info_card_no_issues()}</p>
 					{:else}
 						<ul class="space-y-1">
-							{#each info.issues as issue}
-								<li class="text-sm">
+							{#each info.issues as issue (issue.id)}
+								<li class="text-sm rounded {issue.id === contextIssueId ? 'bg-blue-50 font-medium' : ''}">
 									<a href={`/issues/${issue.id}`} class="text-blue-700 hover:underline">{issue.title}</a>
 									<span class="text-neutral-500 text-xs">({msg('issue_status_' + issue.status)})</span>
 								</li>
