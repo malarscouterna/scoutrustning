@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import * as m from '#lib/paraglide/messages.js';
+	import PublicLanguageSwitcher from '#lib/components/PublicLanguageSwitcher.svelte';
 
 	let { data } = $props();
 	const callbackUrl = $derived(page.url.searchParams.get('callbackUrl') || '/');
@@ -155,5 +156,7 @@
 				>github.com/malarscouterna/scoutrustning</a>
 			</p>
 		</div>
+
+		<PublicLanguageSwitcher />
 	</div>
 </div>

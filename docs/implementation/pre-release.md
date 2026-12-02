@@ -33,7 +33,7 @@ Full plan, rationale, and implementation notes in `docs/implementation/scout-gro
 - [x] `/join` group signup form + admin/applicant email notifications
 - [x] Group switching (multi-group users, active-group cookie, `/api/v0/me` returning all groups)
 - [x] Account removal (self-service, in-place scrub rather than orphan - see below)
-- [ ] Deferred UX polish (explicitly not done yet, tracked in `docs/implementation/scout-group-signup.md`): logged-out language switcher on the three public pages
+- [x] Logged-out language switcher on the three public pages (`PublicLanguageSwitcher.svelte`, cookie-only, no new i18n keys)
 
 All five phases of `docs/implementation/scout-group-signup.md` are now complete.
 
@@ -370,7 +370,7 @@ Proposed commit sequence. Each item is a self-contained PR.
 17. ~~`feat(web): CSV export (inventory/status report)`~~ - Done: client-side on the browse page, one row per physical article, localized headers (not import-compatible). Remaining: `feat(web,api): import-compatible CSV export` - server-side in `/settings`, canonical English headers matching the import contract, quantity-tracked groups collapsed to one row with `count=N`, archived articles excluded. See Phase 2 remaining section above.
 18. `feat(web): print-friendly booking fetch list` - `@media print`, grouped by location, on booking detail. See Phase 2 remaining section above.
 19. ~~`docs: separate internal planning docs from user-facing docs`~~ - Done. See Repo hygiene section above.
-20. `feat(web): logged-out language switcher on public pages` - Deferred UX polish noted in Multi-group support section above (`/welcome`, `/gdpr`, `/join`).
+20. ~~`feat(web): logged-out language switcher on public pages`~~ - Done as `PublicLanguageSwitcher.svelte`, used on `/welcome`, `/gdpr`, `/join`.
 21. ~~`chore: dependency freshness audit`~~ - Done. See Dependency freshness section above.
 22. `docs: update guide.md for booking flow redesign, auto-archive, copy, personal/collaborative bookings, user info card, delayed-return swaps` - See User guide updates section above.
 23. `feat(web,api): system-admin and equipment-manager contact surfaces` - Scope `ADMIN_EMAIL` display to `/join` + manager-only settings view; add a group-manager contact list for regular members. Needs a short design pass first - see Contact / admin-email scoping section above.
