@@ -437,10 +437,12 @@ List bookings visible to the current user. Leaders see their own bookings, booki
 
 Shared bookings are included in the list and are not distinguished from own bookings - there is no share flag or share count in the response.
 
+Access errors are deliberate: a booking ID from another tenant returns `404`, while a booking in the caller's tenant that they cannot access returns `403`. This intentionally hides the existence of other tenants' bookings.
+
 **Response** `200`
 
 ### `POST /api/v1/bookings`
-Create a draft booking. When `used_by_team_id` is set, the user must be a member of that team (name must appear in their token claims). Equipment managers are exempt from this check.
+Create a draft booking. When `used_by_team_id` is set, the user must be a member of that team (the team ID must appear in their token claims); a personal booking (no team) needs the group's personal-booking permission. Equipment managers are exempt from both checks.
 
 **Body**
 ```json
@@ -500,6 +502,8 @@ Get booking with its items (including article details) and shares. Access: creat
 Update a booking. Allowed on draft, submitted, approved, confirmed, and rejected bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
 
 All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409.
+
+Changing ownership - `used_by_team_id`, `used_by_external`, or `used_by_external_contact` - needs the manage set (creator, primary-team member, or equipment manager); an `edit` share cannot move the booking to another team or person. An `edit` share may still send these fields unchanged (the edit form always submits the unit on save), and the new owner must also satisfy the create rules.
 
 **Body**
 ```json
@@ -614,9 +618,9 @@ Cancel a booking. Drafts are deleted entirely (returns 204). Other bookings tran
 **Response** `200` | `204` | `400` | `403` | `404`
 
 ### `POST /api/v1/bookings/{id}/copy`
-Create a new draft booking with the same team, title, and items as the source. Dates are set to today + 7 days as placeholders. Items that no longer exist are silently skipped. Requires view access to the source booking.
+Create a new draft booking with the same team, title, and items as the source. Dates are set to today + 7 days as placeholders. Items that no longer exist are silently skipped. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team, or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.
 
-**Response** `201`
+**Response** `201` | `400` | `403` | `404`
 ```json
 {
   "booking": { ... },
@@ -1283,9 +1287,11 @@ when unset. Never returned to regular members.
 Returns the platform/system admin address for the public `/join` page, so an
 applicant knows who to contact about the service itself. Mounted on the
 `AllowUnmapped` router like `POST /join`, so a ScoutID login is still required,
-but no registered group membership is.
+but no registered group membership is. Only applicants with no registered group
+may read it: a mapped member already has their own group's contacts
+(`GET /group-settings/contacts`) and gets `403`.
 
-**Response** `200`
+**Response** `200` | `403` (caller already belongs to a registered group)
 ```json
 {"admin_email": "admin@example.com"}
 ```

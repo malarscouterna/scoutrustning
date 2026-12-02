@@ -283,7 +283,7 @@ Helper methods:
 - `claims.IsManager()` → `claims.MaxAccess == "manager"`
 - `claims.CanBook()` → `claims.MaxAccess >= "book"` (using level ordering)
 - `claims.AccessForTeam(teamID)` → returns the access level for a specific team
-- `claims.TeamNames()` → returns team names (for booking visibility queries)
+- `claims.TeamIDs()` → returns team IDs (for booking visibility, share and primary-team queries)
 
 ### Auth middleware changes
 

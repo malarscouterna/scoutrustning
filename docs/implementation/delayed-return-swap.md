@@ -9,7 +9,7 @@ When an item is still `picked_up` past its booking's `end_date`, and another boo
 **Scope expanded 2026-07-08** beyond the original "still out past end_date" case to cover every way a waiting booking's exact assigned unit can stop being available to it:
 - The unit is still `picked_up` (delayed/overdue) - the original case above.
 - The unit comes back reported broken (`reported_usable`/`reported_unusable`) or `missing` at return time - the article's own condition changes, which can affect a *different* booking that's already holding that same `article_id` for a future date.
-- A booking's own dates change (via `Update`, including the copy modal's follow-up `PATCH`) and the exact item it holds isn't available for the new range - today this hard-409s; it should silently swap first.
+- A booking's own dates change (via `Update`, including the copy modal's follow-up `PUT /bookings/{id}`) and the exact item it holds isn't available for the new range - today this hard-409s; it should silently swap first.
 
 All three reduce to the same underlying operation (find an equivalent available unit, substitute it, else fall back to a conflict/notification) via the one shared helper described in decision 3.
 
@@ -31,7 +31,7 @@ All three reduce to the same underlying operation (find an equivalent available 
 3. **Shared swap-resolution helper, used by every trigger below - including `Update`'s general conflict path, not just Copy.** The user shouldn't care which physical unit they're assigned, only that they have one. One operation (`FindEquivalentAvailableArticle` + swap), several callers, all part of this same commit:
    - Delayed/overdue items (mark-as-delayed + nightly job) - the original case.
    - Return-time condition changes (`reported_usable`/`reported_unusable`/`missing` - decision 6).
-   - `Update`'s conflict path generally (decision 7) - covers both a normal user editing dates on an existing booking *and* the copy modal's follow-up `PATCH` (item 10), since both go through the same handler. Only surface the hard 409 if no equivalent unit exists.
+   - `Update`'s conflict path generally (decision 7) - covers both a normal user editing dates on an existing booking *and* the copy modal's follow-up `PUT /bookings/{id}` (item 10), since both go through the same handler. Only surface the hard 409 if no equivalent unit exists.
 
 6. **Condition-change triggers (`reported_usable`/`reported_unusable`/`missing`). Written.**
    - `reported_usable` (damaged but still bookable - article status stays in the available set): **opportunistic upgrade only**. If a fully-`ok` equivalent unit is available for the waiting booking, swap it in; otherwise leave the still-usable unit assigned. Never notifies - nothing is actually blocked, since a `reported_usable` article remains bookable. Implemented via a new `upgradeOnly bool` param on `ResolveBlockedItemsForArticle`, which restricts `FindReplacementArticle`'s status filter to `['ok']` instead of `['ok', 'reported_usable']` (that query's status list is now a parameter, `@statuses::text[]`, rather than hardcoded - the archive-conflict caller in `articles.go` passes the normal two-status list unchanged).
@@ -100,4 +100,4 @@ New endpoint: `GET /bookings/{id}/items/{itemId}/delay-preview?expected_return_d
 
 - Swap resolution only ever considers the *exact same* `commercial_name` + `location_id` - no cross-location substitution, matching how every other availability query in the codebase already groups articles.
 - If more than one waiting booking somehow holds the same affected article (shouldn't happen given availability checks, but not schema-enforced), only the earliest by `start_date` is resolved per pass; the next nightly tick will catch any that remain unresolved for the delayed/overdue/condition-change triggers. `Update`'s own conflict path doesn't have this ambiguity - it only ever concerns the one booking being edited.
-- Item 10's copy flow needs **no special-casing at all** now that `Update`'s conflict path swaps universally (decision 7) - `Copy`'s follow-up `PATCH` already goes through `Update`, so it gets this for free.
+- Item 10's copy flow needs **no special-casing at all** now that `Update`'s conflict path swaps universally (decision 7) - `Copy`'s follow-up `PUT /bookings/{id}` already goes through `Update`, so it gets this for free.

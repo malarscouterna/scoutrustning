@@ -44,14 +44,14 @@ booking_shares (
   cross-group share structurally impossible.
 - A share is **either** a user **or** a team, never both. The XOR check
   enforces that.
-- **Team shares are resolved by team name against the caller's JWT**, not by
-  team id stored anywhere on the user. `GetBookingSharePermission` matches
-  `bs.team_id` against `teams.name = ANY(@team_names)`, where the names come
-  from the JWT claims. This means that when someone leaves a team, their shared
-  access disappears automatically on the next request - there is no membership
-  cache or backfill to keep in sync. It also means a team rename changes who
-  resolves to the share row, which is the desired behavior (the row refers to
-  the team, not to a snapshot of its members).
+- **Team shares are resolved by team ID against the caller's JWT**, not by team
+  name. `GetBookingSharePermission` matches `bs.team_id` against
+  `@team_ids`, the UUIDs carried by the caller's team memberships. This means
+  that when someone leaves a team, their shared access disappears automatically
+  on the next request - there is no membership cache or backfill to keep in
+  sync. Renaming a team changes nothing: the share row refers to the team, and
+  resolution never relied on its display name (names are only unique per
+  group/name/type). The primary team uses the same ID-based match.
 
 ## Permissions
 
@@ -88,22 +88,19 @@ does not elevate the recipient's own access level, and it does not let a
 `view`-level user approve or pick up something their own team could not. The
 booking can do exactly what the owner could do.
 
-## Approval-resolution correction
+## Approval resolution
 
-`resolveBookingAccess` currently resolves the booking's effective access with
-`claims.AccessForTeam(booking.used_by_team_id)` and falls back to `AccessBook`.
-That is wrong once shares exist: someone with an `edit` share from another team
-would be resolved as `book`-level even when the primary team is `trusted`,
-because `AccessForTeam` looks at the *caller's* team, not the booking's primary
-team.
-
-Fix it by looking up the primary team's stored `teams.access_level` from the
-database instead. This has two effects:
+`resolveBookingAccess` resolves the booking's effective access from the primary
+team's stored `teams.access_level`, looked up by team ID, and falls back to
+`AccessBook` for personal bookings. It never uses the *caller's* own team: an
+`edit` share holder from a `book`-level team editing a `trusted` team's booking
+gets `trusted` treatment, because the approval basis is the team that will use
+the equipment.
 
 1. Shared bookings resolve the approval/access level from the team that owns the
    booking, regardless of who is editing it.
-2. It also fixes manager-created bookings on behalf of a non-trusted team, which
-   currently inherit the manager's own access instead of the target team's.
+2. Manager-created bookings on behalf of a non-trusted team get that team's
+   access level instead of inheriting the manager's own.
 
 The fallback when the booking has no primary team (a personal booking) stays
 `AccessBook`, and personal-booking approval rules already force manager
