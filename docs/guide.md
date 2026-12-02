@@ -7,7 +7,7 @@ Välkommen till Scoutrustning, bokningssystemet där du bokar utrustning från d
 Längst upp på alla sidor finns en menyrad med logotypen till vänster och länkarna **Hem** och **Bokningar** till höger.
 
 - **Hem** - startsidan med dina bokningar, ärenden och genvägar till vanliga åtgärder.
-- **Bokningar** - din bokningslista med alla aktiva och avslutade bokningar.
+- **Bokningar** - din bokningslista med alla aktiva och avslutade bokningar, inklusive bokningar du deltar i.
 
 ---
 
@@ -18,16 +18,21 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Bläddra utrustning](#bläddra-utrustning)
   - [Bilder](#bilder)
   - [Boka utrustning](#boka-utrustning)
+  - [Deltagare i en bokning](#deltagare-i-en-bokning)
+  - [Profilkort för personer](#profilkort-för-personer)
   - [Hur tilldelning fungerar](#hur-tilldelning-fungerar)
   - [Godkännande](#godkännande)
   - [Hämta ut utrustning](#hämta-ut-utrustning)
+  - [Skriva ut en hämtlista](#skriva-ut-en-hämtlista)
   - [Lämna tillbaka](#lämna-tillbaka)
+  - [Försenade återlämningar](#försenade-återlämningar)
   - [Rapportera problem](#rapportera-problem)
 - [Del 2: För utrustningsansvariga](#del-2-för-utrustningsansvariga)
   - [Godkänna bokningar](#godkänna-bokningar)
   - [Hantera ärenden](#hantera-ärenden)
   - [Artikelstatus](#artikelstatus)
   - [Hantera bilder](#hantera-bilder)
+  - [Exportera och importera artiklar (CSV)](#exportera-och-importera-artiklar-csv)
 - [Del 3: Notifieringar](#del-3-notifieringar)
   - [E-postadress för notiser](#e-postadress-för-notiser)
   - [Personliga notiser](#personliga-notiser)
@@ -87,7 +92,7 @@ På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Dä
 ### Boka utrustning
 
 1. Klicka **Boka utrustning** på startsidan.
-2. Välj start- och slutdatum, vem bokningen gäller (din avdelning eller personlig), och lägg till en anteckning om du vill.
+2. Välj start- och slutdatum, vem bokningen gäller (din avdelning eller roll, eller personlig), och skriv en **titel** som beskriver vad bokningen gäller, till exempel "Hajk med Yggdrasil". Titeln krävs för att du ska kunna skapa och skicka bokningen.
 3. Klicka **Skapa bokning** - bokningen sparas som ett utkast och du skickas vidare till utrustningssidan.
 4. Du ser nu vad som finns ledigt under dina datum. Lägg till utrustning med **+**-knappen bredvid varje grupp.
 5. Varukorgsikonen (shopping bag-symbol) längst ner till höger visar hur många artiklar du lagt till. Tryck på den för att se innehållet, justera antal, eller skicka direkt.
@@ -96,11 +101,66 @@ På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Dä
 **Bra att veta:**
 
 - Bokningen sparas som ett utkast medan du lägger till utrustning. Du kan lämna och komma tillbaka - utkastet finns kvar på startsidan.
+- Ett utkast som inte skickas in i tid arkiveras automatiskt. Se avsnittet Automatisk arkivering nedan.
 - Du kan ha flera utkast igång samtidigt. Startsidan visar alla - klicka på ett för att aktivera det och fortsätta bygga.
-- Bokningen förväljer din första avdelning. Du kan ändra till en annan avdelning eller personlig bokning, även efter att bokningen är skapad.
-- Du kan bara boka för avdelningar du tillhör. Utrustningsansvariga kan boka för alla.
+- Bokningen förväljer din första avdelning eller roll. Du kan ändra till en annan avdelning eller roll, eller till en personlig bokning, även efter att bokningen är skapad.
+- Du kan bara boka för de avdelningar och roller du tillhör. Utrustningsansvariga kan boka för alla.
 - Samma produkttyp i olika förråd visas separat. Tänk på att välja rätt förråd om det spelar roll var du hämtar.
 - Om en artikel kräver godkännande visas ett märke (gult eller rött) i utrustningslistan. Se avsnittet Godkännande nedan.
+
+#### Automatisk arkivering av utkast och nekade bokningar
+
+Ett utkast som inte skickas in arkiveras automatiskt efter ett antal dagar som kåren har ställt in (standard 3 dagar). Det gäller både tomma utkast och utkast med utrustning. Så länge utkastet finns kvar är utrustningen reserverad åt dig. En nekad bokning som väntar på att skickas in igen har sin egen tidsgräns (standard 7 dagar). Utrustningsansvariga ändrar dagarna under **Kårinställningar → Automatisk arkivering**; sätter man 0 stängs automatisk arkivering av för det steget.
+
+På bokningssidan, och när du bygger bokningen, visas en nedräkning: "Arkiveras om 2d 4h" när det är mer än ett dygn kvar, annars "Arkiveras om 5h 30m". När det är mindre än ett dygn kvar blir rutan röd. Skickar du in bokningen hålls den aktiv - du kan fortfarande ändra den efteråt. Om tiden går ut avbokas bokningen automatiskt, eventuell utrustning släpps och det syns i kommentarstråden.
+
+#### Nekad bokning
+
+Om utrustningsansvarig nekar bokningen får den status **Nekad**, och en eventuell kommentar från utrustningsansvarig syns i kommentarstråden. Bokningen ligger kvar som nekad medan nedräkningen gäller. Du kan redigera bokningen, skriva en kommentar och skicka in den igen. När du börjar redigera övergår bokningen till utkast, och du måste skicka in den på nytt. Skickar du inte in den i tid arkiveras den automatiskt.
+
+#### Ändra en bokning som redan skickats in
+
+Du behöver inte dra tillbaka en bokning för att ändra den. Öppna bokningen och klicka **Redigera** - du kan ändra datum, titel, vem bokningen gäller och utrustning även när bokningen väntar på godkännande eller redan är bekräftad. Bokningen öppnas då som utkast igen och måste skickas in på nytt. Utrustningsansvarig ser den uppdaterade bokningen när den skickas in igen.
+
+Om du ändrar datum och något av de exakta exemplaren inte är ledigt byter systemet automatiskt till ett likvärdigt exemplar om det finns - annars får du en datumkonflikt att åtgärda.
+
+#### Kommentarer och händelser
+
+Kommentarstråden finns alltid på bokningssidan, även innan bokningen skickats in. Du kan skriva en kommentar medan du bygger bokningen, till exempel för att förklara något för utrustningsansvarig. I tråden visas också händelser automatiskt: inskickning, godkännande, nekande, avbokning, när föremål läggs till eller tas bort, automatisk arkivering och när systemet byter ut ett föremål. Allt visas i tidsordning.
+
+#### Kopiera en bokning
+
+Öppna bokningen och klicka **Kopiera bokning**, eller använd kopieringsikonen på bokningskortet i listan. I dialogen väljer du titel, vem bokningen gäller och nya datum innan kopian skapas - klicka **Skapa kopia**. Kopian blir ett nytt utkast med samma utrustning. Om något av föremålen inte är ledigt under de nya datumen visar dialogen ett fel och du kan välja andra datum; systemet försöker först byta till ett likvärdigt exemplar om det finns.
+
+#### Personliga bokningar
+
+En personlig bokning gäller dig som person i stället för en avdelning eller roll - till exempel för en privat aktivitet eller ett uppdrag utanför scoutverksamheten. Välj **Personlig bokning** sist bland dina egna avdelningar och roller i listan över vad bokningen gäller.
+
+- Personliga bokningar kräver alltid godkännande från utrustningsansvarig, oavsett vilka artiklar de innehåller.
+- Vem som får skapa personliga bokningar styrs av kårinställningen **Skapa personlig bokning** (standard: alla som får boka).
+- I bokningslistan visas personliga bokningar med märket **Personlig** och skaparens namn, så utrustningsansvariga kan se vems bokning det är.
+
+### Deltagare i en bokning
+
+Flera avdelningar, roller eller personer kan samarbeta i samma bokning utan att dela inloggning. Bokningens ägare behåller ansvaret; deltagare får åtkomst till bokningen.
+
+På bokningssidan finns avsnittet **Deltagare**. Ägaren, medlemmar i den bokade avdelningen eller rollen och utrustningsansvariga kan klicka **Lägg till deltagare** och välja:
+
+- **Person** - sök på namn och välj person.
+- **Team** - välj en avdelning eller roll.
+- **Roll** - **Redigerare** eller **Visare**.
+
+**Redigerare** kan ändra datum och utrustning, kommentera, skicka in bokningen och hämta ut samt lämna tillbaka. **Visare** kan bara läsa bokningen och skriva kommentarer. Ingen av rollerna kan avboka bokningen eller lägga till och ta bort deltagare - det kan bara ägaren, medlemmar i den bokade avdelningen eller rollen och utrustningsansvariga.
+
+Godkännandereglerna följer alltid bokningens avdelning eller roll, inte deltagaren. Att bli tillagd som redigerare ger alltså inte högre behörighet än den du har själv, och påverkar inte om bokningen behöver godkännas.
+
+Deltagare får ingen notis när de läggs till. Bokningar du deltar i visas i din bokningslista med märket **Deltar**, och kortet visar hur många deltagare bokningen har.
+
+### Profilkort för personer
+
+Klicka på en persons namn eller bild i en bokning - skaparen, någon som kommenterat, en deltagare eller den som har ett försenat föremål - för att öppna deras profilkort. Kortet visar namn, bild, kontakt-e-post för notiser, vilka avdelningar och roller personen tillhör samt personens andra öppna bokningar.
+
+Om du är utrustningsansvarig visas dessutom utkast och nekade bokningar i ett eget avsnitt märkt **Endast synligt för utrustningsansvariga**. Har du behörighet att hantera ärenden ser du också personens öppna ärenden.
 
 ### Hur tilldelning fungerar
 
@@ -127,11 +187,11 @@ Vissa artiklar kräver godkännande från utrustningsansvarig innan bokningen be
 - **Låg nivå**: betrodda avdelningar/roller får automatiskt godkännande. Övriga behöver godkännande från utrustningsansvarig.
 - **Hög nivå**: alla behöver godkännande, även utrustningsansvariga.
 
-Vilken nivå din avdelning har bestäms av utrustningsansvarig i inställningarna.
+Vilken nivå din avdelning eller roll har bestäms av utrustningsansvarig i inställningarna. Personliga bokningar kräver alltid godkännande från utrustningsansvarig, oavsett artiklarnas nivå. Om andra deltagare har lagts till i bokningen följer godkännandet fortfarande bokningens avdelning eller roll - inte den som råkar redigera.
 
 Om *någon* artikel i din bokning kräver godkännande, väntar hela bokningen. Du ser statusen på bokningssidan.
 
-Om bokningen nekas får du ett meddelande med anledningen. Bokningen går tillbaka till utkast så du kan ändra och skicka igen.
+Om bokningen nekas får den status **Nekad**, och en eventuell kommentar från utrustningsansvarig syns i kommentarstråden. Du kan redigera, kommentera och skicka in den igen - se avsnittet Nekad bokning ovan. Tiden innan en nekad bokning arkiveras automatiskt räknas från nekandet.
 
 **Vill du ha bekräftelse ändå?** Även om alla artiklar är fritt bokbara kan du kryssa i "Vill ha bekräftelse från ansvarig" när du skickar. Då går bokningen till godkännandekön istället för att bekräftas direkt.
 
@@ -149,9 +209,15 @@ När din bokning är bekräftad (eller godkänd) kan du starta utlämningen:
 6. Behöver du hämta fler saker? Klicka **Lägg till utrustning** för att söka och lägga till fler artiklar direkt i utlämningsläget.
 7. Om något inte finns i förrådet kan du klicka **Avsluta utlämning** när minst en artikel är hämtad. Artiklar du inte hämtat markeras "Ej hämtad", frigörs för andra bokningar och behöver inte lämnas tillbaka.
 
-Bokningen kan inte redigeras (datum, enhet, anteckningar) efter att utlämningen startats. Vill du lägga till mer utrustning skapar du en ny bokning.
+Bokningen kan inte redigeras (datum, avdelning/roll eller titel) efter att utlämningen startats. Vill du lägga till mer utrustning skapar du en ny bokning.
 
-Alla som tillhör samma avdelning kan se och hantera bokningen, det behöver inte vara samma person som skapade den. Det gäller hela flödet: se bokningsdetaljer, följa godkännandekonversationen, hämta ut, och lämna tillbaka. Det går till och med att vara inne i bokningen flera samtidigt, ifall ni står tillsammans för att hämta ut saker eller har delat upp er på olika förråd.
+Alla som tillhör samma avdelning eller roll kan se och hantera bokningen, det behöver inte vara samma person som skapade den. Det gäller hela flödet: se bokningsdetaljer, följa godkännandekonversationen, hämta ut, och lämna tillbaka. Deltagare som lagts till i bokningen har samma åtkomst enligt sin roll, se avsnittet Deltagare i en bokning. Det går till och med att vara inne i bokningen flera samtidigt, ifall ni står tillsammans för att hämta ut saker eller har delat upp er på olika förråd.
+
+### Skriva ut en hämtlista
+
+På bokningssidan kan du klicka **Skriv ut** för att få en utlämningslista. Listan grupperas per plats (förråd) och varje föremål har en kryssruta att bocka av när du hämtar det. Rubriken visar kårens namn, bokningens titel, datum, status och antal artiklar.
+
+Använd webbläsarens utskriftsdialog och välj **Spara som PDF** om du vill ha listan digitalt. Menyer, knappar och annat som inte hör till listan tas bort i utskriften.
 
 ### Lämna tillbaka
 
@@ -161,7 +227,7 @@ När det är dags att lämna tillbaka:
 2. Klicka **Påbörja återlämning** för att gå till återlämningslistan.
 3. För varje artikel, välj status:
    - **OK**: allt i sin ordning.
-   - **Försenad**: du har inte artikeln med dig just nu, men den kommer. Bokningen hålls öppen.
+   - **Försenad**: du har inte artikeln med dig just nu, men den kommer. Ange ett förväntat återlämningsdatum. Bokningen hålls öppen.
    - **Trasig**: något är sönder. Du får fylla i ett ärende direkt.
    - **Saknas**: artikeln är borta. Du får fylla i ett ärende och artikeln markeras som saknad.
 4. Klicka **Tillbaka** för att återgå till bokningsöversikten utan att avsluta bokningen.
@@ -169,12 +235,22 @@ När det är dags att lämna tillbaka:
 
 Bokningen stängs automatiskt när alla artiklar är återlämnade.
 
+### Försenade återlämningar
+
+Om ett föremål inte har kommit tillbaka när nästa bokning börjar försöker systemet lösa det automatiskt. Finns ett likvärdigt exemplar av samma produkt på samma plats ledigt byter systemet tyst ut det i den väntande bokningen, så bokaren får ett annat exemplar utan att behöva göra något. Byten visas i bokningens kommentarstråd ("Bytte automatiskt ut ..."). Detsamma gäller om ett föremål lämnas tillbaka trasigt så att det inte går att använda eller saknas och en senare bokning redan har just det exemplaret. Samma automatiska byte görs när du ändrar datum på en bokning så att det exakta exemplaret inte längre är ledigt.
+
+Finns inget likvärdigt exemplar visas i stället en varning på den väntande bokningen: **Väntar på ett föremål som inte kommit tillbaka**. Där listas vilka föremål som är blockerade och vem som har dem. Klicka på personens namn för att öppna profilkortet med kontaktuppgifter och personens öppna bokningar. Den väntande bokningens bokare får också en notis.
+
+Om ingen har markerat föremålet som försenat väntar systemet ungefär två dygn innan det byter ut det, så att en bokning som bara är lite sen inte påverkas i onödan. Markerar du själv ett föremål som **Försenad** vid återlämning och anger ett förväntat återlämningsdatum görs bytet direkt. Då ser du också om någon annan bokning väntar på föremålet.
+
 ### Rapportera problem
 
 Ser du att något är trasigt eller saknas? Du kan rapportera problem på vilken artikel som helst, när som helst, även om den är utlånad till någon annan.
 
 1. Gå till **Utrustning**, hitta artikeln och klicka **Rapportera**.
-2. Beskriv problemet och välj om artikeln fortfarande är användbar eller inte.
+2. Beskriv problemet, välj om artikeln fortfarande är användbar eller inte, och bifoga gärna bilder som visar felet.
+
+Du kan också bifoga bilder när du kommenterar ett ärende.
 
 Utrustningsansvariga ser alla rapporterade problem under **Ärenden**.
 
@@ -189,7 +265,7 @@ Som utrustningsansvarig har du tillgång till allt ovan, plus extra funktioner f
 Bokningar som väntar på godkännande visas direkt på **startsidan** (om det finns några). Du ser dem också under **Bokningar** med ett filter för "Väntar på godkännande". Klicka på en bokning för att se detaljerna.
 
 - **Godkänn**: bokningen bekräftas och bokaren meddelas.
-- **Neka**: bokningen går tillbaka till utkast. Skriv gärna en kommentar så bokaren vet varför.
+- **Neka**: bokningen får status **Nekad** och ligger kvar medan nedräkningen till automatisk arkivering gäller. Bokaren kan redigera, kommentera och skicka in den igen. Skriv gärna en kommentar så bokaren vet varför.
 
 Du kan också skriva kommentarer i bokningens konversationstråd utan att godkänna eller neka, till exempel för att ställa en fråga.
 
@@ -257,15 +333,47 @@ Som utrustningsansvarig kan du hantera bilder för alla artikelgrupper:
 
 Vem som får ladda upp bilder styrs av inställningen "Vem kan ladda upp bilder?" under Kårinställningar.
 
-### Importera artiklar (CSV)
+### Exportera och importera artiklar (CSV)
 
-Under **Kårinställningar → Importera artiklar** kan du ladda upp en CSV-fil för att skapa flera artiklar på en gång. Filen ska vara **kommaseparerad** (inte semikolon) med en rubrikrad - standardformatet när du exporterar som CSV från t.ex. Excel eller Google Sheets. Om du redigerar filen för hand i en textredigerare: text som innehåller kommatecken (t.ex. i `description`) måste omges av citattecken (`"..."`), annars tolkas kommatecknet som en kolumngräns - spreadsheet-program gör detta automatiskt vid export. Varje rad skapar en ny artikel - importen känner **inte** igen befintliga artiklar, så att importera samma fil två gånger skapar dubbletter (ingen automatisk dubblettdetektering ännu). Endast kolumnen `common_name` krävs; rader utan den hoppas över tyst.
+*(Kräver utrustningsansvarig)*
+
+Under **Kårinställningar → Exportera och importera artiklar (CSV)** kan du ta ut hela inventariet som en fil, redigera den och importera tillbaka den.
+
+#### Exportera CSV
+
+Klicka **Exportera CSV** för att ladda ner en fil som går att importera tillbaka. Filen:
+
+- använder de engelska kolumnnamnen i tabellen nedan,
+- innehåller en rad per individuellt spårad artikel,
+- slår ihop antalsspårade grupper till en rad med `count` lika med antalet föremål,
+- utesluter arkiverade artiklar och innehåller inte status (status kan inte sättas via import),
+- har `individually_tracked` satt till `true` eller `false`.
+
+Filen sparas som UTF-8 med BOM så att den öppnas rätt i Excel.
+
+Den här exporten är gjord för att kunna redigeras och importeras tillbaka. **Exportera CSV** längst ner på **Utrustning** är i stället en inventarierapport med status, bokning och svenska rubriker, och kan inte importeras tillbaka.
+
+#### Importera CSV
+
+1. Välj fil och klicka **Förhandsgranska**. Ingenting skrivs ännu - du får först se vad importen skulle göra.
+2. Sammanfattningen visar antal rader och hur många som är nya artiklar, dubbletter respektive fel.
+3. Dubbletter matchas på `common_name` + `location` och är förvalda att **Hoppa över**. För varje dubblett, eller för alla på en gång under **Åtgärd för alla dubbletter**, väljer du:
+   - **Hoppa över** - den befintliga artikeln lämnas orörd.
+   - **Uppdatera** - fälten från filen skrivs över på den befintliga artikeln eller gruppen. Status ändras aldrig, och antalet minskas aldrig. Innehåller filen fler exemplar än gruppen har läggs skillnaden till som nya enheter.
+   - **Skapa ny** - en ny artikel eller grupp skapas trots att det finns en matchning.
+   För dubbletter visas också vilka fält som skiljer sig, och för antalsrader hur många som finns respektive står i filen.
+4. Rader med fel kan inte importeras. Rätta filen och ladda upp den igen. Vanligaste felet är att `common_name` saknas; fel i citattecken eller kolumnantal rapporteras också per rad.
+5. Klicka på importknappen, till exempel **Importera 12 nya artiklar, 2 uppdaterade, 3 överhoppade**, för att genomföra allt i ett svep. Efteråt visas hur många artiklar som skapades, uppdaterades och lades till som nya enheter.
+
+Platser, kategorier och produktnamn (`commercial_name`) skapas automatiskt om de inte finns. Rader utan `common_name` blir fel i förhandsgranskningen i stället för att hoppas över tyst.
+
+Filen ska vara **kommaseparerad** (inte semikolon) med en rubrikrad - standardformatet när du exporterar som CSV från t.ex. Excel eller Google Sheets. Text som innehåller kommatecken (t.ex. i `description`) måste omges av citattecken (`"..."`) om du redigerar filen för hand.
 
 | Kolumn | Krävs | Beskrivning |
 |---|---|---|
 | `commercial_name` | Nej | Produktnamn (t.ex. "Stormkök"), grupperar artiklar i bläddra-vyn |
 | `common_name` | Ja | Namn på den enskilda artikeln (t.ex. "Stormkök 1") |
-| `count` | Nej | Om satt till mer än 1 skapas så många styckräknade kopior istället för en styckspårad artikel |
+| `count` | Nej | Om satt till mer än 1 skapas så många exemplar. Används tillsammans med `individually_tracked` för att avgöra om de spåras individuellt eller som antal |
 | `description` | Nej | Fri text, visas för alla som bokar |
 | `instructions` | Nej | Fri text, t.ex. skötsel- eller uppsättningsanvisningar |
 | `manager_notes` | Nej | Fri text, syns bara för utrustningsansvariga |
@@ -273,10 +381,11 @@ Under **Kårinställningar → Importera artiklar** kan du ladda upp en CSV-fil 
 | `place` | Nej | Frivillig fri text för mer specifik placering inom platsen (t.ex. "Köksrummet, Hylla 1"). Syns vid uthämtning, går inte att filtrera på |
 | `tags` | Nej | Mappas till kategori. Skapas automatiskt om den inte finns. Standard är "Övrigt" om tom |
 | `requires_approval` | Nej | `none` (standard), `low` eller `high` - styr om bokning av artikeln kräver godkännande |
+| `individually_tracked` | Nej | `true` eller `false` - om varje exemplar spåras individuellt. Om kolumnen saknas avgörs det av `count` (mer än 1 blir antalsspårat) |
 
-Se ett komplett exempel med alla kolumner ifyllda: [`import-example.csv`](https://github.com/malarscouterna/scoutrustning/blob/main/docs/import-example.csv) på GitHub.
+Se ett exempel med kolumnerna ifyllda: [`import-example.csv`](https://github.com/malarscouterna/scoutrustning/blob/main/docs/import-example.csv) på GitHub.
 
-Äldre exportformat med separata kolumner `plats`, `rum` och `lage` istället för `place` stöds fortfarande - de slås automatiskt ihop till en enda platsbeskrivning (samma resultat som att fylla i `place` direkt). Använd `place` för nya filer.
+Äldre exportformat med separata kolumner `plats`, `rum` och `lage` istället för `place` stöds fortfarande - de slås automatiskt ihop till en enda platsbeskrivning (samma resultat som att fylla i `place` direkt). Även de gamla kolumnnamnen `title` och `titelgrupp` fungerar. Använd de engelska namnen för nya filer.
 
 ---
 
@@ -368,7 +477,5 @@ När Google Chat är anslutet kan du under **Avdelningskopplingar** länka varje
 Funktioner som planeras men inte är byggda ännu:
 
 - Paket: färdiga utrustningsset för vanliga scenarier (t.ex. "hajk för 8 utmanare")
-- Artikelbilder vid felrapportering (med nedladdning som JPEG)
-- Inventariehantering i appen (skapa/redigera artiklar, bulk-åtgärder, CSV-import/-export)
-- Utskriftsvänlig hämtlista
+- Inventariehantering i appen: bulk-åtgärder på utrustningssidan (statusbyte, flytt mellan platser, arkivering) och redigering av enskilda exemplar i antalsspårade grupper
 - Statistik och rapporter (utlåningshistorik per artikel, person, förråd)
