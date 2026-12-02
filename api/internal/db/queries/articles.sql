@@ -330,6 +330,88 @@ UPDATE articles SET
     updated_at = now()
 WHERE id = @id AND group_id = @group_id;
 
+-- name: ListArticlesForExport :many
+-- Returns every non-archived article in the group with the fields the CSV
+-- import contract understands, ordered so the exporter can collapse
+-- contiguous quantity-tracked groups (same location + commercial_name +
+-- common_name).
+SELECT
+    a.commercial_name,
+    a.common_name,
+    a.description,
+    a.instructions,
+    a.manager_notes,
+    a.place,
+    a.approval_level,
+    a.individually_tracked,
+    l.name AS location_name,
+    c.name AS category_name
+FROM articles a
+JOIN locations l ON a.location_id = l.id
+JOIN categories c ON a.category_id = c.id
+WHERE a.group_id = @group_id
+    AND a.status != 'archived'
+ORDER BY l.name, a.commercial_name, a.common_name, a.created_at;
+
+-- name: FindArticleImportMatch :one
+-- Finds the representative (oldest) non-archived article for the CSV import
+-- duplicate key: common_name + location name. Common_name is intentionally not
+-- compared case-insensitively; the importer compares trimmed values exactly.
+SELECT a.*,
+    l.name AS location_name,
+    c.name AS category_name
+FROM articles a
+JOIN locations l ON a.location_id = l.id
+JOIN categories c ON a.category_id = c.id
+WHERE a.group_id = @group_id
+    AND a.common_name = @common_name
+    AND l.name = @location_name
+    AND a.status != 'archived'
+ORDER BY a.created_at
+LIMIT 1;
+
+-- name: CountMatchedArticles :one
+-- Counts non-archived articles matching the CSV import duplicate key.
+SELECT COUNT(*) AS count
+FROM articles a
+JOIN locations l ON a.location_id = l.id
+WHERE a.group_id = @group_id
+    AND a.common_name = @common_name
+    AND l.name = @location_name
+    AND a.status != 'archived';
+
+-- name: UpdateArticleImportFields :one
+-- Applies the importable fields from a CSV row to a single article. Never
+-- touches status, count (the number of rows in a group), or common_name.
+UPDATE articles SET
+    commercial_name = @commercial_name,
+    description = @description,
+    instructions = @instructions,
+    manager_notes = @manager_notes,
+    place = @place,
+    category_id = @category_id,
+    approval_level = @approval_level,
+    updated_at = now()
+WHERE id = @id AND group_id = @group_id
+RETURNING *;
+
+-- name: UpdateArticleGroupImportFields :execrows
+-- Applies the importable fields from a CSV row to every non-archived article
+-- in a quantity-tracked group (same common_name + location).
+UPDATE articles SET
+    commercial_name = @commercial_name,
+    description = @description,
+    instructions = @instructions,
+    manager_notes = @manager_notes,
+    place = @place,
+    category_id = @category_id,
+    approval_level = @approval_level,
+    updated_at = now()
+WHERE group_id = @group_id
+    AND common_name = @common_name
+    AND location_id = @location_id
+    AND status != 'archived';
+
 -- name: UpdateArticleGroupImageIds :execrows
 -- Sets image_ids for all articles matching commercial_name + location_id in a group.
 UPDATE articles SET image_ids = @image_ids, updated_at = now()

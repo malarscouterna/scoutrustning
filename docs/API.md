@@ -164,10 +164,144 @@ Run the checker now, oldest-checked links first (max 200).
 `truncated` is true when the run hit its deadline or the group has more links
 than the per-run limit.
 
-### 🔒 `POST /api/v0/articles/import`
-Import articles from CSV. Multipart form upload with field name `file`.
+### 🔒 `GET /api/v0/articles/export.csv`
+Import-compatible CSV export for every non-archived article. Manager only
+(article edit permission). `Content-Type: text/csv; charset=utf-8`, UTF-8 BOM,
+`Content-Disposition: attachment; filename="articles-export.csv"`.
 
-Auto-creates categories and locations that don't exist. See `docs/import-example.csv` for the expected format.
+Columns (canonical import contract):
+
+```
+commercial_name,common_name,count,description,instructions,manager_notes,location,place,tags,requires_approval,individually_tracked
+```
+
+- `tags` is the article's category name (`requires_approval` is the raw
+  approval level: `none`, `low`, or `high`).
+- Individually-tracked articles get one row each with `count=1` and
+  `individually_tracked=true`.
+- Quantity-tracked articles collapse to one row per `commercial_name` +
+  `location` + `common_name` with `count` = number of non-archived units and
+  `individually_tracked=false`. Distinct quantity sets that share a product and
+  location but use different `common_name`s therefore stay separate rows. A
+  singleton quantity group exports `count=1` + `individually_tracked=false` so
+  it re-imports as quantity-tracked.
+- Mixed groups emit the individually-tracked articles as their own rows plus
+  one aggregate row per quantity-tracked `common_name` subgroup.
+- Archived articles are excluded; `status` is not exported.
+
+**Response** `200` (CSV stream) | `403`
+
+### 🔒 `POST /api/v0/articles/import/preview`
+Parse a CSV upload (multipart field `file`) and classify each row without
+writing anything. Manager only. Locations/categories are resolved but never
+created.
+
+**Response** `200`
+```json
+{
+  "rows": [
+    {
+      "row_number": 2,
+      "fields": {
+        "commercial_name": "Sibley",
+        "common_name": "Sibley 1",
+        "count": 1,
+        "description": "...",
+        "instructions": "...",
+        "manager_notes": "",
+        "location": "Hajkförrådet",
+        "place": "Stora rummet",
+        "tags": "Sova",
+        "requires_approval": "low",
+        "individually_tracked": true
+      },
+      "status": "duplicate",
+      "count": 1,
+      "duplicate": {
+        "article_id": "uuid",
+        "common_name": "Sibley 1",
+        "location": "Hajkförrådet",
+        "existing_count": 1,
+        "changed_fields": ["description"]
+      }
+    }
+  ]
+}
+```
+
+- Duplicate key: trimmed `common_name` + `location` within the group
+  (case-sensitive). A location that does not exist yet cannot match and the row
+  is `new`.
+- `status`: `new`, `duplicate`, or `error`.
+- A row missing `common_name` is `error` with `error: "common_name_missing"`.
+  Malformed CSV rows are `error` with `error: "invalid_csv_row"`. Nothing else
+  is an error at preview time.
+- `existing_count` is the number of non-archived articles matching the key.
+- `changed_fields` lists importable fields that differ from the matched
+  representative article (`commercial_name`, `description`, `instructions`,
+  `manager_notes`, `location`, `place`, `category`, `requires_approval`).
+
+**Response** `200` | `400` (missing file / unreadable header) | `403`
+
+### 🔒 `POST /api/v0/articles/import/confirm`
+Apply reviewed rows in one transaction. Manager only. Request body:
+
+```json
+{
+  "rows": [
+    {
+      "row_number": 2,
+      "action": "create",
+      "fields": { "...same shape as preview..." },
+      "duplicate_article_id": null
+    }
+  ]
+}
+```
+
+- `action`: `create`, `update`, or `skip`.
+- `create` creates the row exactly like the one-shot import (resolving/creating
+  location + category; `count` units; `individually_tracked` honored).
+- `skip` is a no-op.
+- `update` re-validates that `duplicate_article_id` exists in the caller's
+  group and still matches `common_name` + `location` at confirm time, then
+  writes `commercial_name`, `description`, `instructions`, `manager_notes`,
+  `place`, category, and `approval_level`. It never changes `status` or the
+  unit count. Quantity-tracked rows (`count > 1` or
+  `individually_tracked=false`) apply the shared fields to every non-archived
+  article in the group; if the CSV count exceeds the existing count, the
+  difference is created as new quantity-tracked units. Counts are never
+  reduced.
+- Any invalid row rolls back the entire transaction and returns `400` with
+  `{"error": "<key>", "row_number": n}`. Error keys:
+  `common_name_missing`, `invalid_action`, `invalid_requires_approval`,
+  `duplicate_article_id_required`, `invalid_duplicate_article_id`,
+  `duplicate_not_found`, `duplicate_mismatch`.
+
+**Response** `200`
+```json
+{
+  "created": 4,
+  "updated": 1,
+  "skipped": 2,
+  "units_added": 2
+}
+```
+
+`created` counts every article unit created (including units added by an
+`update`); `units_added` is the subset added by `update` rows; `updated` counts
+update rows applied; `skipped` counts skipped rows.
+
+**Response** `200` | `400` | `403`
+
+### 🔒 `POST /api/v0/articles/import`
+Legacy one-shot CSV import. Multipart form upload with field name `file`.
+Kept for backward compatibility; the preview + confirm flow above replaces it.
+
+Auto-creates categories and locations that don't exist. Uses the same parser as
+preview/confirm (including legacy `title`/`titelgrupp` and `plats`/`rum`/`lage`
+fallbacks and the additive `individually_tracked` column). See
+`docs/import-example.csv` for the expected format.
 
 **Response** `200`
 ```json
