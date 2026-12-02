@@ -2,6 +2,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { createApiClient } from '#lib/api/client.ts';
 	import { orgTypeLabel } from '#lib/org.ts';
+	import PublicLanguageSwitcher from '#lib/components/PublicLanguageSwitcher.svelte';
 
 	let { data } = $props();
 
@@ -195,5 +196,7 @@
 			</fieldset>
 			</form>
 		{/if}
+
+		<PublicLanguageSwitcher />
 	</div>
 </div>
