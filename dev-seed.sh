@@ -87,10 +87,23 @@ if [ "$HTTP_CODE" != "200" ]; then
 fi
 
 echo "Importing articles from: $CSV"
-RESULT=$(curl -sf -X POST "$API/api/v0/articles/import" \
+PREVIEW=$(curl -sf -X POST "$API/api/v0/articles/import/preview" \
   -H "$HEADER" \
   -F "file=@$CSV")
-echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'Imported: {d[\"imported\"]}, skipped: {d[\"skipped\"]}')"
+SKIPPED=$(echo "$PREVIEW" | python3 -c 'import sys,json; print(sum(1 for r in json.load(sys.stdin)["rows"] if r["status"] == "error"))')
+CONFIRM_BODY=$(echo "$PREVIEW" | python3 -c '
+import sys, json
+rows = [
+    {"row_number": r["row_number"], "action": "create", "fields": r["fields"]}
+    for r in json.load(sys.stdin)["rows"]
+    if r["status"] != "error"
+]
+print(json.dumps({"rows": rows}))
+')
+RESULT=$(curl -sf -X POST "$API/api/v0/articles/import/confirm" \
+  -H "$HEADER" -H "Content-Type: application/json" \
+  -d "$CONFIRM_BODY")
+echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'Imported: {d[\"created\"]}, skipped rows: $SKIPPED')"
 
 echo "Creating teams..."
 # Troops (book level)

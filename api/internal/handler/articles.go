@@ -31,7 +31,6 @@ func (h *ArticleHandler) Routes() chi.Router {
 	r.Get("/availability/articles", h.AvailableArticlesList)
 	editPerm := RequirePermission(h.Perms, func(p Permissions) string { return p.ArticleEdit })
 	r.With(editPerm).Get("/export.csv", h.Export)
-	r.With(editPerm).Post("/import", h.Import)
 	r.With(editPerm).Post("/import/preview", h.ImportPreview)
 	r.With(editPerm).Post("/import/confirm", h.ImportConfirm)
 	r.Get("/{id}", h.Get)
@@ -907,68 +906,6 @@ func (h *ArticleHandler) AvailableArticlesList(w http.ResponseWriter, r *http.Re
 		articles = filtered
 	}
 	WriteJSON(w, http.StatusOK, articles)
-}
-
-// Import handles the legacy one-shot CSV article upload. Parsing and
-// normalization live in parseArticleCSV so preview, confirm, and this endpoint
-// share one implementation. Auto-creates categories and locations.
-func (h *ArticleHandler) Import(w http.ResponseWriter, r *http.Request) {
-	claims, _ := auth.ClaimsFromContext(r.Context())
-	ctx := r.Context()
-
-	rows, err := readCSVImport(r)
-	if err != nil {
-		WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	resolver, err := newCSVResolver(ctx, h.Q, claims.GroupID)
-	if err != nil {
-		slog.Error("failed to load locations/categories for import", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to import")
-		return
-	}
-
-	var imported, skipped int
-	var errors []string
-
-	for _, row := range rows {
-		if row.Error != "" {
-			errors = append(errors, legacyImportError(row.RowNumber, row.Error))
-			skipped++
-			continue
-		}
-		if row.Fields.CommonName == "" {
-			skipped++
-			continue
-		}
-
-		locID, _, err := resolver.locationID(ctx, row.Fields.Location, true)
-		if err != nil {
-			errors = append(errors, legacyImportError(row.RowNumber, "location: "+err.Error()))
-			skipped++
-			continue
-		}
-		catID, _, err := resolver.categoryID(ctx, csvCategoryName(row.Fields.Tags), true)
-		if err != nil {
-			errors = append(errors, legacyImportError(row.RowNumber, "category: "+err.Error()))
-			skipped++
-			continue
-		}
-		n, err := resolver.createArticles(ctx, row.Fields, catID, locID)
-		if err != nil {
-			errors = append(errors, legacyImportError(row.RowNumber, err.Error()))
-			skipped++
-			continue
-		}
-		imported += n
-	}
-
-	WriteJSON(w, http.StatusOK, map[string]any{
-		"imported": imported,
-		"skipped":  skipped,
-		"errors":   errors,
-	})
 }
 
 // BulkUpdate handles bulk status change, location move, and archive with conflict detection.
