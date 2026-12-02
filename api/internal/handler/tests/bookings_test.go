@@ -28,13 +28,13 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Setup: get location and category, create some articles
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -50,14 +50,14 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 			"individually_tracked": true,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	var bookingID string
 
 	t.Run("check availability", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability?start_date=2026-06-01&end_date=2026-06-05")
+		resp, err := leader.Get("/api/v1/articles/availability?start_date=2026-06-01&end_date=2026-06-05")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +96,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 			"used_by_team_id": teamID,
 		}
 		b, _ := json.Marshal(body)
-		resp, err := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,7 +122,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 			"quantity":        2,
 		}
 		b, _ := json.Marshal(body)
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -141,7 +141,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 	})
 
 	t.Run("availability shows 1 Sibley remaining", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/articles/availability?start_date=2026-06-01&end_date=2026-06-05")
+		resp, _ := leader.Get("/api/v1/articles/availability?start_date=2026-06-01&end_date=2026-06-05")
 		defer resp.Body.Close()
 
 		var avail []map[string]any
@@ -157,7 +157,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 	})
 
 	t.Run("submit booking auto-confirms (no approval needed)", func(t *testing.T) {
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +176,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 	})
 
 	t.Run("get booking shows items with article details", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 
 		var result map[string]any
@@ -194,7 +194,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 	})
 
 	t.Run("get booking includes auto_approves", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 
 		var result map[string]any
@@ -219,13 +219,13 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 	manager := env.ClientAs("manager-equipment")
 	leader := env.ClientAs("leader-yggdrasil")
 
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -237,7 +237,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 			"category_id": catID, "location_id": locID, "individually_tracked": true,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
@@ -246,7 +246,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 		"start_date": "2026-06-01", "end_date": "2026-06-05", "used_by_team_id": teamID, "title": "Test booking",
 	}
 	b, _ := json.Marshal(body)
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
@@ -254,7 +254,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 
 	body = map[string]any{"commercial_name": "Stormkök", "quantity": 1}
 	b, _ = json.Marshal(body)
-	resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 	itemID := items[0]["id"].(string)
 
 	t.Run("adding an item before first submission logs a static pre-submission event", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp, err := leader.Get("/api/v1/bookings/" + bookingID + "/events")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -283,7 +283,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 		}
 	})
 
-	resp, err = leader.Delete("/api/v0/bookings/" + bookingID + "/items/" + itemID)
+	resp, err = leader.Delete("/api/v1/bookings/" + bookingID + "/items/" + itemID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 		// Same actor, same booking, within the merge window - collapses into
 		// one thread entry rather than flooding it with one row per click.
 		// The message stays static regardless of the running counts.
-		resp, err := leader.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp, err := leader.Get("/api/v1/bookings/" + bookingID + "/events")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -322,12 +322,12 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 	// submitted at least once, later item changes switch to delta wording.
 	body = map[string]any{"commercial_name": "Stormkök", "quantity": 1}
 	b, _ = json.Marshal(body)
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,13 +336,13 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 	t.Run("a change after the booking has been submitted once uses add/remove delta wording", func(t *testing.T) {
 		body := map[string]any{"commercial_name": "Stormkök", "quantity": 1}
 		b, _ := json.Marshal(body)
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
 
-		resp2, err := leader.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp2, err := leader.Get("/api/v1/bookings/" + bookingID + "/events")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -369,7 +369,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 
 	body = map[string]any{"commercial_name": "Stormkök", "quantity": 1}
 	b, _ = json.Marshal(body)
-	resp, err = manager.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, err = manager.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +380,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 	resp.Body.Close()
 
 	t.Run("a different actor's change gets its own event, does not merge", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/bookings/" + bookingID + "/events")
+		resp, err := leader.Get("/api/v1/bookings/" + bookingID + "/events")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -414,13 +414,13 @@ func TestBookingFlow_NoDoubleBooking(t *testing.T) {
 	leaderB := env.ClientAs("leader-flaskpost")
 
 	// Setup: create 2 Sibley tents
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -435,33 +435,33 @@ func TestBookingFlow_NoDoubleBooking(t *testing.T) {
 			"individually_tracked": true,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	// Leader A books 2 Sibley for June 5-8
 	body := map[string]any{"start_date": "2026-06-05", "end_date": "2026-06-08", "title": "Test booking"}
 	b, _ := json.Marshal(body)
-	resp, _ = leaderA.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leaderA.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingA map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingA)
 	resp.Body.Close()
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "Sibley", "quantity": 2})
-	resp, _ = leaderA.Post("/api/v0/bookings/"+bookingA["id"].(string)+"/items", bytes.NewReader(b))
+	resp, _ = leaderA.Post("/api/v1/bookings/"+bookingA["id"].(string)+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
 	// Leader B tries to book 1 Sibley for overlapping dates
 	body = map[string]any{"start_date": "2026-06-07", "end_date": "2026-06-10", "title": "Test booking"}
 	b, _ = json.Marshal(body)
-	resp, _ = leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingB map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingB)
 	resp.Body.Close()
 
 	t.Run("leader B cannot book Sibley for overlapping dates", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"commercial_name": "Sibley", "quantity": 1})
-		resp, err := leaderB.Post("/api/v0/bookings/"+bookingB["id"].(string)+"/items", bytes.NewReader(b))
+		resp, err := leaderB.Post("/api/v1/bookings/"+bookingB["id"].(string)+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -476,13 +476,13 @@ func TestBookingFlow_NoDoubleBooking(t *testing.T) {
 	t.Run("leader B can book Sibley for non-overlapping dates", func(t *testing.T) {
 		body := map[string]any{"start_date": "2026-06-10", "end_date": "2026-06-12", "title": "Test booking"}
 		b, _ := json.Marshal(body)
-		resp, _ := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 		var bookingC map[string]any
 		json.NewDecoder(resp.Body).Decode(&bookingC)
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "Sibley", "quantity": 1})
-		resp, err := leaderB.Post("/api/v0/bookings/"+bookingC["id"].(string)+"/items", bytes.NewReader(b))
+		resp, err := leaderB.Post("/api/v1/bookings/"+bookingC["id"].(string)+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -509,13 +509,13 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Setup: create 3 Sibley tents
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -530,28 +530,28 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 			"individually_tracked": true,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	// Create and confirm a booking with 2 Sibley
 	b, _ := json.Marshal(map[string]any{"start_date": "2026-07-01", "end_date": "2026-07-05", "title": "Test booking"})
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID := booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "Sibley", "quantity": 2})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	resp.Body.Close()
 
 	t.Run("update title on confirmed booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"title": "Updated title"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -571,7 +571,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 
 	t.Run("add item to confirmed booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"commercial_name": "Sibley", "quantity": 1})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -584,7 +584,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 	})
 
 	t.Run("booking now has 3 items", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 
 		var result map[string]any
@@ -599,7 +599,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 		// Move to a free date range - the booking's own 3 Sibley must not
 		// be flagged as conflicting with themselves.
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -610,7 +610,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
 		}
 
-		resp2, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp2, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp2.Body.Close()
 		var result map[string]any
 		json.NewDecoder(resp2.Body).Decode(&result)
@@ -622,14 +622,14 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 
 	t.Run("change unit does not trigger availability check", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"name": "Test Unit", "type": "role", "access_level": "book"})
-		resp, _ := manager.Post("/api/v0/teams", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/teams", bytes.NewReader(b))
 		var newTeam map[string]any
 		json.NewDecoder(resp.Body).Decode(&newTeam)
 		resp.Body.Close()
 		newTeamID := newTeam["id"].(string)
 
 		b, _ = json.Marshal(map[string]any{"used_by_team_id": newTeamID})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -650,18 +650,18 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 	t.Run("change dates fails when items not available", func(t *testing.T) {
 		// Book all 3 Sibley for July 10-15 with another booking
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-07-10", "end_date": "2026-07-15", "title": "Test booking"})
-		resp, _ := manager.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/bookings", bytes.NewReader(b))
 		var otherBooking map[string]any
 		json.NewDecoder(resp.Body).Decode(&otherBooking)
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "Sibley", "quantity": 3})
-		resp, _ = manager.Post("/api/v0/bookings/"+otherBooking["id"].(string)+"/items", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/bookings/"+otherBooking["id"].(string)+"/items", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Now try to move our booking to overlap with July 10-15
 		b, _ = json.Marshal(map[string]any{"start_date": "2026-07-10", "end_date": "2026-07-15"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -708,7 +708,7 @@ func TestBookingFlow_AccessControl(t *testing.T) {
 
 	// Create a personal booking (no unit)
 	b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05", "title": "Test booking"})
-	resp, _ := leaderYgg.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leaderYgg.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
@@ -716,7 +716,7 @@ func TestBookingFlow_AccessControl(t *testing.T) {
 
 	t.Run("creator can update own booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"title": "My booking"})
-		resp, err := leaderYgg.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := leaderYgg.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -730,7 +730,7 @@ func TestBookingFlow_AccessControl(t *testing.T) {
 
 	t.Run("other leader cannot update booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"title": "Hacked"})
-		resp, err := leaderOrn.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := leaderOrn.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -744,7 +744,7 @@ func TestBookingFlow_AccessControl(t *testing.T) {
 	t.Run("equipment manager can update any booking", func(t *testing.T) {
 		manager := env.ClientAs("manager-equipment")
 		b, _ := json.Marshal(map[string]any{"title": "Manager override"})
-		resp, err := manager.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, err := manager.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -771,12 +771,12 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 
 	t.Run("delete draft booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-09-01", "end_date": "2026-09-03", "title": "Test booking"})
-		resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 
-		resp, err := leader.Post("/api/v0/bookings/"+booking["id"].(string)+"/cancel", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+booking["id"].(string)+"/cancel", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -788,7 +788,7 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 		}
 
 		// Verify it's gone
-		resp, _ = leader.Get("/api/v0/bookings/" + booking["id"].(string))
+		resp, _ = leader.Get("/api/v1/bookings/" + booking["id"].(string))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusNotFound {
 			t.Fatalf("expected 404 after delete, got %d", resp.StatusCode)
@@ -799,13 +799,13 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 		manager := env.ClientAs("manager-equipment")
 
 		// Create an article so we can submit
-		resp, _ := manager.Get("/api/v0/locations")
+		resp, _ := manager.Get("/api/v1/locations")
 		var locations []map[string]any
 		json.NewDecoder(resp.Body).Decode(&locations)
 		resp.Body.Close()
 		locID := locations[0]["id"].(string)
 
-		resp, _ = manager.Get("/api/v0/categories")
+		resp, _ = manager.Get("/api/v1/categories")
 		var categories []map[string]any
 		json.NewDecoder(resp.Body).Decode(&categories)
 		resp.Body.Close()
@@ -815,26 +815,26 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 			"commercial_name": "CancelTest", "common_name": "CancelTest 1",
 			"category_id": catID, "location_id": locID, "individually_tracked": true,
 		})
-		resp, _ = manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Create, add item, submit
 		b, _ = json.Marshal(map[string]any{"start_date": "2026-09-10", "end_date": "2026-09-12", "title": "Test booking"})
-		resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 		bookingID := booking["id"].(string)
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "CancelTest", "quantity": 1})
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		resp.Body.Close()
 
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		resp.Body.Close()
 
 		// Cancel it
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/cancel", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/cancel", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -855,13 +855,13 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 	t.Run("cannot cancel picked_up booking", func(t *testing.T) {
 		manager := env.ClientAs("manager-equipment")
 
-		resp, _ := manager.Get("/api/v0/locations")
+		resp, _ := manager.Get("/api/v1/locations")
 		var locations []map[string]any
 		json.NewDecoder(resp.Body).Decode(&locations)
 		resp.Body.Close()
 		locID := locations[0]["id"].(string)
 
-		resp, _ = manager.Get("/api/v0/categories")
+		resp, _ = manager.Get("/api/v1/categories")
 		var categories []map[string]any
 		json.NewDecoder(resp.Body).Decode(&categories)
 		resp.Body.Close()
@@ -871,7 +871,7 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 			"commercial_name": "PickedUpCancelTest", "common_name": "PickedUpCancelTest 1",
 			"category_id": catID, "location_id": locID, "individually_tracked": true,
 		})
-		resp, _ = manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Booked under the leader's own team - personal (no-team) bookings
@@ -879,23 +879,23 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 		// would never reach picked_up via a plain submit.
 		teamID := getTeamID(t, leader, "Yggdrasil")
 		b, _ = json.Marshal(map[string]any{"start_date": "2026-09-20", "end_date": "2026-09-22", "used_by_team_id": teamID, "title": "Test booking"})
-		resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
 		bookingID := booking["id"].(string)
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "PickedUpCancelTest", "quantity": 1})
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		resp.Body.Close()
 
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		resp.Body.Close()
 
-		resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 		resp.Body.Close()
 
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/cancel", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/cancel", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -921,13 +921,13 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Setup: create 5 items of same type
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -941,13 +941,13 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 			"location_id":          locID,
 			"individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	// Create booking
 	b, _ := json.Marshal(map[string]any{"start_date": "2026-10-01", "end_date": "2026-10-03", "title": "Test booking"})
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
@@ -956,7 +956,7 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 	// Add 2, then 2 more, then 1 more — should get 5 unique articles
 	for _, qty := range []int{2, 2, 1} {
 		b, _ := json.Marshal(map[string]any{"commercial_name": "Handskar", "quantity": qty})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -968,7 +968,7 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 	}
 
 	// Verify 5 unique items
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID)
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	var result map[string]any
 	json.NewDecoder(resp.Body).Decode(&result)
 	resp.Body.Close()
@@ -989,7 +989,7 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 	}
 
 	// Verify availability is now 0
-	resp, _ = leader.Get("/api/v0/articles/availability?start_date=2026-10-01&end_date=2026-10-03")
+	resp, _ = leader.Get("/api/v1/articles/availability?start_date=2026-10-01&end_date=2026-10-03")
 	var avail []map[string]any
 	json.NewDecoder(resp.Body).Decode(&avail)
 	resp.Body.Close()
@@ -1002,7 +1002,7 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 
 	// Adding 1 more should fail
 	b, _ = json.Marshal(map[string]any{"commercial_name": "Handskar", "quantity": 1})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	if resp.StatusCode != http.StatusConflict {
 		body, _ := io.ReadAll(resp.Body)
 		t.Fatalf("expected 409 when all booked, got %d: %s", resp.StatusCode, body)
@@ -1023,7 +1023,7 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Get seed location and category
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
@@ -1037,7 +1037,7 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 	loc2ID := locations[1]["id"].(string)
 	loc2Name := locations[1]["name"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -1049,7 +1049,7 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 			"commercial_name": "Flaska", "common_name": "Flaska L1-" + string(rune('1'+i)),
 			"category_id": catID, "location_id": loc1ID, "individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 	for i := range 3 {
@@ -1057,12 +1057,12 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 			"commercial_name": "Flaska", "common_name": "Flaska L2-" + string(rune('1'+i)),
 			"category_id": catID, "location_id": loc2ID, "individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	t.Run("availability shows two groups for same commercial_name", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/articles/availability?start_date=2026-11-01&end_date=2026-11-03")
+		resp, _ := leader.Get("/api/v1/articles/availability?start_date=2026-11-01&end_date=2026-11-03")
 		defer resp.Body.Close()
 
 		var avail []map[string]any
@@ -1089,7 +1089,7 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 
 	t.Run("booking from location 1 does not affect location 2 availability", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-11-01", "end_date": "2026-11-03", "title": "Test booking"})
-		resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
 		resp.Body.Close()
@@ -1099,14 +1099,14 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 		b, _ = json.Marshal(map[string]any{
 			"commercial_name": "Flaska", "location_name": loc1Name, "quantity": 2,
 		})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
 
 		// Check availability — location 1 should have 0, location 2 still 3
-		resp, _ = leader.Get("/api/v0/articles/availability?start_date=2026-11-01&end_date=2026-11-03")
+		resp, _ = leader.Get("/api/v1/articles/availability?start_date=2026-11-01&end_date=2026-11-03")
 		defer resp.Body.Close()
 
 		var avail []map[string]any
@@ -1140,13 +1140,13 @@ func TestBookingFlow_Copy(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Setup
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -1157,30 +1157,30 @@ func TestBookingFlow_Copy(t *testing.T) {
 			"commercial_name": "CopyTest", "common_name": "CopyTest " + string(rune('1'+i)),
 			"category_id": catID, "location_id": locID, "individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	// Create booking with 2 items, submit, then cancel
 	b, _ := json.Marshal(map[string]any{"start_date": "2026-12-01", "end_date": "2026-12-03", "title": "Original"})
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID := booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "CopyTest", "quantity": 2})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/cancel", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/cancel", nil)
 	resp.Body.Close()
 
 	t.Run("copy cancelled booking creates new draft with same items", func(t *testing.T) {
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/copy", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/copy", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1209,7 +1209,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 
 		// Verify the new booking has items
 		newID := newBooking["id"].(string)
-		resp2, _ := leader.Get("/api/v0/bookings/" + newID)
+		resp2, _ := leader.Get("/api/v1/bookings/" + newID)
 		var detail map[string]any
 		json.NewDecoder(resp2.Body).Decode(&detail)
 		resp2.Body.Close()
@@ -1221,7 +1221,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 	})
 
 	t.Run("copy then set new non-overlapping dates succeeds", func(t *testing.T) {
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/copy", nil)
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/copy", nil)
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
 		resp.Body.Close()
@@ -1230,7 +1230,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
 			"start_date": "2027-01-01", "end_date": "2027-01-03", "title": "Copy - new dates",
 		})
-		resp, err := leader.Put("/api/v0/bookings/"+newID, bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+newID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1242,7 +1242,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 	})
 
 	t.Run("copy then set dates overlapping the source's items conflicts", func(t *testing.T) {
-		resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/copy", nil)
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/copy", nil)
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
 		resp.Body.Close()
@@ -1252,22 +1252,22 @@ func TestBookingFlow_Copy(t *testing.T) {
 		// here we exercise a straightforward conflict: submit+confirm a second booking with the
 		// same items over a date range, then try to set the copy's dates to overlap it.
 		b, _ := json.Marshal(map[string]any{"start_date": "2027-02-01", "end_date": "2027-02-05", "title": "Holder"})
-		resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var holder map[string]any
 		json.NewDecoder(resp.Body).Decode(&holder)
 		resp.Body.Close()
 		holderID := holder["id"].(string)
 
 		b, _ = json.Marshal(map[string]any{"commercial_name": "CopyTest", "quantity": 2})
-		resp, _ = leader.Post("/api/v0/bookings/"+holderID+"/items", bytes.NewReader(b))
+		resp, _ = leader.Post("/api/v1/bookings/"+holderID+"/items", bytes.NewReader(b))
 		resp.Body.Close()
-		resp, _ = leader.Post("/api/v0/bookings/"+holderID+"/submit", nil)
+		resp, _ = leader.Post("/api/v1/bookings/"+holderID+"/submit", nil)
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{
 			"start_date": "2027-02-03", "end_date": "2027-02-04", "title": "Copy - conflicting dates",
 		})
-		resp, err := leader.Put("/api/v0/bookings/"+newID, bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+newID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1302,7 +1302,7 @@ func TestPersonalBookingAccess(t *testing.T) {
 
 	t.Run("book-level leader can create personal booking by default", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-10-01", "end_date": "2026-10-03", "title": "Test booking"})
-		resp, err := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1315,11 +1315,11 @@ func TestPersonalBookingAccess(t *testing.T) {
 
 	t.Run("raising personal_booking_role blocks book-level leader", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"personal_booking_role": "trusted"})
-		resp, _ := manager.Put("/api/v0/group-settings", bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/group-settings", bytes.NewReader(b))
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"start_date": "2026-10-05", "end_date": "2026-10-07", "title": "Test booking"})
-		resp, err := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1332,7 +1332,7 @@ func TestPersonalBookingAccess(t *testing.T) {
 
 	t.Run("manager can still create personal booking regardless of setting", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"start_date": "2026-10-10", "end_date": "2026-10-12", "title": "Test booking"})
-		resp, err := manager.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, err := manager.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}

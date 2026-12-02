@@ -28,13 +28,13 @@ func TestBrowseManagerMode(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Get seed IDs
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -54,7 +54,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"manager_notes":       "Test notes",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
 		resp.Body.Close()
@@ -64,15 +64,15 @@ func TestBrowseManagerMode(t *testing.T) {
 	t.Run("bulk status change", func(t *testing.T) {
 		id1 := createArticle("Bulk1", "BulkTest", true)
 		id2 := createArticle("Bulk2", "BulkTest", true)
-		defer manager.Delete("/api/v0/articles/" + id1)
-		defer manager.Delete("/api/v0/articles/" + id2)
+		defer manager.Delete("/api/v1/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id2)
 
 		body := map[string]any{
 			"article_ids": []string{id1, id2},
 			"status":      "under_repair",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Put("/api/v0/articles/bulk", bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/articles/bulk", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -86,7 +86,7 @@ func TestBrowseManagerMode(t *testing.T) {
 		}
 
 		// Verify status changed
-		resp, _ = manager.Get("/api/v0/articles/" + id1)
+		resp, _ = manager.Get("/api/v1/articles/" + id1)
 		var a map[string]any
 		json.NewDecoder(resp.Body).Decode(&a)
 		resp.Body.Close()
@@ -98,29 +98,29 @@ func TestBrowseManagerMode(t *testing.T) {
 	t.Run("bulk location move", func(t *testing.T) {
 		// Create a second location
 		b, _ := json.Marshal(map[string]any{"name": "Bulk Move Target", "sort_order": 99})
-		resp, _ := manager.Post("/api/v0/locations", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/locations", bytes.NewReader(b))
 		var loc2 map[string]any
 		json.NewDecoder(resp.Body).Decode(&loc2)
 		resp.Body.Close()
 		loc2ID := loc2["id"].(string)
-		defer manager.Delete("/api/v0/locations/" + loc2ID)
+		defer manager.Delete("/api/v1/locations/" + loc2ID)
 
 		id1 := createArticle("Move1", "MoveTest", true)
-		defer manager.Delete("/api/v0/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id1)
 
 		body := map[string]any{
 			"article_ids": []string{id1},
 			"location_id": loc2ID,
 		}
 		b, _ = json.Marshal(body)
-		resp, _ = manager.Put("/api/v0/articles/bulk", bytes.NewReader(b))
+		resp, _ = manager.Put("/api/v1/articles/bulk", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
 		}
 		resp.Body.Close()
 
-		resp, _ = manager.Get("/api/v0/articles/" + id1)
+		resp, _ = manager.Get("/api/v1/articles/" + id1)
 		var a map[string]any
 		json.NewDecoder(resp.Body).Decode(&a)
 		resp.Body.Close()
@@ -135,7 +135,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"status":      "archived",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := leader.Put("/api/v0/articles/bulk", bytes.NewReader(b))
+		resp, _ := leader.Put("/api/v1/articles/bulk", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
 		}
@@ -146,8 +146,8 @@ func TestBrowseManagerMode(t *testing.T) {
 		// Create 2 quantity tracked articles
 		id1 := createArticle("CountTest", "CountTest", false)
 		id2 := createArticle("CountTest", "CountTest", false)
-		defer manager.Delete("/api/v0/articles/" + id1)
-		defer manager.Delete("/api/v0/articles/" + id2)
+		defer manager.Delete("/api/v1/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id2)
 
 		// Increase to 4
 		body := map[string]any{
@@ -156,7 +156,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"new_count":       4,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles/group-count", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles/group-count", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -169,7 +169,7 @@ func TestBrowseManagerMode(t *testing.T) {
 		}
 
 		// Verify event logged (use group-events since event is on representative)
-		resp, _ = manager.Get("/api/v0/articles/" + id1 + "/group-events")
+		resp, _ = manager.Get("/api/v1/articles/" + id1 + "/group-events")
 		var events map[string]any
 		json.NewDecoder(resp.Body).Decode(&events)
 		resp.Body.Close()
@@ -205,9 +205,9 @@ func TestBrowseManagerMode(t *testing.T) {
 		id1 := createArticle("DecTest", "DecTest", false)
 		id2 := createArticle("DecTest", "DecTest", false)
 		id3 := createArticle("DecTest", "DecTest", false)
-		defer manager.Delete("/api/v0/articles/" + id1)
-		defer manager.Delete("/api/v0/articles/" + id2)
-		defer manager.Delete("/api/v0/articles/" + id3)
+		defer manager.Delete("/api/v1/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id2)
+		defer manager.Delete("/api/v1/articles/" + id3)
 
 		body := map[string]any{
 			"commercial_name": "DecTest",
@@ -215,7 +215,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"new_count":       1,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles/group-count", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles/group-count", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -231,8 +231,8 @@ func TestBrowseManagerMode(t *testing.T) {
 	t.Run("group update applies to all articles", func(t *testing.T) {
 		id1 := createArticle("GrpUpd1", "GrpUpdTest", false)
 		id2 := createArticle("GrpUpd2", "GrpUpdTest", false)
-		defer manager.Delete("/api/v0/articles/" + id1)
-		defer manager.Delete("/api/v0/articles/" + id2)
+		defer manager.Delete("/api/v1/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id2)
 
 		body := map[string]any{
 			"commercial_name":     "GrpUpdTest",
@@ -248,7 +248,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"place":               "Shelf 5",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Put("/api/v0/articles/"+id1+"?group=true", bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/articles/"+id1+"?group=true", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -256,7 +256,7 @@ func TestBrowseManagerMode(t *testing.T) {
 		resp.Body.Close()
 
 		// Verify second article got the update
-		resp, _ = manager.Get("/api/v0/articles/" + id2)
+		resp, _ = manager.Get("/api/v1/articles/" + id2)
 		var a2 map[string]any
 		json.NewDecoder(resp.Body).Decode(&a2)
 		resp.Body.Close()
@@ -271,8 +271,8 @@ func TestBrowseManagerMode(t *testing.T) {
 	t.Run("shared field propagation on individually tracked save", func(t *testing.T) {
 		id1 := createArticle("Prop1", "PropTest", true)
 		id2 := createArticle("Prop2", "PropTest", true)
-		defer manager.Delete("/api/v0/articles/" + id1)
-		defer manager.Delete("/api/v0/articles/" + id2)
+		defer manager.Delete("/api/v1/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id2)
 
 		// Update id1 with new description
 		body := map[string]any{
@@ -288,7 +288,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"status":              "ok",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Put("/api/v0/articles/"+id1, bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/articles/"+id1, bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -296,7 +296,7 @@ func TestBrowseManagerMode(t *testing.T) {
 		resp.Body.Close()
 
 		// Verify shared fields propagated to id2
-		resp, _ = manager.Get("/api/v0/articles/" + id2)
+		resp, _ = manager.Get("/api/v1/articles/" + id2)
 		var a2 map[string]any
 		json.NewDecoder(resp.Body).Decode(&a2)
 		resp.Body.Close()
@@ -318,30 +318,30 @@ func TestBrowseManagerMode(t *testing.T) {
 	t.Run("group events aggregates across articles", func(t *testing.T) {
 		id1 := createArticle("EvGrp1", "EvGrpTest", false)
 		id2 := createArticle("EvGrp2", "EvGrpTest", false)
-		defer manager.Delete("/api/v0/articles/" + id1)
-		defer manager.Delete("/api/v0/articles/" + id2)
+		defer manager.Delete("/api/v1/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id2)
 
 		// Report issue on id1 via issues endpoint
 		b, _ := json.Marshal(map[string]any{"article_id": id1, "severity": "usable", "description": "Wobbly"})
-		resp, _ := manager.Post("/api/v0/issues", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/issues", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Report issue on id2 via issues endpoint
 		b, _ = json.Marshal(map[string]any{"article_id": id2, "severity": "unusable", "description": "Broken"})
-		resp, _ = manager.Post("/api/v0/issues", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/issues", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Add an article_event directly to generate group-level history
 		b, _ = json.Marshal(map[string]any{"message": "Checked storage"})
-		resp, _ = manager.Post("/api/v0/articles/"+id1+"/events", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/articles/"+id1+"/events", bytes.NewReader(b))
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{"message": "Also checked"})
-		resp, _ = manager.Post("/api/v0/articles/"+id2+"/events", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/articles/"+id2+"/events", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Group events should include both
-		resp, _ = manager.Get("/api/v0/articles/" + id1 + "/group-events")
+		resp, _ = manager.Get("/api/v1/articles/" + id1 + "/group-events")
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -359,8 +359,8 @@ func TestBrowseManagerMode(t *testing.T) {
 		// Simulate the edit page flow: save group fields + change count
 		id1 := createArticle("EditCount", "EditCountTest", false)
 		id2 := createArticle("EditCount", "EditCountTest", false)
-		defer manager.Delete("/api/v0/articles/" + id1)
-		defer manager.Delete("/api/v0/articles/" + id2)
+		defer manager.Delete("/api/v1/articles/" + id1)
+		defer manager.Delete("/api/v1/articles/" + id2)
 
 		// Step 1: Update group fields via ?group=true
 		body := map[string]any{
@@ -377,7 +377,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"place":                "",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Put("/api/v0/articles/"+id1+"?group=true", bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/articles/"+id1+"?group=true", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("group update: expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -391,7 +391,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"new_count":       4,
 		}
 		b, _ = json.Marshal(countBody)
-		resp, _ = manager.Post("/api/v0/articles/group-count", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/articles/group-count", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("group-count: expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -404,7 +404,7 @@ func TestBrowseManagerMode(t *testing.T) {
 		}
 
 		// Verify: list articles and count matching ones
-		resp, _ = manager.Get("/api/v0/articles?search=EditCountTest&status=ok,reported_usable,incoming,reported_unusable,under_repair")
+		resp, _ = manager.Get("/api/v1/articles?search=EditCountTest&status=ok,reported_usable,incoming,reported_unusable,under_repair")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()
@@ -426,7 +426,7 @@ func TestBrowseManagerMode(t *testing.T) {
 			"new_count":       5,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := leader.Post("/api/v0/articles/group-count", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/articles/group-count", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
 		}

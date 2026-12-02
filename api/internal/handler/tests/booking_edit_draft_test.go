@@ -24,13 +24,13 @@ func setupBookingEditEnv(t *testing.T) (*testutil.TestClient, *testutil.TestClie
 	})
 
 	manager := env.ClientAs("manager-equipment")
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -46,7 +46,7 @@ func setupBookingEditEnv(t *testing.T) (*testutil.TestClient, *testutil.TestClie
 			"individually_tracked": true,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
@@ -63,7 +63,7 @@ func createTeamBooking(t *testing.T, leader *testutil.TestClient, forceApproval 
 		"used_by_team_id": teamID,
 	}
 	b, _ := json.Marshal(body)
-	resp, err := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func createTeamBooking(t *testing.T, leader *testutil.TestClient, forceApproval 
 
 	itemBody := map[string]any{"commercial_name": "Stormkök", "quantity": 1}
 	ib, _ := json.Marshal(itemBody)
-	resp, err = leader.Post("/api/v0/bookings/"+id+"/items", bytes.NewReader(ib))
+	resp, err = leader.Post("/api/v1/bookings/"+id+"/items", bytes.NewReader(ib))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func createTeamBooking(t *testing.T, leader *testutil.TestClient, forceApproval 
 
 	submitBody := map[string]any{"force_approval": forceApproval}
 	sb, _ := json.Marshal(submitBody)
-	resp, err = leader.Post("/api/v0/bookings/"+id+"/submit", bytes.NewReader(sb))
+	resp, err = leader.Post("/api/v1/bookings/"+id+"/submit", bytes.NewReader(sb))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func createTeamBooking(t *testing.T, leader *testutil.TestClient, forceApproval 
 }
 
 func getBookingStatus(t *testing.T, client *testutil.TestClient, id string) string {
-	resp, err := client.Get("/api/v0/bookings/" + id)
+	resp, err := client.Get("/api/v1/bookings/" + id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestBookingEdit_ReturnsToDraft(t *testing.T) {
 	// show as available for an overlapping range.
 	assertAvailability := func(want float64, msg string) {
 		t.Helper()
-		resp, _ := leader.Get("/api/v0/articles/availability?start_date=2026-07-01&end_date=2026-07-05")
+		resp, _ := leader.Get("/api/v1/articles/availability?start_date=2026-07-01&end_date=2026-07-05")
 		avail := expectStatus(t, resp, http.StatusOK)
 		var groups []map[string]any
 		json.NewDecoder(bytes.NewReader(avail)).Decode(&groups)
@@ -164,7 +164,7 @@ func TestBookingEdit_ReturnsToDraft(t *testing.T) {
 	teamID := getTeamID(t, leader, "Yggdrasil")
 	updateBody := map[string]any{"title": "Sommarläger (ändrad)", "used_by_team_id": teamID}
 	ub, _ := json.Marshal(updateBody)
-	resp, err := leader.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(ub))
+	resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(ub))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestBookingEdit_ReturnsToDraft(t *testing.T) {
 	assertAvailability(1, "after edit (draft still reserves)")
 
 	// The reopened event records the status it came from.
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID + "/events")
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID + "/events")
 	events := expectStatus(t, resp, http.StatusOK)
 	var eventList []map[string]any
 	json.NewDecoder(bytes.NewReader(events)).Decode(&eventList)
@@ -196,7 +196,7 @@ func TestBookingEdit_ReturnsToDraft(t *testing.T) {
 
 	// The draft must be resubmitted to return to the flow.
 	sb, _ := json.Marshal(map[string]any{"force_approval": true})
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/submit", bytes.NewReader(sb))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/submit", bytes.NewReader(sb))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestBookingEdit_ReturnsToDraft(t *testing.T) {
 	}
 
 	// Manager can edit it too; same downgrade.
-	resp, err = manager.Post("/api/v0/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
+	resp, err = manager.Post("/api/v1/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestBookingEdit_ReopenEndpoint(t *testing.T) {
 	}
 
 	// Reopen takes a confirmed booking back to draft.
-	resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
+	resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,13 +236,13 @@ func TestBookingEdit_ReopenEndpoint(t *testing.T) {
 	}
 
 	// Reopening a draft is a no-op and logs no duplicate event.
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusOK)
 
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID + "/events")
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID + "/events")
 	events := expectStatus(t, resp, http.StatusOK)
 	var eventList []map[string]any
 	json.NewDecoder(bytes.NewReader(events)).Decode(&eventList)
@@ -258,18 +258,18 @@ func TestBookingEdit_ReopenEndpoint(t *testing.T) {
 
 	// Picked up bookings are past editing - reopen must be rejected.
 	sb, _ := json.Marshal(map[string]any{})
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/submit", bytes.NewReader(sb))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/submit", bytes.NewReader(sb))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusOK)
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte{}))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusOK)
 
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}

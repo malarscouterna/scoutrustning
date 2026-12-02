@@ -42,13 +42,13 @@ func TestImageUpload(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Get seed IDs
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -65,7 +65,7 @@ func TestImageUpload(t *testing.T) {
 			"individually_tracked": true,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ = manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/articles", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusCreated {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("create article: expected 201, got %d: %s", resp.StatusCode, respBody)
@@ -78,7 +78,7 @@ func TestImageUpload(t *testing.T) {
 	uploadProduct := func(t *testing.T, persona string) (*http.Response, error) {
 		t.Helper()
 		body, contentType := buildMultipartUpload(t, testJPEG, "Sibley", locID)
-		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v0/images/product", body)
+		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v1/images/product", body)
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("X-Dev-Role-Override", persona)
 		return http.DefaultClient.Do(req)
@@ -109,7 +109,7 @@ func TestImageUpload(t *testing.T) {
 		img := result["image"].(map[string]any)
 		imgID := img["id"].(string)
 		req, _ := http.NewRequest("DELETE",
-			manager.BaseURL()+"/api/v0/images/product/"+imgID+"?commercial_name=Sibley&location_id="+locID, nil)
+			manager.BaseURL()+"/api/v1/images/product/"+imgID+"?commercial_name=Sibley&location_id="+locID, nil)
 		req.Header.Set("X-Dev-Role-Override", "manager-equipment")
 		http.DefaultClient.Do(req)
 	})
@@ -120,7 +120,7 @@ func TestImageUpload(t *testing.T) {
 			"image_upload_role":      "manager",
 			"default_approval_level": "none",
 		})
-		resp, _ := manager.Put("/api/v0/group-settings", bytes.NewReader(settingsBody))
+		resp, _ := manager.Put("/api/v1/group-settings", bytes.NewReader(settingsBody))
 		resp.Body.Close()
 
 		resp, err := uploadProduct(t, "leader-yggdrasil")
@@ -137,7 +137,7 @@ func TestImageUpload(t *testing.T) {
 			"image_upload_role":      "book",
 			"default_approval_level": "none",
 		})
-		resp, _ = manager.Put("/api/v0/group-settings", bytes.NewReader(settingsBody))
+		resp, _ = manager.Put("/api/v1/group-settings", bytes.NewReader(settingsBody))
 		resp.Body.Close()
 	})
 
@@ -161,7 +161,7 @@ func TestImageUpload(t *testing.T) {
 
 		// Check files exist (using file_id from product_images, which for fresh uploads equals the row id's file_id)
 		// The files are named by file_id, which we can get from the image metadata
-		metaResp, _ := manager.Get("/api/v0/images/product/" + image1)
+		metaResp, _ := manager.Get("/api/v1/images/product/" + image1)
 		var meta map[string]any
 		json.NewDecoder(metaResp.Body).Decode(&meta)
 		metaResp.Body.Close()
@@ -196,7 +196,7 @@ func TestImageUpload(t *testing.T) {
 	})
 
 	t.Run("image_ids set on both articles", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/articles")
+		resp, _ := manager.Get("/api/v1/articles")
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
 		resp.Body.Close()
@@ -213,13 +213,13 @@ func TestImageUpload(t *testing.T) {
 
 	t.Run("serve WebP source", func(t *testing.T) {
 		// Get file_id for serving
-		metaResp, _ := manager.Get("/api/v0/images/product/" + image1)
+		metaResp, _ := manager.Get("/api/v1/images/product/" + image1)
 		var meta map[string]any
 		json.NewDecoder(metaResp.Body).Decode(&meta)
 		metaResp.Body.Close()
 		fileID := meta["file_id"].(string)
 
-		resp, _ := leader.Get("/api/v0/images/" + fileID + ".webp")
+		resp, _ := leader.Get("/api/v1/images/" + fileID + ".webp")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -233,13 +233,13 @@ func TestImageUpload(t *testing.T) {
 	})
 
 	t.Run("serve JPEG download", func(t *testing.T) {
-		metaResp, _ := manager.Get("/api/v0/images/product/" + image1)
+		metaResp, _ := manager.Get("/api/v1/images/product/" + image1)
 		var meta map[string]any
 		json.NewDecoder(metaResp.Body).Decode(&meta)
 		metaResp.Body.Close()
 		fileID := meta["file_id"].(string)
 
-		resp, _ := leader.Get("/api/v0/images/" + fileID + ".webp?format=jpeg")
+		resp, _ := leader.Get("/api/v1/images/" + fileID + ".webp?format=jpeg")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -250,7 +250,7 @@ func TestImageUpload(t *testing.T) {
 	})
 
 	t.Run("list product images metadata", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/images/product?commercial_name=Sibley&location_id=" + locID)
+		resp, _ := manager.Get("/api/v1/images/product?commercial_name=Sibley&location_id=" + locID)
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -271,14 +271,14 @@ func TestImageUpload(t *testing.T) {
 			"location_id":     locID,
 			"image_ids":       []string{image2, image1},
 		})
-		resp, _ := manager.Put("/api/v0/images/product/reorder", bytes.NewReader(body))
+		resp, _ := manager.Put("/api/v1/images/product/reorder", bytes.NewReader(body))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
 		}
 
-		resp2, _ := manager.Get("/api/v0/articles")
+		resp2, _ := manager.Get("/api/v1/articles")
 		var articles []map[string]any
 		json.NewDecoder(resp2.Body).Decode(&articles)
 		resp2.Body.Close()
@@ -295,7 +295,7 @@ func TestImageUpload(t *testing.T) {
 
 	t.Run("delete single image", func(t *testing.T) {
 		req, _ := http.NewRequest("DELETE",
-			manager.BaseURL()+"/api/v0/images/product/"+image1+"?commercial_name=Sibley&location_id="+locID, nil)
+			manager.BaseURL()+"/api/v1/images/product/"+image1+"?commercial_name=Sibley&location_id="+locID, nil)
 		req.Header.Set("X-Dev-Role-Override", "manager-equipment")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -307,7 +307,7 @@ func TestImageUpload(t *testing.T) {
 		}
 
 		// Articles should have only image2
-		resp2, _ := manager.Get("/api/v0/articles")
+		resp2, _ := manager.Get("/api/v1/articles")
 		var articles []map[string]any
 		json.NewDecoder(resp2.Body).Decode(&articles)
 		resp2.Body.Close()
@@ -324,7 +324,7 @@ func TestImageUpload(t *testing.T) {
 
 	t.Run("leader can upload issue image", func(t *testing.T) {
 		body, contentType := buildIssueMultipartUpload(t, testJPEG)
-		req, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v0/images/issue", body)
+		req, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v1/images/issue", body)
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("X-Dev-Role-Override", "leader-yggdrasil")
 		resp, err := http.DefaultClient.Do(req)
@@ -351,7 +351,7 @@ func TestImageUpload(t *testing.T) {
 			"shared":       "true",
 			"attribution":  "Test Manager, Mälarscouterna",
 		})
-		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v0/images/product", body)
+		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v1/images/product", body)
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("X-Dev-Role-Override", "manager-equipment")
 		resp, err := http.DefaultClient.Do(req)
@@ -378,7 +378,7 @@ func TestImageUpload(t *testing.T) {
 	})
 
 	t.Run("browse shared images", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/images/shared")
+		resp, _ := manager.Get("/api/v1/images/shared")
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -404,7 +404,7 @@ func TestImageUpload(t *testing.T) {
 	})
 
 	t.Run("browse shared with search", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/images/shared?search=framifrån")
+		resp, _ := manager.Get("/api/v1/images/shared?search=framifrån")
 		defer resp.Body.Close()
 		var imgs []map[string]any
 		json.NewDecoder(resp.Body).Decode(&imgs)
@@ -422,7 +422,7 @@ func TestImageUpload(t *testing.T) {
 	t.Run("leader cannot delete another users image", func(t *testing.T) {
 		// image2 was uploaded by manager — leader should not be able to delete it
 		req, _ := http.NewRequest("DELETE",
-			leader.BaseURL()+"/api/v0/images/product/"+image2+"?commercial_name=Sibley&location_id="+locID, nil)
+			leader.BaseURL()+"/api/v1/images/product/"+image2+"?commercial_name=Sibley&location_id="+locID, nil)
 		req.Header.Set("X-Dev-Role-Override", "leader-yggdrasil")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -438,7 +438,7 @@ func TestImageUpload(t *testing.T) {
 		body, contentType := buildMultipartUploadWithMeta(t, testJPEG, "Sibley", locID, map[string]string{
 			"format": "portrait",
 		})
-		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v0/images/product", body)
+		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v1/images/product", body)
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("X-Dev-Role-Override", "manager-equipment")
 		resp, err := http.DefaultClient.Do(req)
@@ -462,7 +462,7 @@ func TestImageUpload(t *testing.T) {
 		body, contentType := buildMultipartUploadWithMeta(t, testJPEG, "Sibley", locID, map[string]string{
 			"format": "square",
 		})
-		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v0/images/product", body)
+		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v1/images/product", body)
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("X-Dev-Role-Override", "manager-equipment")
 		resp, err := http.DefaultClient.Do(req)
@@ -486,7 +486,7 @@ func TestImageUpload(t *testing.T) {
 		body, contentType := buildMultipartUploadWithMeta(t, testJPEG, "Sibley", locID, map[string]string{
 			"format": "panorama",
 		})
-		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v0/images/product", body)
+		req, _ := http.NewRequest("POST", manager.BaseURL()+"/api/v1/images/product", body)
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("X-Dev-Role-Override", "manager-equipment")
 		resp, err := http.DefaultClient.Do(req)
@@ -500,7 +500,7 @@ func TestImageUpload(t *testing.T) {
 	})
 
 	// Get a Sibley article ID for event tests
-	resp, _ = manager.Get("/api/v0/articles")
+	resp, _ = manager.Get("/api/v1/articles")
 	var allArticles []map[string]any
 	json.NewDecoder(resp.Body).Decode(&allArticles)
 	resp.Body.Close()
@@ -518,7 +518,7 @@ func TestImageUpload(t *testing.T) {
 	t.Run("report issue with images", func(t *testing.T) {
 		// Upload two issue images
 		body1, ct1 := buildIssueMultipartUpload(t, testJPEG)
-		req1, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v0/images/issue", body1)
+		req1, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v1/images/issue", body1)
 		req1.Header.Set("Content-Type", ct1)
 		req1.Header.Set("X-Dev-Role-Override", "leader-yggdrasil")
 		resp1, _ := http.DefaultClient.Do(req1)
@@ -527,7 +527,7 @@ func TestImageUpload(t *testing.T) {
 		resp1.Body.Close()
 
 		body2, ct2 := buildIssueMultipartUpload(t, testJPEG)
-		req2, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v0/images/issue", body2)
+		req2, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v1/images/issue", body2)
 		req2.Header.Set("Content-Type", ct2)
 		req2.Header.Set("X-Dev-Role-Override", "leader-yggdrasil")
 		resp2, _ := http.DefaultClient.Do(req2)
@@ -542,7 +542,7 @@ func TestImageUpload(t *testing.T) {
 			"description": "Torn fabric",
 			"image_ids":   []string{img1["image_id"], img2["image_id"]},
 		})
-		resp, _ := leader.Post("/api/v0/issues", bytes.NewReader(issueBody))
+		resp, _ := leader.Post("/api/v1/issues", bytes.NewReader(issueBody))
 		if resp.StatusCode != http.StatusCreated {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 201, got %d: %s", resp.StatusCode, respBody)
@@ -553,7 +553,7 @@ func TestImageUpload(t *testing.T) {
 
 		// Verify creation event has image_ids in metadata
 		issueID := issue["id"].(string)
-		resp, _ = leader.Get("/api/v0/issues/" + issueID)
+		resp, _ = leader.Get("/api/v1/issues/" + issueID)
 		var detail map[string]any
 		json.NewDecoder(resp.Body).Decode(&detail)
 		resp.Body.Close()
@@ -577,12 +577,12 @@ func TestImageUpload(t *testing.T) {
 		}
 
 		// Verify images are servable
-		resp, _ = leader.Get("/api/v0/images/" + img1["image_id"] + ".webp")
+		resp, _ = leader.Get("/api/v1/images/" + img1["image_id"] + ".webp")
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("expected 200 serving issue image, got %d", resp.StatusCode)
 		}
 		resp.Body.Close()
-		resp, _ = leader.Get("/api/v0/images/" + img1["image_id"] + "_thumb.webp")
+		resp, _ = leader.Get("/api/v1/images/" + img1["image_id"] + "_thumb.webp")
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("expected 200 serving issue thumbnail, got %d", resp.StatusCode)
 		}
@@ -591,7 +591,7 @@ func TestImageUpload(t *testing.T) {
 
 	t.Run("add note with image", func(t *testing.T) {
 		body, ct := buildIssueMultipartUpload(t, testJPEG)
-		req, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v0/images/issue", body)
+		req, _ := http.NewRequest("POST", leader.BaseURL()+"/api/v1/images/issue", body)
 		req.Header.Set("Content-Type", ct)
 		req.Header.Set("X-Dev-Role-Override", "leader-yggdrasil")
 		resp, _ := http.DefaultClient.Do(req)
@@ -603,7 +603,7 @@ func TestImageUpload(t *testing.T) {
 			"message":   "Close-up of the tear",
 			"image_ids": []string{img["image_id"]},
 		})
-		resp, _ = leader.Post("/api/v0/articles/"+sibleyID+"/events", bytes.NewReader(noteBody))
+		resp, _ = leader.Post("/api/v1/articles/"+sibleyID+"/events", bytes.NewReader(noteBody))
 		if resp.StatusCode != http.StatusNoContent {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 204, got %d: %s", resp.StatusCode, respBody)
@@ -611,7 +611,7 @@ func TestImageUpload(t *testing.T) {
 		resp.Body.Close()
 
 		// Verify note event has image_ids
-		resp, _ = leader.Get("/api/v0/articles/" + sibleyID + "/events?limit=1")
+		resp, _ = leader.Get("/api/v1/articles/" + sibleyID + "/events?limit=1")
 		var evResult struct {
 			Events []struct {
 				EventType   string         `json:"event_type"`
@@ -640,10 +640,10 @@ func TestImageUpload(t *testing.T) {
 
 	t.Run("note without images has no image_ids in metadata", func(t *testing.T) {
 		noteBody, _ := json.Marshal(map[string]any{"message": "Just a text note"})
-		resp, _ := leader.Post("/api/v0/articles/"+sibleyID+"/events", bytes.NewReader(noteBody))
+		resp, _ := leader.Post("/api/v1/articles/"+sibleyID+"/events", bytes.NewReader(noteBody))
 		resp.Body.Close()
 
-		resp, _ = leader.Get("/api/v0/articles/" + sibleyID + "/events?limit=1")
+		resp, _ = leader.Get("/api/v1/articles/" + sibleyID + "/events?limit=1")
 		var evResult struct {
 			Events []struct {
 				Metadata map[string]any `json:"metadata"`
@@ -666,7 +666,7 @@ func TestImageUpload(t *testing.T) {
 	var sharedImageID, sharedFileID string
 	t.Run("add shared image to different article group", func(t *testing.T) {
 		// Browse shared to find the image
-		resp, _ := manager.Get("/api/v0/images/shared?search=framifr%C3%A5n")
+		resp, _ := manager.Get("/api/v1/images/shared?search=framifr%C3%A5n")
 		var shared []map[string]any
 		json.NewDecoder(resp.Body).Decode(&shared)
 		resp.Body.Close()
@@ -681,7 +681,7 @@ func TestImageUpload(t *testing.T) {
 			"commercial_name": "Tarp", "common_name": "Tarp 1",
 			"category_id": catID, "location_id": locID, "individually_tracked": true,
 		})
-		resp, _ = manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 
 		// Add shared image to Tarp
@@ -692,7 +692,7 @@ func TestImageUpload(t *testing.T) {
 			"title":            "Tarp 1",
 			"description":      "Reused from Sibley",
 		})
-		resp, _ = manager.Post("/api/v0/images/product/from-shared", bytes.NewReader(b))
+		resp, _ = manager.Post("/api/v1/images/product/from-shared", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -724,7 +724,7 @@ func TestImageUpload(t *testing.T) {
 		}
 		// Delete the original shared image from Sibley
 		req, _ := http.NewRequest("DELETE",
-			manager.BaseURL()+"/api/v0/images/product/"+sharedImageID+"?commercial_name=Sibley&location_id="+locID, nil)
+			manager.BaseURL()+"/api/v1/images/product/"+sharedImageID+"?commercial_name=Sibley&location_id="+locID, nil)
 		req.Header.Set("X-Dev-Role-Override", "manager-equipment")
 		resp, _ := http.DefaultClient.Do(req)
 		resp.Body.Close()
@@ -733,7 +733,7 @@ func TestImageUpload(t *testing.T) {
 		}
 
 		// Files should still exist because Tarp references the same file_id
-		resp, _ = manager.Get("/api/v0/images/" + sharedFileID + ".webp")
+		resp, _ = manager.Get("/api/v1/images/" + sharedFileID + ".webp")
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("expected file still served (referenced by Tarp), got %d", resp.StatusCode)
 		}

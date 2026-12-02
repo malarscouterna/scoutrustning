@@ -78,7 +78,7 @@ func csvTestCreateCategory(t *testing.T, env *testutil.TestEnv, name string) str
 
 func csvTestLocationID(t *testing.T, client *testutil.TestClient, name string) string {
 	t.Helper()
-	resp, err := client.Get("/api/v0/locations")
+	resp, err := client.Get("/api/v1/locations")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func csvTestLocationID(t *testing.T, client *testutil.TestClient, name string) s
 func csvTestCreateArticle(t *testing.T, client *testutil.TestClient, body map[string]any) map[string]any {
 	t.Helper()
 	b, _ := json.Marshal(body)
-	resp, err := client.Post("/api/v0/articles", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/articles", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func csvTestCreateArticle(t *testing.T, client *testutil.TestClient, body map[st
 
 func csvTestCountArticles(t *testing.T, client *testutil.TestClient) int {
 	t.Helper()
-	resp, err := client.Get("/api/v0/articles")
+	resp, err := client.Get("/api/v1/articles")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func csvTestCountArticles(t *testing.T, client *testutil.TestClient) int {
 
 func csvTestFindArticles(t *testing.T, client *testutil.TestClient, search string) []map[string]any {
 	t.Helper()
-	resp, err := client.Get("/api/v0/articles?search=" + search)
+	resp, err := client.Get("/api/v1/articles?search=" + search)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func csvTestUpload(t *testing.T, env *testutil.TestEnv, path, content, persona s
 
 func csvTestPreview(t *testing.T, env *testutil.TestEnv, content string) csvTestPreviewResponse {
 	t.Helper()
-	resp, body := csvTestUpload(t, env, "/api/v0/articles/import/preview", content, "manager-equipment")
+	resp, body := csvTestUpload(t, env, "/api/v1/articles/import/preview", content, "manager-equipment")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 preview, got %d: %s", resp.StatusCode, body)
 	}
@@ -180,7 +180,7 @@ func csvTestPreview(t *testing.T, env *testutil.TestEnv, content string) csvTest
 func csvTestConfirm(t *testing.T, client *testutil.TestClient, body map[string]any) (*http.Response, map[string]any) {
 	t.Helper()
 	b, _ := json.Marshal(body)
-	resp, err := client.Post("/api/v0/articles/import/confirm", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/articles/import/confirm", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func csvTestConfirm(t *testing.T, client *testutil.TestClient, body map[string]a
 
 func csvTestExportRows(t *testing.T, client *testutil.TestClient) ([]string, [][]string) {
 	t.Helper()
-	resp, err := client.Get("/api/v0/articles/export.csv")
+	resp, err := client.Get("/api/v1/articles/export.csv")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,12 +328,12 @@ func TestArticleCSVExport(t *testing.T) {
 		"common_name": "Arkiverad", "category_id": catID, "location_id": locID,
 	})
 	archiveBody, _ := json.Marshal(map[string]any{"status": "archived"})
-	if resp, err := manager.Put("/api/v0/articles/"+archived["id"].(string)+"/status", bytes.NewReader(archiveBody)); err != nil || resp.StatusCode != http.StatusOK {
+	if resp, err := manager.Put("/api/v1/articles/"+archived["id"].(string)+"/status", bytes.NewReader(archiveBody)); err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("failed to archive article: %v", err)
 	}
 
 	t.Run("leader cannot export", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/export.csv")
+		resp, err := leader.Get("/api/v1/articles/export.csv")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -494,7 +494,7 @@ func TestArticleCSVImportPreview(t *testing.T) {
 	}
 
 	// A location that does not exist yet must not be created by preview.
-	resp, err := manager.Get("/api/v0/locations")
+	resp, err := manager.Get("/api/v1/locations")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -539,7 +539,7 @@ func TestArticleCSVImportPreview(t *testing.T) {
 	}
 
 	t.Run("leader cannot preview", func(t *testing.T) {
-		resp, _ := csvTestUpload(t, env, "/api/v0/articles/import/preview", csvContent, "leader-yggdrasil")
+		resp, _ := csvTestUpload(t, env, "/api/v1/articles/import/preview", csvContent, "leader-yggdrasil")
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
 		}
@@ -676,7 +676,7 @@ func TestArticleCSVImportConfirm(t *testing.T) {
 			"status":                  "under_repair",
 			"expected_available_date": "2026-07-01",
 		})
-		resp, err := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(statusBody))
+		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(statusBody))
 		if err != nil || resp.StatusCode != http.StatusOK {
 			t.Fatalf("failed to set status: %v", err)
 		}

@@ -35,7 +35,7 @@ func TestDistrictOrganisation_TenantResolution(t *testing.T) {
 
 	client := env.ClientAs("view-only").WithActiveGroup("district:111")
 
-	resp, err := client.Get("/api/v0/me")
+	resp, err := client.Get("/api/v1/me")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestDistrictOrganisation_TenantResolution(t *testing.T) {
 		t.Errorf("expected district:111 in groups, got %v", groups)
 	}
 
-	resp, err = client.Get("/api/v0/locations")
+	resp, err = client.Get("/api/v1/locations")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestJoinAcceptsDistrict(t *testing.T) {
 		"group_size":                  "1200",
 		"interested_in_custom_domain": false,
 	})
-	resp, err := env.ClientAs("view-only").Post("/api/v0/join", bytes.NewReader(body))
+	resp, err := env.ClientAs("view-only").Post("/api/v1/join", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}

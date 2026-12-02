@@ -32,7 +32,7 @@ func createArticle(t *testing.T, client *testutil.TestClient, name, catID, locID
 		"commercial_name": name, "common_name": name + " 1",
 		"category_id": catID, "location_id": locID, "individually_tracked": true,
 	})
-	resp, err := client.Post("/api/v0/articles", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/articles", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func createBookingWithTeam(t *testing.T, client *testutil.TestClient, teamID str
 		"used_by_team_id": teamID, "title": "Test booking",
 	}
 	b, _ := json.Marshal(body)
-	resp, err := client.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, err := client.Post("/api/v1/bookings", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func createBookingWithTeam(t *testing.T, client *testutil.TestClient, teamID str
 // getTeamID returns the team ID for a given team name.
 func getTeamID(t *testing.T, client *testutil.TestClient, name string) string {
 	t.Helper()
-	resp, _ := client.Get("/api/v0/teams")
+	resp, _ := client.Get("/api/v1/teams")
 	defer resp.Body.Close()
 	var units []map[string]any
 	json.NewDecoder(resp.Body).Decode(&units)
@@ -87,11 +87,11 @@ func getTeamID(t *testing.T, client *testutil.TestClient, name string) string {
 // seedIDs returns the first location and category IDs for the caller's group.
 func seedIDs(t *testing.T, client *testutil.TestClient) (locID, catID string) {
 	t.Helper()
-	resp, _ := client.Get("/api/v0/locations")
+	resp, _ := client.Get("/api/v1/locations")
 	var locs []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locs)
 	resp.Body.Close()
-	resp, _ = client.Get("/api/v0/categories")
+	resp, _ = client.Get("/api/v1/categories")
 	var cats []map[string]any
 	json.NewDecoder(resp.Body).Decode(&cats)
 	resp.Body.Close()
@@ -115,7 +115,7 @@ func TestAccess_TeamBookingVisibility(t *testing.T) {
 	bookingID := createBookingWithTeam(t, leaderYgg, yggID)
 
 	t.Run("creator sees own team booking in list", func(t *testing.T) {
-		resp, _ := leaderYgg.Get("/api/v0/bookings")
+		resp, _ := leaderYgg.Get("/api/v1/bookings")
 		defer resp.Body.Close()
 		var bookings []map[string]any
 		json.NewDecoder(resp.Body).Decode(&bookings)
@@ -132,7 +132,7 @@ func TestAccess_TeamBookingVisibility(t *testing.T) {
 	})
 
 	t.Run("other team leader cannot see booking in list", func(t *testing.T) {
-		resp, _ := leaderSpi.Get("/api/v0/bookings")
+		resp, _ := leaderSpi.Get("/api/v1/bookings")
 		defer resp.Body.Close()
 		var bookings []map[string]any
 		json.NewDecoder(resp.Body).Decode(&bookings)
@@ -146,7 +146,7 @@ func TestAccess_TeamBookingVisibility(t *testing.T) {
 
 	t.Run("other team leader cannot modify booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"title": "hacked"})
-		resp, _ := leaderSpi.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, _ := leaderSpi.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
@@ -154,7 +154,7 @@ func TestAccess_TeamBookingVisibility(t *testing.T) {
 	})
 
 	t.Run("equipment manager sees all bookings", func(t *testing.T) {
-		resp, _ := manager.Get("/api/v0/bookings")
+		resp, _ := manager.Get("/api/v1/bookings")
 		defer resp.Body.Close()
 		var bookings []map[string]any
 		json.NewDecoder(resp.Body).Decode(&bookings)
@@ -172,7 +172,7 @@ func TestAccess_TeamBookingVisibility(t *testing.T) {
 
 	t.Run("equipment manager can modify any booking", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"title": "manager note"})
-		resp, _ := manager.Put("/api/v0/bookings/"+bookingID, bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(resp.Body)
@@ -201,18 +201,18 @@ func TestAccess_RoleEnforcementAllEndpoints(t *testing.T) {
 		path   string
 		body   map[string]any
 	}{
-		{"create article", "POST", "/api/v0/articles", map[string]any{
+		{"create article", "POST", "/api/v1/articles", map[string]any{
 			"commercial_name": "X", "common_name": "X1",
 			"category_id": catID, "location_id": locID,
 		}},
-		{"update article", "PUT", "/api/v0/articles/" + articleID, map[string]any{
+		{"update article", "PUT", "/api/v1/articles/" + articleID, map[string]any{
 			"commercial_name": "X", "common_name": "X1", "status": "ok",
 			"category_id": catID, "location_id": locID,
 		}},
-		{"delete article", "DELETE", "/api/v0/articles/" + articleID, nil},
-		{"create location", "POST", "/api/v0/locations", map[string]any{"name": "Test", "sort_order": 99}},
-		{"create category", "POST", "/api/v0/categories", map[string]any{"name": "Test", "sort_order": 99}},
-		{"create unit", "POST", "/api/v0/teams", map[string]any{"name": "TestUnit"}},
+		{"delete article", "DELETE", "/api/v1/articles/" + articleID, nil},
+		{"create location", "POST", "/api/v1/locations", map[string]any{"name": "Test", "sort_order": 99}},
+		{"create category", "POST", "/api/v1/categories", map[string]any{"name": "Test", "sort_order": 99}},
+		{"create unit", "POST", "/api/v1/teams", map[string]any{"name": "TestUnit"}},
 	}
 
 	for _, tc := range tests {
@@ -239,12 +239,12 @@ func TestAccess_RoleEnforcementAllEndpoints(t *testing.T) {
 		name string
 		path string
 	}{
-		{"list articles", "/api/v0/articles"},
-		{"list locations", "/api/v0/locations"},
-		{"list categories", "/api/v0/categories"},
-		{"list units", "/api/v0/teams"},
-		{"list bookings", "/api/v0/bookings"},
-		{"check availability", "/api/v0/articles/availability?start_date=2026-01-01&end_date=2026-01-05"},
+		{"list articles", "/api/v1/articles"},
+		{"list locations", "/api/v1/locations"},
+		{"list categories", "/api/v1/categories"},
+		{"list units", "/api/v1/teams"},
+		{"list bookings", "/api/v1/bookings"},
+		{"check availability", "/api/v1/articles/availability?start_date=2026-01-01&end_date=2026-01-05"},
 	}
 
 	for _, tc := range readEndpoints {
@@ -279,7 +279,7 @@ func TestAccess_ArticleStatusRoles(t *testing.T) {
 			"severity":    "usable",
 			"description": "Torn fabric",
 		})
-		resp, _ := leader.Post("/api/v0/issues", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/issues", bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusCreated {
 			body, _ := io.ReadAll(resp.Body)
@@ -290,7 +290,7 @@ func TestAccess_ArticleStatusRoles(t *testing.T) {
 	t.Run("leader cannot set manager-only article status", func(t *testing.T) {
 		for _, status := range []string{"ok", "under_repair", "archived"} {
 			b, _ := json.Marshal(map[string]any{"status": status})
-			resp, _ := leader.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+			resp, _ := leader.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 			resp.Body.Close()
 			if resp.StatusCode != http.StatusForbidden {
 				t.Errorf("status %q: expected 403, got %d", status, resp.StatusCode)
@@ -300,7 +300,7 @@ func TestAccess_ArticleStatusRoles(t *testing.T) {
 
 	t.Run("manager can set article status", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"status": "under_repair", "comment": "Fixing it"})
-		resp, _ := manager.Put("/api/v0/articles/"+articleID+"/status", bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(resp.Body)
@@ -328,13 +328,13 @@ func TestMultiTenancy_GroupIsolation(t *testing.T) {
 
 	// Leader in group 766 creates a booking
 	b, _ := json.Marshal(map[string]any{"start_date": "2026-06-01", "end_date": "2026-06-05", "title": "Test booking"})
-	resp, _ := leader766.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leader766.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking766 map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking766)
 	resp.Body.Close()
 
 	t.Run("other group cannot see articles", func(t *testing.T) {
-		resp, _ := leader999.Get("/api/v0/articles")
+		resp, _ := leader999.Get("/api/v1/articles")
 		defer resp.Body.Close()
 		var articles []map[string]any
 		json.NewDecoder(resp.Body).Decode(&articles)
@@ -347,7 +347,7 @@ func TestMultiTenancy_GroupIsolation(t *testing.T) {
 	})
 
 	t.Run("other group cannot see bookings", func(t *testing.T) {
-		resp, _ := leader999.Get("/api/v0/bookings")
+		resp, _ := leader999.Get("/api/v1/bookings")
 		defer resp.Body.Close()
 		var bookings []map[string]any
 		json.NewDecoder(resp.Body).Decode(&bookings)
@@ -360,7 +360,7 @@ func TestMultiTenancy_GroupIsolation(t *testing.T) {
 	})
 
 	t.Run("other group cannot see locations", func(t *testing.T) {
-		resp, _ := leader999.Get("/api/v0/locations")
+		resp, _ := leader999.Get("/api/v1/locations")
 		defer resp.Body.Close()
 		var locations []map[string]any
 		json.NewDecoder(resp.Body).Decode(&locations)
@@ -374,7 +374,7 @@ func TestMultiTenancy_GroupIsolation(t *testing.T) {
 	})
 
 	t.Run("other group cannot access booking by ID", func(t *testing.T) {
-		resp, _ := leader999.Get("/api/v0/bookings/" + booking766["id"].(string))
+		resp, _ := leader999.Get("/api/v1/bookings/" + booking766["id"].(string))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", resp.StatusCode)
@@ -403,7 +403,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 			"start_date": "2026-06-01", "end_date": "2026-06-05",
 			"used_by_team_id": yggID, "title": "Test booking",
 		})
-		resp, _ := leaderYgg.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leaderYgg.Post("/api/v1/bookings", bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusCreated {
 			body, _ := io.ReadAll(resp.Body)
@@ -416,7 +416,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 			"start_date": "2026-06-01", "end_date": "2026-06-05",
 			"used_by_team_id": spiID, "title": "Test booking",
 		})
-		resp, _ := leaderYgg.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leaderYgg.Post("/api/v1/bookings", bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
@@ -428,7 +428,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 			"start_date": "2026-06-01", "end_date": "2026-06-05",
 			"used_by_team_id": valborgID, "title": "Test booking",
 		})
-		resp, _ := projectLeader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := projectLeader.Post("/api/v1/bookings", bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusCreated {
 			body, _ := io.ReadAll(resp.Body)
@@ -441,7 +441,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 			"start_date": "2026-06-01", "end_date": "2026-06-05",
 			"used_by_team_id": yggID, "title": "Test booking",
 		})
-		resp, _ := projectLeader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := projectLeader.Post("/api/v1/bookings", bytes.NewReader(b))
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
@@ -454,7 +454,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 				"start_date": "2026-07-01", "end_date": "2026-07-05",
 				"used_by_team_id": id, "title": "Test booking",
 			})
-			resp, _ := manager.Post("/api/v0/bookings", bytes.NewReader(b))
+			resp, _ := manager.Post("/api/v1/bookings", bytes.NewReader(b))
 			defer resp.Body.Close()
 			if resp.StatusCode != http.StatusCreated {
 				body, _ := io.ReadAll(resp.Body)
@@ -491,24 +491,24 @@ func TestAccess_PickupEventLogging(t *testing.T) {
 	// manager approval and are not what this test exercises.
 	teamID := getTeamID(t, leader, "Yggdrasil")
 	b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05", "used_by_team_id": teamID, "title": "Test booking"})
-	resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID := booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "EventLogTest", "quantity": 1})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 	resp.Body.Close()
 
 	// Get item ID
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID)
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	var detail map[string]any
 	json.NewDecoder(resp.Body).Decode(&detail)
 	resp.Body.Close()
@@ -517,11 +517,11 @@ func TestAccess_PickupEventLogging(t *testing.T) {
 
 	// Tick as picked up
 	b, _ = json.Marshal(map[string]any{"pickup_status": "picked_up"})
-	resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(b))
+	resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("pickup logged with actor", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/articles/" + articleID + "/events")
+		resp, _ := leader.Get("/api/v1/articles/" + articleID + "/events")
 		defer resp.Body.Close()
 		var result struct{ Events []map[string]any }
 		json.NewDecoder(resp.Body).Decode(&result)
@@ -543,11 +543,11 @@ func TestAccess_PickupEventLogging(t *testing.T) {
 
 	// Return as OK
 	b, _ = json.Marshal(map[string]any{"return_status": "returned_ok"})
-	resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemID+"/return", bytes.NewReader(b))
+	resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemID+"/return", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("return logged with actor", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/articles/" + articleID + "/events")
+		resp, _ := leader.Get("/api/v1/articles/" + articleID + "/events")
 		defer resp.Body.Close()
 		var result struct{ Events []map[string]any }
 		json.NewDecoder(resp.Body).Decode(&result)

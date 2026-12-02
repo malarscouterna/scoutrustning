@@ -576,10 +576,10 @@ func settingsToResponse(s db.GroupSetting) groupSettingsResponse {
 		NotificationChannels:  s.EnabledChannels,
 	}
 	if s.LogoFileID.Valid {
-		resp.LogoURL = "/api/v0/public/groups/" + s.GroupID + "/logo?v=" + formatUUID(s.LogoFileID)
+		resp.LogoURL = "/api/v1/public/groups/" + s.GroupID + "/logo?v=" + formatUUID(s.LogoFileID)
 	}
 	if s.LogoSquareFileID.Valid {
-		resp.LogoSquareURL = "/api/v0/public/groups/" + s.GroupID + "/logo-square?v=" + formatUUID(s.LogoSquareFileID)
+		resp.LogoSquareURL = "/api/v1/public/groups/" + s.GroupID + "/logo-square?v=" + formatUUID(s.LogoSquareFileID)
 	}
 	resp.SmtpKeyMasked = s.SmtpKeyMasked
 	return resp

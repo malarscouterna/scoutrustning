@@ -78,7 +78,7 @@ func main() {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	r.Route("/api/v0", func(r chi.Router) {
+	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(auth.Middleware(auth.MiddlewareConfig{
 			JWKSURL:      getenv("JWKS_URL", ""),
 			DevMode:      personasEnabled,
@@ -137,13 +137,13 @@ func main() {
 
 	// Public endpoints — no authentication required.
 	logoHandler := &handler.LogoHandler{Q: queries, ImageDir: imageDir}
-	r.Mount("/api/v0/public/groups", logoHandler.PublicLogoRoutes())
+	r.Mount("/api/v1/public/groups", logoHandler.PublicLogoRoutes())
 
 	// Group signup — authenticated (valid ScoutID JWT) but deliberately not
 	// group-scoped, since applicants by definition have no registered group
 	// yet. Uses its own AllowUnmapped auth instance instead of the strict
 	// one above, and skips UpsertUserMiddleware (no group_id to upsert into).
-	r.Route("/api/v0/join", func(r chi.Router) {
+	r.Route("/api/v1/join", func(r chi.Router) {
 		r.Use(auth.Middleware(auth.MiddlewareConfig{
 			JWKSURL:       getenv("JWKS_URL", ""),
 			DevMode:       personasEnabled,

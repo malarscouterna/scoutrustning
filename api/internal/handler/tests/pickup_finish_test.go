@@ -34,7 +34,7 @@ func setupFinishPickupEnv(t *testing.T) (*testutil.TestEnv, *testutil.TestClient
 			"location_id":          locID,
 			"individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(body))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(body))
 		resp.Body.Close()
 	}
 	return env, env.ClientAs("leader-yggdrasil")
@@ -42,7 +42,7 @@ func setupFinishPickupEnv(t *testing.T) (*testutil.TestEnv, *testutil.TestClient
 
 func getBookingItems(t *testing.T, client *testutil.TestClient, bookingID string) []map[string]any {
 	t.Helper()
-	resp, err := client.Get("/api/v0/bookings/" + bookingID)
+	resp, err := client.Get("/api/v1/bookings/" + bookingID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func getBookingItems(t *testing.T, client *testutil.TestClient, bookingID string
 func setItemPickup(t *testing.T, client *testutil.TestClient, bookingID, itemID, status string) {
 	t.Helper()
 	body, _ := json.Marshal(map[string]string{"pickup_status": status})
-	resp, err := client.Put("/api/v0/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(body))
+	resp, err := client.Put("/api/v1/bookings/"+bookingID+"/items/"+itemID+"/pickup", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func setItemPickup(t *testing.T, client *testutil.TestClient, bookingID, itemID,
 
 func finishPickup(t *testing.T, client *testutil.TestClient, bookingID string, wantStatus int) map[string]any {
 	t.Helper()
-	resp, err := client.Post("/api/v0/bookings/"+bookingID+"/finish-pickup", bytes.NewReader([]byte("{}")))
+	resp, err := client.Post("/api/v1/bookings/"+bookingID+"/finish-pickup", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,18 +83,18 @@ func TestFinishPickup_ReleasesUnpickedItems(t *testing.T) {
 	// A second stove, so finishing can release one while one stays on loan.
 	// Adding it reopens the confirmed booking as a draft, so resubmit first.
 	body, _ := json.Marshal(map[string]any{"commercial_name": "Stormkök", "quantity": 1})
-	resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(body))
+	resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusCreated)
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/submit", bytes.NewReader([]byte(`{"force_approval":false}`)))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/submit", bytes.NewReader([]byte(`{"force_approval":false}`)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusOK)
 
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte("{}")))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestFinishPickup_ReleasesUnpickedItems(t *testing.T) {
 	}
 
 	// The released stove is bookable again; the collected one stays reserved.
-	resp, _ = leader.Get("/api/v0/articles/availability?start_date=2026-09-01&end_date=2026-09-05")
+	resp, _ = leader.Get("/api/v1/articles/availability?start_date=2026-09-01&end_date=2026-09-05")
 	avail := expectStatus(t, resp, http.StatusOK)
 	var groups []map[string]any
 	json.NewDecoder(bytes.NewReader(avail)).Decode(&groups)
@@ -137,18 +137,18 @@ func TestFinishPickup_ReleasesUnpickedItems(t *testing.T) {
 
 	// Returning only the collected item completes the booking.
 	body, _ = json.Marshal(map[string]string{"return_status": "returned_ok"})
-	resp, err = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+pickedID+"/return", bytes.NewReader(body))
+	resp, err = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+pickedID+"/return", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusOK)
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/return", bytes.NewReader([]byte("{}")))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/return", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusOK)
 
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID + "/events")
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID + "/events")
 	events := expectStatus(t, resp, http.StatusOK)
 	var eventList []map[string]any
 	json.NewDecoder(bytes.NewReader(events)).Decode(&eventList)
@@ -166,7 +166,7 @@ func TestFinishPickup_ReleasesUnpickedItems(t *testing.T) {
 func TestFinishPickup_RequiresPickedItemAndAccess(t *testing.T) {
 	env, leader := setupFinishPickupEnv(t)
 	bookingID, _ := createTeamBooking(t, leader, false, "2026-10-01", "2026-10-05", "No pickup yet")
-	resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte("{}")))
+	resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestFinishPickup_RequiresPickedItemAndAccess(t *testing.T) {
 	finishPickup(t, other, bookingID, http.StatusForbidden)
 
 	// Status must still be picked_up after the rejected calls.
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID)
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	var detail struct {

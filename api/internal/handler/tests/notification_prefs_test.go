@@ -24,7 +24,7 @@ func mountNotifPrefsRoutes(env *testutil.TestEnv) {
 // getPrefs returns the resolved prefs map: event → {policy, source, default_policy}.
 func getPrefs(t *testing.T, client *testutil.TestClient) map[string]map[string]any {
 	t.Helper()
-	resp, err := client.Get("/api/v0/me/notification-prefs")
+	resp, err := client.Get("/api/v1/me/notification-prefs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestNotificationPrefs(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{
 			"booking_confirmed": map[string]string{"personal_email_policy": "never"},
 		})
-		resp, err := leader.Put("/api/v0/me/notification-prefs", bytes.NewReader(body))
+		resp, err := leader.Put("/api/v1/me/notification-prefs", bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,11 +104,11 @@ func TestNotificationPrefs(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{
 			"booking_confirmed": map[string]string{"personal_email_policy": "never"},
 		})
-		resp, _ := leader.Put("/api/v0/me/notification-prefs", bytes.NewReader(body))
+		resp, _ := leader.Put("/api/v1/me/notification-prefs", bytes.NewReader(body))
 		resp.Body.Close()
 
 		// Then delete
-		resp, err := leader.Delete("/api/v0/me/notification-prefs")
+		resp, err := leader.Delete("/api/v1/me/notification-prefs")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +134,7 @@ func TestNotificationPrefs(t *testing.T) {
 			},
 			"default_gruppkanal_channels": []string{},
 		})
-		resp, err := manager.Put("/api/v0/group-settings/notification-defaults", bytes.NewReader(body))
+		resp, err := manager.Put("/api/v1/group-settings/notification-defaults", bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +159,7 @@ func TestNotificationPrefs(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{
 			"booking_reminder": map[string]string{"personal_email_policy": "always"},
 		})
-		resp, _ := leader.Put("/api/v0/me/notification-prefs", bytes.NewReader(body))
+		resp, _ := leader.Put("/api/v1/me/notification-prefs", bytes.NewReader(body))
 		resp.Body.Close()
 
 		prefs := getPrefs(t, leader)
@@ -171,12 +171,12 @@ func TestNotificationPrefs(t *testing.T) {
 		}
 
 		// Clean up
-		resp, _ = leader.Delete("/api/v0/me/notification-prefs")
+		resp, _ = leader.Delete("/api/v1/me/notification-prefs")
 		resp.Body.Close()
 	})
 
 	t.Run("group defaults GET returns current defaults", func(t *testing.T) {
-		resp, err := manager.Get("/api/v0/group-settings/notification-defaults")
+		resp, err := manager.Get("/api/v1/group-settings/notification-defaults")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +195,7 @@ func TestNotificationPrefs(t *testing.T) {
 	})
 
 	t.Run("group defaults endpoint: leader gets 403", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/group-settings/notification-defaults")
+		resp, err := leader.Get("/api/v1/group-settings/notification-defaults")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -205,7 +205,7 @@ func TestNotificationPrefs(t *testing.T) {
 		}
 
 		body, _ := json.Marshal(map[string]any{})
-		resp, err = leader.Put("/api/v0/group-settings/notification-defaults", bytes.NewReader(body))
+		resp, err = leader.Put("/api/v1/group-settings/notification-defaults", bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}

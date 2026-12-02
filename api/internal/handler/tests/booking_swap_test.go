@@ -43,7 +43,7 @@ func TestReturnFlow_DelayedTriggersSwap(t *testing.T) {
 	startB := now.AddDate(0, 0, 10).Format("2006-01-02")
 	endB := now.AddDate(0, 0, 15).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
-	resp, err := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, err := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,14 +53,14 @@ func TestReturnFlow_DelayedTriggersSwap(t *testing.T) {
 	bookingB := bookingBResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
-	resp, err = leaderB.Post("/api/v0/bookings/"+bookingB+"/items", bytes.NewReader(b))
+	resp, err = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
 
 	// Confirm booking B lands in a non-terminal status and got assigned X.
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	var detailBefore map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailBefore)
 	resp.Body.Close()
@@ -87,14 +87,14 @@ func TestReturnFlow_DelayedTriggersSwap(t *testing.T) {
 		"return_status":        "delayed",
 		"expected_return_date": expectedReturn,
 	})
-	resp, err = leaderA.Put("/api/v0/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+	resp, err = leaderA.Put("/api/v1/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
 
 	t.Run("booking B item swapped to article Y", func(t *testing.T) {
-		resp, _ := leaderB.Get("/api/v0/bookings/" + bookingB)
+		resp, _ := leaderB.Get("/api/v1/bookings/" + bookingB)
 		defer resp.Body.Close()
 		var detail map[string]any
 		json.NewDecoder(resp.Body).Decode(&detail)
@@ -112,7 +112,7 @@ func TestReturnFlow_DelayedTriggersSwap(t *testing.T) {
 	})
 
 	t.Run("booking B has a swap event", func(t *testing.T) {
-		resp, err := leaderB.Get("/api/v0/bookings/" + bookingB + "/events")
+		resp, err := leaderB.Get("/api/v1/bookings/" + bookingB + "/events")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -170,17 +170,17 @@ func TestResolveOverdueSwaps_NightlyJob(t *testing.T) {
 	startB := now.Format("2006-01-02")
 	endB := now.AddDate(0, 0, 5).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
-	resp, _ := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingBResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingBResp)
 	resp.Body.Close()
 	bookingB := bookingBResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
-	resp, _ = leaderB.Post("/api/v0/bookings/"+bookingB+"/items", bytes.NewReader(b))
+	resp, _ = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	var detailBefore map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailBefore)
 	resp.Body.Close()
@@ -197,7 +197,7 @@ func TestResolveOverdueSwaps_NightlyJob(t *testing.T) {
 		t.Errorf("expected 1 swap performed by nightly job, got %d", swapped)
 	}
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	defer resp.Body.Close()
 	var detailAfter map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailAfter)
@@ -233,17 +233,17 @@ func TestResolveOverdueSwaps_GracePeriod(t *testing.T) {
 	startB := now.Format("2006-01-02")
 	endB := now.AddDate(0, 0, 5).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
-	resp, _ := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingBResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingBResp)
 	resp.Body.Close()
 	bookingB := bookingBResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
-	resp, _ = leaderB.Post("/api/v0/bookings/"+bookingB+"/items", bytes.NewReader(b))
+	resp, _ = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	var detailBefore map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailBefore)
 	resp.Body.Close()
@@ -260,7 +260,7 @@ func TestResolveOverdueSwaps_GracePeriod(t *testing.T) {
 		t.Errorf("expected no swaps within the grace period, got %d", swapped)
 	}
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	defer resp.Body.Close()
 	var detailAfter map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailAfter)
@@ -302,17 +302,17 @@ func TestReturnFlow_ReportedUnusableTriggersSwap(t *testing.T) {
 	startB := now.AddDate(0, 0, -2).Format("2006-01-02")
 	endB := now.AddDate(0, 0, 3).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
-	resp, _ := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingBResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingBResp)
 	resp.Body.Close()
 	bookingB := bookingBResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
-	resp, _ = leaderB.Post("/api/v0/bookings/"+bookingB+"/items", bytes.NewReader(b))
+	resp, _ = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	var detailBefore map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailBefore)
 	resp.Body.Close()
@@ -323,10 +323,10 @@ func TestReturnFlow_ReportedUnusableTriggersSwap(t *testing.T) {
 
 	leaderA := env.ClientAs("leader-yggdrasil")
 	b, _ = json.Marshal(map[string]any{"return_status": "reported_unusable"})
-	resp, _ = leaderA.Put("/api/v0/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+	resp, _ = leaderA.Put("/api/v1/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	defer resp.Body.Close()
 	var detailAfter map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailAfter)
@@ -374,17 +374,17 @@ func TestReturnFlow_ReportedUsableUpgradeOnly(t *testing.T) {
 	startB := now.AddDate(0, 0, -2).Format("2006-01-02")
 	endB := now.AddDate(0, 0, 3).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
-	resp, _ := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingBResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingBResp)
 	resp.Body.Close()
 	bookingB := bookingBResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
-	resp, _ = leaderB.Post("/api/v0/bookings/"+bookingB+"/items", bytes.NewReader(b))
+	resp, _ = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	var detailBefore map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailBefore)
 	resp.Body.Close()
@@ -395,10 +395,10 @@ func TestReturnFlow_ReportedUsableUpgradeOnly(t *testing.T) {
 
 	leaderA := env.ClientAs("leader-yggdrasil")
 	b, _ = json.Marshal(map[string]any{"return_status": "reported_usable"})
-	resp, _ = leaderA.Put("/api/v0/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
+	resp, _ = leaderA.Put("/api/v1/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	defer resp.Body.Close()
 	var detailAfter map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailAfter)
@@ -422,12 +422,12 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 	leaderA := env.ClientAs("leader-yggdrasil")
 	leaderC := env.ClientAs("leader-flaskpost")
 
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -439,7 +439,7 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 			"commercial_name": "UpdateSwapTest", "common_name": "UpdateSwapTest " + string(rune('1'+i)),
 			"category_id": catID, "location_id": locID, "individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
 		resp.Body.Close()
@@ -450,19 +450,19 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 
 	teamA := getTeamID(t, leaderA, "Yggdrasil")
 	b, _ := json.Marshal(map[string]any{"start_date": "2027-03-01", "end_date": "2027-03-05", "used_by_team_id": teamA, "title": "Booking A"})
-	resp, _ = leaderA.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leaderA.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingAResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingAResp)
 	resp.Body.Close()
 	bookingA := bookingAResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "UpdateSwapTest", "quantity": 1})
-	resp, _ = leaderA.Post("/api/v0/bookings/"+bookingA+"/items", bytes.NewReader(b))
+	resp, _ = leaderA.Post("/api/v1/bookings/"+bookingA+"/items", bytes.NewReader(b))
 	resp.Body.Close()
-	resp, _ = leaderA.Post("/api/v0/bookings/"+bookingA+"/submit", nil)
+	resp, _ = leaderA.Post("/api/v1/bookings/"+bookingA+"/submit", nil)
 	resp.Body.Close()
 
-	resp, _ = leaderA.Get("/api/v0/bookings/" + bookingA)
+	resp, _ = leaderA.Get("/api/v1/bookings/" + bookingA)
 	var detailA map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailA)
 	resp.Body.Close()
@@ -476,22 +476,22 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 	// also deterministically gets assigned X.
 	teamC := getTeamID(t, leaderC, "Flaskpostorné")
 	b, _ = json.Marshal(map[string]any{"start_date": "2027-03-10", "end_date": "2027-03-15", "used_by_team_id": teamC, "title": "Booking C"})
-	resp, _ = leaderC.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leaderC.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingCResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingCResp)
 	resp.Body.Close()
 	bookingC := bookingCResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "UpdateSwapTest", "quantity": 1})
-	resp, _ = leaderC.Post("/api/v0/bookings/"+bookingC+"/items", bytes.NewReader(b))
+	resp, _ = leaderC.Post("/api/v1/bookings/"+bookingC+"/items", bytes.NewReader(b))
 	resp.Body.Close()
-	resp, _ = leaderC.Post("/api/v0/bookings/"+bookingC+"/submit", nil)
+	resp, _ = leaderC.Post("/api/v1/bookings/"+bookingC+"/submit", nil)
 	resp.Body.Close()
 
 	// Move booking A's dates to overlap booking C's window. Its exact unit
 	// (X) is now held by C, but Y is free - expect a silent swap, not a 409.
 	b, _ = json.Marshal(map[string]any{"start_date": "2027-03-12", "end_date": "2027-03-13", "title": "Booking A - rescheduled"})
-	resp, err := leaderA.Put("/api/v0/bookings/"+bookingA, bytes.NewReader(b))
+	resp, err := leaderA.Put("/api/v1/bookings/"+bookingA, bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -501,7 +501,7 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 		t.Fatalf("expected 200 (silent swap, not a conflict), got %d: %s", resp.StatusCode, body)
 	}
 
-	resp, _ = leaderA.Get("/api/v0/bookings/" + bookingA)
+	resp, _ = leaderA.Get("/api/v1/bookings/" + bookingA)
 	defer resp.Body.Close()
 	var detailAfter map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailAfter)
@@ -510,7 +510,7 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 		t.Errorf("expected article swapped to Y (%s), got %v", articleY, itemAfter["article_id"])
 	}
 
-	resp, err = leaderA.Get("/api/v0/bookings/" + bookingA + "/events")
+	resp, err = leaderA.Get("/api/v1/bookings/" + bookingA + "/events")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +543,7 @@ func TestDelayPreview(t *testing.T) {
 	articleX := articleIDs[0]
 
 	t.Run("no waiting booking reports blocked false", func(t *testing.T) {
-		resp, err := leaderA.Get("/api/v0/bookings/" + bookingA + "/items/" + itemIDs[0] + "/delay-preview?expected_return_date=" + time.Now().AddDate(0, 0, 12).Format("2006-01-02"))
+		resp, err := leaderA.Get("/api/v1/bookings/" + bookingA + "/items/" + itemIDs[0] + "/delay-preview?expected_return_date=" + time.Now().AddDate(0, 0, 12).Format("2006-01-02"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -562,17 +562,17 @@ func TestDelayPreview(t *testing.T) {
 	startB := now.AddDate(0, 0, 10).Format("2006-01-02")
 	endB := now.AddDate(0, 0, 15).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
-	resp, _ := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingBResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingBResp)
 	resp.Body.Close()
 	bookingB := bookingBResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
-	resp, _ = leaderB.Post("/api/v0/bookings/"+bookingB+"/items", bytes.NewReader(b))
+	resp, _ = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	var detailB map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailB)
 	resp.Body.Close()
@@ -583,7 +583,7 @@ func TestDelayPreview(t *testing.T) {
 
 	t.Run("waiting booking reports blocked true with holder info", func(t *testing.T) {
 		expectedReturn := now.AddDate(0, 0, 12).Format("2006-01-02")
-		resp, err := leaderA.Get("/api/v0/bookings/" + bookingA + "/items/" + itemIDs[0] + "/delay-preview?expected_return_date=" + expectedReturn)
+		resp, err := leaderA.Get("/api/v1/bookings/" + bookingA + "/items/" + itemIDs[0] + "/delay-preview?expected_return_date=" + expectedReturn)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -602,7 +602,7 @@ func TestDelayPreview(t *testing.T) {
 	})
 
 	// Preview must not have changed anything - booking A's item still holds X.
-	resp, _ = leaderA.Get("/api/v0/bookings/" + bookingA)
+	resp, _ = leaderA.Get("/api/v1/bookings/" + bookingA)
 	defer resp.Body.Close()
 	var detailA map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailA)
@@ -639,17 +639,17 @@ func TestGetBooking_BlockedItems(t *testing.T) {
 	startB := now.AddDate(0, 0, -2).Format("2006-01-02")
 	endB := now.AddDate(0, 0, 3).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
-	resp, _ := leaderB.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingBResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingBResp)
 	resp.Body.Close()
 	bookingB := bookingBResp["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
-	resp, _ = leaderB.Post("/api/v0/bookings/"+bookingB+"/items", bytes.NewReader(b))
+	resp, _ = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	var detailB map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailB)
 	resp.Body.Close()
@@ -672,10 +672,10 @@ func TestGetBooking_BlockedItems(t *testing.T) {
 	_ = itemIDs
 	leaderA := env.ClientAs("leader-yggdrasil")
 	rb, _ := json.Marshal(map[string]any{"return_status": "returned_ok"})
-	resp, _ = leaderA.Put("/api/v0/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(rb))
+	resp, _ = leaderA.Put("/api/v1/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return", bytes.NewReader(rb))
 	resp.Body.Close()
 
-	resp, _ = leaderB.Get("/api/v0/bookings/" + bookingB)
+	resp, _ = leaderB.Get("/api/v1/bookings/" + bookingB)
 	defer resp.Body.Close()
 	var detailAfter map[string]any
 	json.NewDecoder(resp.Body).Decode(&detailAfter)

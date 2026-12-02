@@ -98,7 +98,7 @@
 			import('photoswipe/style.css');
 			const dims = formatDimensions[img.format] ?? { w: 1920, h: 1440 };
 			const pswp = new pswpModule.default({
-				dataSource: [{ src: `/api/v0/images/${img.file_id}.webp`, width: dims.w, height: dims.h }],
+				dataSource: [{ src: `/api/v1/images/${img.file_id}.webp`, width: dims.w, height: dims.h }],
 				index: 0,
 				padding: { top: 20, bottom: 40, left: 0, right: 0 },
 			});
@@ -148,7 +148,7 @@
 			<div class="p-4 space-y-4 overflow-y-auto">
 				<div class="bg-neutral-100 rounded p-2 flex justify-center">
 					<button type="button" onclick={() => openFullscreen(selected!)} class="cursor-zoom-in">
-						<img src="/api/v0/images/{selected.file_id}.webp" alt={selected.title} class="max-h-64 rounded object-contain" />
+						<img src="/api/v1/images/{selected.file_id}.webp" alt={selected.title} class="max-h-64 rounded object-contain" />
 					</button>
 				</div>
 
@@ -206,12 +206,12 @@
 							<div class="border rounded overflow-hidden transition-colors" class:hover:border-blue-400={!alreadyAdded} class:hover:shadow={!alreadyAdded} class:opacity-40={alreadyAdded}>
 								<div class="bg-neutral-100 flex justify-center p-1">
 									<a
-										href="/api/v0/images/{img.file_id}.webp"
+										href="/api/v1/images/{img.file_id}.webp"
 										data-pswp-width={dims.w}
 										data-pswp-height={dims.h}
 										class="pswp-link block cursor-zoom-in"
 									>
-										<img src="/api/v0/images/{img.file_id}_thumb.webp" alt={img.title} class="h-32 sm:h-40 md:h-44 object-contain" loading="lazy" />
+										<img src="/api/v1/images/{img.file_id}_thumb.webp" alt={img.title} class="h-32 sm:h-40 md:h-44 object-contain" loading="lazy" />
 									</a>
 								</div>
 								<div class="p-2 space-y-0.5">

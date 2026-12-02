@@ -26,13 +26,13 @@ func TestInventoryManagement(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Get seed IDs
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -40,7 +40,7 @@ func TestInventoryManagement(t *testing.T) {
 
 	t.Run("group settings CRUD", func(t *testing.T) {
 		// GET returns defaults when no settings exist
-		resp, _ := manager.Get("/api/v0/group-settings")
+		resp, _ := manager.Get("/api/v1/group-settings")
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
 		}
@@ -57,7 +57,7 @@ func TestInventoryManagement(t *testing.T) {
 			"default_approval_level":  "none",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ = manager.Put("/api/v0/group-settings", bytes.NewReader(b))
+		resp, _ = manager.Put("/api/v1/group-settings", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -69,7 +69,7 @@ func TestInventoryManagement(t *testing.T) {
 		}
 
 		// GET returns saved settings; gchat_webhook_url was removed in migration 00009
-		resp, _ = manager.Get("/api/v0/group-settings")
+		resp, _ = manager.Get("/api/v1/group-settings")
 		json.NewDecoder(resp.Body).Decode(&settings)
 		resp.Body.Close()
 		if _, hasKey := settings["gchat_configured"]; !hasKey {
@@ -90,7 +90,7 @@ func TestInventoryManagement(t *testing.T) {
 			"smtp_key":                "secret-api-key",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Put("/api/v0/group-settings", bytes.NewReader(b))
+		resp, _ := manager.Put("/api/v1/group-settings", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -117,7 +117,7 @@ func TestInventoryManagement(t *testing.T) {
 			"smtp_user": "apikey",
 		}
 		b2, _ := json.Marshal(body2)
-		resp, _ = manager.Put("/api/v0/group-settings", bytes.NewReader(b2))
+		resp, _ = manager.Put("/api/v1/group-settings", bytes.NewReader(b2))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200 on key-preserve, got %d: %s", resp.StatusCode, respBody)
@@ -138,7 +138,7 @@ func TestInventoryManagement(t *testing.T) {
 			"smtp_key":  "",
 		}
 		b3, _ := json.Marshal(body3)
-		resp, _ = manager.Put("/api/v0/group-settings", bytes.NewReader(b3))
+		resp, _ = manager.Put("/api/v1/group-settings", bytes.NewReader(b3))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200 on key-clear, got %d: %s", resp.StatusCode, respBody)
@@ -152,7 +152,7 @@ func TestInventoryManagement(t *testing.T) {
 	})
 
 	t.Run("leader cannot access group settings", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/group-settings")
+		resp, _ := leader.Get("/api/v1/group-settings")
 		if resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d", resp.StatusCode)
 		}
@@ -167,13 +167,13 @@ func TestInventoryManagement(t *testing.T) {
 			"location_id": locID,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
 		resp.Body.Close()
 
 		// Try to delete the location
-		resp, _ = manager.Delete("/api/v0/locations/" + locID)
+		resp, _ = manager.Delete("/api/v1/locations/" + locID)
 		if resp.StatusCode != http.StatusConflict {
 			t.Fatalf("expected 409, got %d", resp.StatusCode)
 		}
@@ -189,7 +189,7 @@ func TestInventoryManagement(t *testing.T) {
 		}
 
 		// Clean up
-		manager.Delete("/api/v0/articles/" + article["id"].(string))
+		manager.Delete("/api/v1/articles/" + article["id"].(string))
 	})
 
 	t.Run("category delete blocked by articles", func(t *testing.T) {
@@ -199,12 +199,12 @@ func TestInventoryManagement(t *testing.T) {
 			"location_id": locID,
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
 		resp.Body.Close()
 
-		resp, _ = manager.Delete("/api/v0/categories/" + catID)
+		resp, _ = manager.Delete("/api/v1/categories/" + catID)
 		if resp.StatusCode != http.StatusConflict {
 			t.Fatalf("expected 409, got %d", resp.StatusCode)
 		}
@@ -215,18 +215,18 @@ func TestInventoryManagement(t *testing.T) {
 			t.Errorf("expected error has_articles, got %v", errBody["error"])
 		}
 
-		manager.Delete("/api/v0/articles/" + article["id"].(string))
+		manager.Delete("/api/v1/articles/" + article["id"].(string))
 	})
 
 	t.Run("empty location can be deleted", func(t *testing.T) {
 		// Create a new location
 		b, _ := json.Marshal(map[string]any{"name": "Temp Location", "sort_order": 99})
-		resp, _ := manager.Post("/api/v0/locations", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/locations", bytes.NewReader(b))
 		var loc map[string]any
 		json.NewDecoder(resp.Body).Decode(&loc)
 		resp.Body.Close()
 
-		resp, _ = manager.Delete("/api/v0/locations/" + loc["id"].(string))
+		resp, _ = manager.Delete("/api/v1/locations/" + loc["id"].(string))
 		if resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d", resp.StatusCode)
 		}
@@ -244,7 +244,7 @@ func TestInventoryManagement(t *testing.T) {
 			"purchase_price":  "1299.50",
 		}
 		b, _ := json.Marshal(body)
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		if resp.StatusCode != http.StatusCreated {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 201, got %d: %s", resp.StatusCode, respBody)
@@ -259,7 +259,7 @@ func TestInventoryManagement(t *testing.T) {
 		}
 
 		// GET returns the fields
-		resp, _ = manager.Get("/api/v0/articles/" + articleID)
+		resp, _ = manager.Get("/api/v1/articles/" + articleID)
 		json.NewDecoder(resp.Body).Decode(&article)
 		resp.Body.Close()
 		if article["manager_notes"] != "Borrowed from Kustscouterna" {
@@ -271,7 +271,7 @@ func TestInventoryManagement(t *testing.T) {
 		body["status"] = "ok"
 		body["approval_level"] = "none"
 		b, _ = json.Marshal(body)
-		resp, _ = manager.Put("/api/v0/articles/"+articleID, bytes.NewReader(b))
+		resp, _ = manager.Put("/api/v1/articles/"+articleID, bytes.NewReader(b))
 		if resp.StatusCode != http.StatusOK {
 			respBody, _ := io.ReadAll(resp.Body)
 			t.Fatalf("expected 200, got %d: %s", resp.StatusCode, respBody)
@@ -282,6 +282,6 @@ func TestInventoryManagement(t *testing.T) {
 			t.Errorf("expected updated manager_notes, got %v", article["manager_notes"])
 		}
 
-		manager.Delete("/api/v0/articles/" + articleID)
+		manager.Delete("/api/v1/articles/" + articleID)
 	})
 }

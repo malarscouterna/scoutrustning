@@ -202,7 +202,7 @@ What's deferred:
 │ ScoutID   │     │    SvelteKit       │     │    Go API        │
 │ Keycloak  │◄───►│                    │────►│    (Chi)         │
 │  (OIDC)   │     │  - @scouterna/     │     │                  │
-└───────────┘     │    ui-webc         │     │  - /api/v0/*     │
+└───────────┘     │    ui-webc         │     │  - /api/v1/*     │
                   │  - responsive      │     │  - JWT verify    │
                   │  - mobile-first    │     │  - group_id      │
                   └────────────────────┘     │    scoping       │
@@ -676,10 +676,10 @@ The project uses [Semantic Versioning](https://semver.org/). The API and fronten
 
 ### API versioning
 
-The API is served under `/api/v0/*`. The version in the URL is the API contract version, not the release version.
+The API is served under `/api/v1/*`. The version in the URL is the API contract version, not the release version.
 
-- `/api/v0/*` is the current pre-release API (breaking changes allowed without version bump)
-- When ready for production, move to `/api/v1/*`. Future breaking changes introduce `/api/v2/*` with a deprecation period for v1
+- `/api/v1/*` is the current API for the v1.0 release
+- Future breaking changes introduce `/api/v2/*` with a deprecation period for v1
 - Non-breaking additions (new fields, new endpoints) are added to the current version
 
 ### Release flow
@@ -914,7 +914,7 @@ Remaining (frontend only):
 - Multi-tenancy hardening
 
 ### Phase 6 - External API
-Read-only API for external consumers (other scout websites, apps, digital signage). Separate from the internal `/api/v0/*` which is session-authenticated and proxied through SvelteKit.
+Read-only API for external consumers (other scout websites, apps, digital signage). Separate from the internal `/api/v1/*` which is session-authenticated and proxied through SvelteKit.
 
 - Authentication via API key per group, issued by equipment managers in settings, stored hashed, scoped to one group
 - Served under `/api/public/v1/*` (separate version track from internal API)
@@ -925,7 +925,7 @@ Read-only API for external consumers (other scout websites, apps, digital signag
 
 ### Phase 6 - External API
 
-A read-only public API for external consumers (other scout websites, apps, digital signage, etc.). Separate from the internal `/api/v0/*` which is session-authenticated and proxied through SvelteKit.
+A read-only public API for external consumers (other scout websites, apps, digital signage, etc.). Separate from the internal `/api/v1/*` which is session-authenticated and proxied through SvelteKit.
 
 **Authentication**: API key per group, issued by equipment managers via the settings page. Keys are stored hashed in the database. Requests authenticate via `Authorization: Bearer <key>` header. Each key is scoped to a single group - no cross-group access.
 
@@ -948,7 +948,7 @@ A read-only public API for external consumers (other scout websites, apps, digit
 Swedish (`sv`) and English (`en`) are supported. Swedish is the default.
 
 - **Current state**: Full i18n system in place. All UI strings go through Paraglide on the frontend and `i18n.T()` on the backend. See `docs/implementation/i18n.md` for architecture details.
-- Language is resolved per request: user preference → group default → `sv`. Set via `PUT /api/v0/me/language` (user) or `PUT /api/v0/group-settings` (group default).
+- Language is resolved per request: user preference → group default → `sv`. Set via `PUT /api/v1/me/language` (user) or `PUT /api/v1/group-settings` (group default).
 - User-generated content (article names, category names, descriptions, issue titles) is stored as-is and not translated.
 - Code, comments, API field names, and documentation are always in English.
 

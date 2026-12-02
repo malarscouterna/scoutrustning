@@ -77,7 +77,7 @@ func TestManagerContacts(t *testing.T) {
 	seedContactUsers(t, env)
 
 	t.Run("plain book-level member sees manager users and shared mailbox", func(t *testing.T) {
-		resp, err := env.ClientAs("leader-yggdrasil").Get("/api/v0/group-settings/contacts")
+		resp, err := env.ClientAs("leader-yggdrasil").Get("/api/v1/group-settings/contacts")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +133,7 @@ func TestManagerContacts(t *testing.T) {
 	})
 
 	t.Run("contacts are scoped to the caller's group", func(t *testing.T) {
-		resp, err := env.ClientAs("other-kar-leader").Get("/api/v0/group-settings/contacts")
+		resp, err := env.ClientAs("other-kar-leader").Get("/api/v1/group-settings/contacts")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +152,7 @@ func TestManagerContacts(t *testing.T) {
 	})
 
 	t.Run("unauthenticated request is rejected", func(t *testing.T) {
-		resp, err := http.Get(env.Server.URL + "/api/v0/group-settings/contacts")
+		resp, err := http.Get(env.Server.URL + "/api/v1/group-settings/contacts")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +177,7 @@ func TestGroupSettingsAdminEmail(t *testing.T) {
 	})
 
 	t.Run("manager sees the platform admin email", func(t *testing.T) {
-		resp, err := env.ClientAs("manager-equipment").Get("/api/v0/group-settings")
+		resp, err := env.ClientAs("manager-equipment").Get("/api/v1/group-settings")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +195,7 @@ func TestGroupSettingsAdminEmail(t *testing.T) {
 	t.Run("non-manager is forbidden and cannot read it elsewhere", func(t *testing.T) {
 		leader := env.ClientAs("leader-yggdrasil")
 
-		resp, err := leader.Get("/api/v0/group-settings")
+		resp, err := leader.Get("/api/v1/group-settings")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -203,7 +203,7 @@ func TestGroupSettingsAdminEmail(t *testing.T) {
 
 		// The member-facing contacts endpoint must never expose the platform
 		// contact - it lists the group's own managers only.
-		resp, err = leader.Get("/api/v0/group-settings/contacts")
+		resp, err = leader.Get("/api/v1/group-settings/contacts")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +218,7 @@ func TestJoinContact(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
 
 	join := &handler.JoinHandler{AdminTo: "admin@system.example"}
-	env.Router.Route("/api/v0/join", func(r chi.Router) {
+	env.Router.Route("/api/v1/join", func(r chi.Router) {
 		r.Use(auth.Middleware(auth.MiddlewareConfig{
 			DevMode:       true,
 			Resolver:      &handler.DBTeamResolver{Q: env.Queries},
@@ -236,7 +236,7 @@ func TestJoinContact(t *testing.T) {
 	})
 
 	t.Run("returns the configured admin email", func(t *testing.T) {
-		resp, err := applicant.Get("/api/v0/join/contact")
+		resp, err := applicant.Get("/api/v1/join/contact")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -256,7 +256,7 @@ func TestJoinContact(t *testing.T) {
 
 	t.Run("empty string when unset", func(t *testing.T) {
 		join.AdminTo = ""
-		resp, err := applicant.Get("/api/v0/join/contact")
+		resp, err := applicant.Get("/api/v1/join/contact")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -272,7 +272,7 @@ func TestJoinContact(t *testing.T) {
 	})
 
 	t.Run("unauthenticated request is rejected", func(t *testing.T) {
-		resp, err := http.Get(env.Server.URL + "/api/v0/join/contact")
+		resp, err := http.Get(env.Server.URL + "/api/v1/join/contact")
 		if err != nil {
 			t.Fatal(err)
 		}

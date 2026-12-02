@@ -215,7 +215,7 @@
 {#if editingMeta}
 	<div class="border rounded-lg p-4 bg-white space-y-3">
 		<div class="flex items-start gap-4">
-			<img src="/api/v0/images/{editingMeta.file_id}_thumb.webp" alt={editingMeta.title} class="h-32 rounded object-contain shrink-0" />
+			<img src="/api/v1/images/{editingMeta.file_id}_thumb.webp" alt={editingMeta.title} class="h-32 rounded object-contain shrink-0" />
 			<div class="flex-1 space-y-3 min-w-0">
 				<label class="block">
 					<span class="text-sm text-neutral-600 block mb-1">Titel</span>
@@ -256,14 +256,14 @@
 					</div>
 				{:else}
 					<a
-						href="/api/v0/images/{imgId}.webp"
+						href="/api/v1/images/{imgId}.webp"
 						data-pswp-width={dims.w}
 						data-pswp-height={dims.h}
 						class="pswp-link block cursor-zoom-in {thumbClass}"
 					>
 						<img
 							alt={alt}
-							src="/api/v0/images/{imgId}_thumb.webp"
+							src="/api/v1/images/{imgId}_thumb.webp"
 							class="h-full rounded object-contain"
 							loading="lazy"
 							onerror={() => handleImgError(imgId)}

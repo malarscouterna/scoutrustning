@@ -62,11 +62,11 @@ fi
 echo "Web server ready."
 
 # Fetch real IDs for dynamic routes
-BOOKING_ID=$(curl -s "$API/api/v0/bookings" -H "X-Dev-Role-Override: leader-yggdrasil" \
+BOOKING_ID=$(curl -s "$API/api/v1/bookings" -H "X-Dev-Role-Override: leader-yggdrasil" \
   | python3 -c "import json,sys; bs=json.load(sys.stdin); print(bs[0]['id'] if bs else '')" 2>/dev/null)
-ARTICLE_ID=$(curl -s "$API/api/v0/articles" -H "X-Dev-Role-Override: manager-equipment" \
+ARTICLE_ID=$(curl -s "$API/api/v1/articles" -H "X-Dev-Role-Override: manager-equipment" \
   | python3 -c "import json,sys; arts=json.load(sys.stdin); print(arts[0]['id'] if arts else '')" 2>/dev/null)
-ISSUE_ID=$(curl -s "$API/api/v0/issues" -H "X-Dev-Role-Override: manager-equipment" \
+ISSUE_ID=$(curl -s "$API/api/v1/issues" -H "X-Dev-Role-Override: manager-equipment" \
   | python3 -c "import json,sys; issues=json.load(sys.stdin); print(issues[0]['id'] if issues else '')" 2>/dev/null)
 
 echo "Using booking_id=${BOOKING_ID:-<none>}, article_id=${ARTICLE_ID:-<none>}, issue_id=${ISSUE_ID:-<none>}"

@@ -1,4 +1,4 @@
-const API_BASE = '/api/v0';
+const API_BASE = '/api/v1';
 
 export interface ArticleLink {
 	id: string;

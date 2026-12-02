@@ -189,7 +189,7 @@
 		import('photoswipe').then((pswpModule) => {
 			import('photoswipe/style.css');
 			const pswp = new pswpModule.default({
-				dataSource: [{ src: `/api/v0/images/${img.file_id}.webp`, width: d.w, height: d.h }],
+				dataSource: [{ src: `/api/v1/images/${img.file_id}.webp`, width: d.w, height: d.h }],
 				index: 0,
 				padding: { top: 20, bottom: 40, left: 0, right: 0 },
 			});
@@ -1410,7 +1410,7 @@
 					{#if editingMyImage}
 				<div class="border rounded-lg p-4 bg-white space-y-3 mb-4">
 							<div class="flex items-start gap-4">
-						<img src="/api/v0/images/{editingMyImage.file_id}_thumb.webp" alt={editingMyImage.title} class="h-32 rounded object-contain shrink-0" />
+						<img src="/api/v1/images/{editingMyImage.file_id}_thumb.webp" alt={editingMyImage.title} class="h-32 rounded object-contain shrink-0" />
 								<div class="flex-1 space-y-3 min-w-0">
 									<label class="block">
 										<span class="text-sm text-neutral-600 block mb-1">{m.page_profile_image_title_label()}</span>
@@ -1444,7 +1444,7 @@
 					<div class="border rounded overflow-hidden w-[calc(33.333%-0.5rem)]">
 						<button type="button" onclick={() => openFullscreen(img)} class="w-full cursor-zoom-in">
 									<img
-										src="/api/v0/images/{img.file_id}_thumb.webp"
+										src="/api/v1/images/{img.file_id}_thumb.webp"
 										alt={img.title || m.page_profile_image_no_title()}
 										class="w-full h-[160px] rounded-t object-contain bg-neutral-50"
 										loading="lazy"

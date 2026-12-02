@@ -21,13 +21,13 @@ func setupPickupEnv(t *testing.T, env *testutil.TestEnv) (bookingID string, item
 	manager := env.ClientAs("manager-equipment")
 	leader := env.ClientAs("leader-yggdrasil")
 
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -43,7 +43,7 @@ func setupPickupEnv(t *testing.T, env *testutil.TestEnv) (bookingID string, item
 			"location_id":          locID,
 			"individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
 		resp.Body.Close()
@@ -56,21 +56,21 @@ func setupPickupEnv(t *testing.T, env *testutil.TestEnv) (bookingID string, item
 	teamID := getTeamID(t, leader, "Yggdrasil")
 	start, end := todayRange(5)
 	b, _ := json.Marshal(map[string]any{"start_date": start, "end_date": end, "used_by_team_id": teamID, "title": "Test booking"})
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID = booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "Sibley", "quantity": 2})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/submit", nil)
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 	resp.Body.Close()
 
 	// Get item IDs
-	resp, _ = leader.Get("/api/v0/bookings/" + bookingID)
+	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	var detail map[string]any
 	json.NewDecoder(resp.Body).Decode(&detail)
 	resp.Body.Close()
@@ -116,12 +116,12 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 		// Create a draft (don't submit)
 		start, end := todayRange(3)
 		b, _ := json.Marshal(map[string]any{"start_date": start, "end_date": end, "title": "Test booking"})
-		resp, _ := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var draft map[string]any
 		json.NewDecoder(resp.Body).Decode(&draft)
 		resp.Body.Close()
 
-		resp, err := leader.Post("/api/v0/bookings/"+draft["id"].(string)+"/pickup", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+draft["id"].(string)+"/pickup", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +133,7 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 	})
 
 	t.Run("transition confirmed booking to picked_up", func(t *testing.T) {
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -153,7 +153,7 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 
 	t.Run("mark item as picked_up", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"pickup_status": "picked_up"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -174,7 +174,7 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 	t.Run("lost pickup_status is rejected", func(t *testing.T) {
 		// 'lost' was removed from pickup_status in the issues revamp migration
 		b, _ := json.Marshal(map[string]any{"pickup_status": "lost"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[1]+"/pickup", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[1]+"/pickup", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -188,7 +188,7 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 
 	t.Run("invalid pickup_status rejected", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"pickup_status": "invalid"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +200,7 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 	})
 
 	t.Run("get booking shows pickup statuses", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 
 		var result map[string]any
@@ -230,12 +230,12 @@ func TestPickupFlow_SwapArticle(t *testing.T) {
 	bookingID, itemIDs, extraArticleID := setupPickupEnv(t, env)
 
 	// Transition to picked_up
-	resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+	resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 	resp.Body.Close()
 
 	t.Run("swap article on booking item", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"new_article_id": extraArticleID})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/swap", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/swap", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -260,7 +260,7 @@ func TestPickupFlow_SwapArticle(t *testing.T) {
 		// The original article from item[0] is now free, but item[1] still has its article.
 		// Try to swap item[1] to the same article that item[0] now has (extraArticleID) — should conflict.
 		b, _ := json.Marshal(map[string]any{"new_article_id": extraArticleID})
-		resp, err := leader.Post("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[1]+"/swap", bytes.NewReader(b))
+		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[1]+"/swap", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -281,17 +281,17 @@ func TestPickupFlow_UndoPickupStatus(t *testing.T) {
 	bookingID, itemIDs, _ := setupPickupEnv(t, env)
 
 	// Transition to picked_up
-	resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+	resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 	resp.Body.Close()
 
 	// Mark as picked_up first
 	b, _ := json.Marshal(map[string]any{"pickup_status": "picked_up"})
-	resp, _ = leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
+	resp, _ = leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("undo pickup status by sending empty string", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"pickup_status": ""})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -310,7 +310,7 @@ func TestPickupFlow_UndoPickupStatus(t *testing.T) {
 	})
 
 	t.Run("booking stays picked_up when all pickups undone", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v0/bookings/" + bookingID)
+		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
@@ -323,7 +323,7 @@ func TestPickupFlow_UndoPickupStatus(t *testing.T) {
 	t.Run("item can be re-marked without re-entering pickup", func(t *testing.T) {
 		// Booking stays picked_up so no re-transition needed
 		b, _ := json.Marshal(map[string]any{"pickup_status": "picked_up"})
-		resp, err := leader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -350,13 +350,13 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	// Setup: create 3 articles
-	resp, _ := manager.Get("/api/v0/locations")
+	resp, _ := manager.Get("/api/v1/locations")
 	var locations []map[string]any
 	json.NewDecoder(resp.Body).Decode(&locations)
 	resp.Body.Close()
 	locID := locations[0]["id"].(string)
 
-	resp, _ = manager.Get("/api/v0/categories")
+	resp, _ = manager.Get("/api/v1/categories")
 	var categories []map[string]any
 	json.NewDecoder(resp.Body).Decode(&categories)
 	resp.Body.Close()
@@ -367,24 +367,24 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 			"commercial_name": "Yxa", "common_name": "Yxa " + string(rune('1'+i)),
 			"category_id": catID, "location_id": locID, "individually_tracked": true,
 		})
-		resp, _ := manager.Post("/api/v0/articles", bytes.NewReader(b))
+		resp, _ := manager.Post("/api/v1/articles", bytes.NewReader(b))
 		resp.Body.Close()
 	}
 
 	// Create a booking with 2 Yxa
 	b, _ := json.Marshal(map[string]any{"start_date": "2026-06-01", "end_date": "2026-06-05", "title": "Test booking"})
-	resp, _ = leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
 	resp.Body.Close()
 	bookingID := booking["id"].(string)
 
 	b, _ = json.Marshal(map[string]any{"commercial_name": "Yxa", "quantity": 2})
-	resp, _ = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(b))
+	resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("returns individual articles", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -407,7 +407,7 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 	})
 
 	t.Run("exclude_booking_id shows articles from that booking as available", func(t *testing.T) {
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID)
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -433,7 +433,7 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 		// against its own date range (e.g. after a title-only edit that
 		// resends unchanged dates) - the booking's own items must not be
 		// spuriously flagged as unavailable.
-		resp, err := leader.Get("/api/v0/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID + "&exclude_own_items=false")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID + "&exclude_own_items=false")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -462,12 +462,12 @@ func TestPickupFlow_AccessControl(t *testing.T) {
 	bookingID, itemIDs, _ := setupPickupEnv(t, env)
 
 	// Transition to picked_up
-	resp, _ := leader.Post("/api/v0/bookings/"+bookingID+"/pickup", nil)
+	resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 	resp.Body.Close()
 
 	t.Run("other leader cannot update pickup status", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"pickup_status": "picked_up"})
-		resp, err := otherLeader.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
+		resp, err := otherLeader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -480,7 +480,7 @@ func TestPickupFlow_AccessControl(t *testing.T) {
 
 	t.Run("other leader cannot swap article", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"new_article_id": "00000000-0000-0000-0000-000000000000"})
-		resp, err := otherLeader.Post("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/swap", bytes.NewReader(b))
+		resp, err := otherLeader.Post("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/swap", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -494,7 +494,7 @@ func TestPickupFlow_AccessControl(t *testing.T) {
 	t.Run("equipment manager can update pickup status", func(t *testing.T) {
 		manager := env.ClientAs("manager-equipment")
 		b, _ := json.Marshal(map[string]any{"pickup_status": "picked_up"})
-		resp, err := manager.Put("/api/v0/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
+		resp, err := manager.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
 		}

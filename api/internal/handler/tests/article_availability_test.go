@@ -30,7 +30,7 @@ func TestArticleListAvailabilityIncludesDraftReservations(t *testing.T) {
 		"used_by_team_id": getTeamID(t, leader, "Yggdrasil"),
 	}
 	b, _ := json.Marshal(bookingBody)
-	resp, err := leader.Post("/api/v0/bookings", bytes.NewReader(b))
+	resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	if err != nil {
 		t.Fatalf("create booking: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestArticleListAvailabilityIncludesDraftReservations(t *testing.T) {
 
 	itemBody := map[string]any{"commercial_name": "Stormkök", "quantity": 1}
 	ib, _ := json.Marshal(itemBody)
-	resp, err = leader.Post("/api/v0/bookings/"+bookingID+"/items", bytes.NewReader(ib))
+	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(ib))
 	if err != nil {
 		t.Fatalf("add booking item: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestArticleListAvailabilityIncludesDraftReservations(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	resp, err = leader.Get("/api/v0/articles?with_availability=true&date=" + today)
+	resp, err = leader.Get("/api/v1/articles?with_availability=true&date=" + today)
 	if err != nil {
 		t.Fatalf("list articles: %v", err)
 	}

@@ -89,7 +89,7 @@ Committed generated files must never be edited by hand - always edit the source 
   - `ci:` — CI/CD pipeline changes
   - `style:` — formatting, whitespace (no logic change)
   Only `feat` and `fix` trigger version bumps via Release Please. Use scopes when helpful: `feat(api):`, `fix(web):`, `docs(spec):`.
-- API is versioned as `v0` (pre-release). Breaking changes don't require version bumps.
+- API is versioned as `v1`. Breaking changes require a new major version (`/api/v2`); additive changes stay within v1.
 - The Go API is language-agnostic: returns data as stored, uses error keys (not human-readable messages) so the frontend can translate them.
 - Code, comments, API field names, and documentation are always in English.
 - Use ` - ` instead of em-dashes (—) in documentation and comments. Replace em-dashes when editing a file.

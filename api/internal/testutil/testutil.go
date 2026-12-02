@@ -180,9 +180,9 @@ func SetupTestEnv(t *testing.T) *TestEnv {
 	}
 }
 
-// MountV1 mounts an authenticated subrouter at /api/v0 with auth + user upsert middleware.
+// MountV1 mounts an authenticated subrouter at /api/v1 with auth + user upsert middleware.
 func (e *TestEnv) MountV1(fn func(r chi.Router)) {
-	e.Router.Route("/api/v0", func(r chi.Router) {
+	e.Router.Route("/api/v1", func(r chi.Router) {
 		r.Use(auth.Middleware(auth.MiddlewareConfig{
 			DevMode:      true,
 			PersonasPath: e.personasPath,

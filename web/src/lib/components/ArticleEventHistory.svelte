@@ -106,12 +106,12 @@
 						{#if eventImageIds?.length}
 							{#each eventImageIds as imgId}
 								<a
-									href="/api/v0/images/{imgId}.webp"
+									href="/api/v1/images/{imgId}.webp"
 									data-pswp-width="1920"
 									data-pswp-height="1440"
 									class="pswp-event-img block cursor-zoom-in shrink-0"
 								>
-									<img src="/api/v0/images/{imgId}_thumb.webp" alt="" class="h-40 rounded object-contain" />
+									<img src="/api/v1/images/{imgId}_thumb.webp" alt="" class="h-40 rounded object-contain" />
 								</a>
 							{/each}
 						{/if}

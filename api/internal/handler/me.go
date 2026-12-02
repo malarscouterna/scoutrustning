@@ -90,10 +90,10 @@ func (h *MeHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if settings, err := h.Q.GetGroupSettings(r.Context(), claims.GroupID); err == nil {
 		lang = settings.DefaultLanguage
 		if settings.LogoFileID.Valid {
-			logoURL = "/api/v0/public/groups/" + claims.GroupID + "/logo?v=" + formatUUID(settings.LogoFileID)
+			logoURL = "/api/v1/public/groups/" + claims.GroupID + "/logo?v=" + formatUUID(settings.LogoFileID)
 		}
 		if settings.LogoSquareFileID.Valid {
-			logoSquareURL = "/api/v0/public/groups/" + claims.GroupID + "/logo-square?v=" + formatUUID(settings.LogoSquareFileID)
+			logoSquareURL = "/api/v1/public/groups/" + claims.GroupID + "/logo-square?v=" + formatUUID(settings.LogoSquareFileID)
 		}
 	}
 	if user, err := h.Q.GetUser(r.Context(), db.GetUserParams{
