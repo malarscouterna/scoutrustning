@@ -6,6 +6,16 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-02
 
+### Pre-release completion: collaborative bookings, CSV round-trip, contacts, v1
+
+- **Collaborative bookings** (`booking_participants`, migration `00026`): users or teams added as editor/viewer; view/edit/manage access split; primary-team approval resolution; participant and user-search endpoints; participant UI, list badges and role gating. See [collaborative-bookings.md](collaborative-bookings.md). Commits `5387430`, `6199852`.
+- **CSV round-trip**: server-side import-compatible export, preview/confirm import with per-row duplicate actions, settings UI, updated help text and guide. The legacy one-shot import was removed. See [csv-roundtrip.md](csv-roundtrip.md). Commits `8980a61`, `901e529`, `a5d7a05`.
+- **Contact surfaces**: logged-in footer with guide + contact modal, group manager contacts endpoint, `ADMIN_EMAIL` scoping, `/join` system contact and `init-group --contact-email`. Commits `6cb7f9c`, `a063770`.
+- **Print-friendly pickup list** on booking detail: `c77acc9`.
+- **Logged-out language switcher** on `/welcome`, `/join` and `/gdpr`: `5315ff0`.
+- **API v1**: `/api/v0` → `/api/v1` across code, tests, scripts and living docs, and the release gate updated: `db4cc65`.
+- **Fixes**: rejected bookings now reserve their items in availability (`8261f9e`); functional guide TOC anchors, issue reporter/assignee profile cards, translated booking event labels and blocked-item expected return date (`1b0e524`); guide updated for all shipped booking and CSV behaviour (`028307b`).
+
 ### Backlog cleanup - verified resolved items
 
 Several backlog entries were verified against the current code and removed as already done:

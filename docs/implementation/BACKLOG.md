@@ -202,10 +202,6 @@ It should be possible to create additional fields about each object. The user ch
 
 The `notes` field was renamed to `title` and the booking comment thread (including posting comments while the booking is in `draft`) has shipped, so the naming and comments parts of this item are done. Remaining: remove the Skicka (submit) button from the floating cart, so users always review the booking on the dedicated booking page before submitting - which is also where they can write their comment.
 
-## Assign people to a booking
-
-Same feature as collaborative bookings. See [collaborative-bookings.md](collaborative-bookings.md) - the design is agreed and implementation is in progress there. This entry is kept as a pointer until that work lands, then it is removed.
-
 ## Group settings on tab bar
 
 The group settings page has too many fields to fit comfortably. Consider a compact layout where the most important fields are always visible on the tab bar area, with a "Fler inställningar" expander for the rest. Needs design thinking about which fields are most-used (locations, categories) vs rarely changed (SMTP key, webhook URL, image upload role). Possibly a two-column layout on wider screens with sections collapsed by default on mobile.
@@ -228,6 +224,14 @@ The booking detail page (`/bookings/[id]`) shows an overview hub when `booking.s
 
 When a user wants to consolidate two active pickups into one, there is no merge flow. Currently they must create a new booking. Deferred from pickup/return revamp.
 
+## Rejected bookings in the delayed-return waiting query
+
+`FindWaitingBookingItemsForArticle` (the "next expected user" preview and the delayed-return swap resolver) lists `draft`, `submitted`, `approved`, `confirmed` but not `rejected`. Rejected bookings hold their items until resubmitted or auto-archived (see `docs/implementation/pre-release.md`), so they arguably belong in that set. Left out during the 2026-12-02 availability fix because it changes swap/notification behaviour and needs its own test.
+
+## Flaky notification policy tests
+
+`TestPersonalEmailPolicy_BroadcastEmailConfigured` and `TestPersonalEmailPolicy_GchatSpaceConfigured` fail intermittently on repeated full-suite runs, including on a clean `HEAD` without local changes (observed 2026-12-02). The final run is green, so it looks like timing/ordering in the shared test environment rather than a product bug. Investigate and stabilise.
+
 ## Notifications — blocking gaps (feat/notifications branch)
 
 These must be resolved before the `feat/notifications` branch can merge.
@@ -249,7 +253,5 @@ These must be resolved before the `feat/notifications` branch can merge.
 **Slack / Teams** — Follow the same additive pattern as GChat: new `Notifier`, append channel id to `enabled_channels`, setup UI section in Integrationer. No other changes needed.
 
 **Push notifications** — Requires service worker registration, push subscription storage per user/device, and a Web Push API sender. Channel taxonomy already documented in Phase 3.6 to keep the data model extensible.
-
-**Group logo in web header** — Frontend should fetch `logo_url` from group settings and render it in place of the text group name in the top nav when present.
 
 **Email MJML logo cleanup** — The logo `<img>` is currently injected into a `<mj-text>` wrapper. A future pass should use a proper `<mj-image>` section with a conditional raw block for the text fallback.

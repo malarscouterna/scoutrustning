@@ -43,25 +43,28 @@ The data model and multi-tenancy architecture are not tied to Sweden — multipl
 - Double-booking prevention (availability computed at query time, not stored)
 - Pickup checklist with swap support; partial returns; issue reporting on return
 - Inventory management: article CRUD, bulk status/location changes, quantity-tracked group editing, shared field propagation
+- CSV round-trip: import-compatible export plus a preview/confirm import with per-row skip/update/create in group settings
+- Printable pickup list on the booking detail page
+- Collaborative bookings: add people or teams as editor/viewer participants with scoped access and shared pickup/return rights
+- Contact surfaces: a member-facing equipment-manager contact list and a manager-only system-admin contact
 - Issue reports with event history, assignees, comments, and image attachments
 - Product images with crop UI, gallery viewer, shared image browser, and photographer attribution
-- Group settings: locations, categories, CSV import, SMTP, approval defaults, language
+- Group settings: locations, categories, CSV export/import, SMTP, approval defaults, language
 - Notification preferences: per-user and per-group defaults with event-level granularity (email column; channel infrastructure supports more)
 - OIDC login via ScoutID (Keycloak); JWT validation in Go; teams auto-created from claims
 - Swedish and English UI; language switchable per user or group
 - Multi-tenancy: every table is scoped by `group_id`; multiple groups can share a deployment
+- Versioned JSON API under `/api/v1`
 
 ### What's not yet done
 
-- **CSV import preview** — import runs immediately with no dry-run step.
-- **CSV export and print view** — no export from the browse page; no print-friendly checklist.
 - **Packages** — predefined article sets that populate the cart (designed but not built).
 - **Playwright E2E tests** — integration tests and smoke tests exist; browser automation is not set up.
 
 ## Stack
 
 - **API**: Go 1.26 (Chi v5, pgx v5, sqlc, govips)
-- **Frontend**: SvelteKit 2 + Svelte 5 + @scouterna/ui-webc 3
+- **Frontend**: SvelteKit 2 + Svelte 5 + @scouterna/ui-webc 4
 - **Styling**: Tailwind CSS 4 + @scouterna/tailwind-theme
 - **Database**: PostgreSQL 17
 - **Auth**: Auth.js (@auth/sveltekit) with Keycloak OIDC, JWT validation in Go
