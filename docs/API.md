@@ -1225,7 +1225,29 @@ Full replacement of group notification defaults. Manager only.
 
 ## Group Settings
 
-All endpoints require `manager` access level.
+Unless marked otherwise, endpoints in this section require `manager` access level.
+
+### `GET /api/v0/group-settings/contacts`
+Any authenticated group member. Lists the group's equipment managers (users in at
+least one team with `manager` access level) and the manager team(s) that have a
+shared email address, so a member can contact a specific person directly. Users
+with no usable address are omitted. The platform/system contact (`admin_email`)
+is deliberately not included - it is only returned by the manager-only
+`GET /group-settings` and by `GET /join/contact` for the public signup page.
+
+**Response** `200`
+```json
+{
+  "people": [
+    {"id": "3000002", "name": "Gillis Utrustning", "picture": "https://.../gillis.png", "email": "gillis@example.com"}
+  ],
+  "teams": [
+    {"id": "uuid", "name": "Utrustningsgruppen", "type": "role", "notification_email": "utrustning@example.com"}
+  ]
+}
+```
+`email` is the user's `notification_email` when set, otherwise their login email.
+`picture` is `null` when the user has no profile picture.
 
 ### 🔒 `GET /api/v0/group-settings`
 Returns group settings. SMTP key is returned masked.
@@ -1243,10 +1265,15 @@ Returns group settings. SMTP key is returned masked.
   "default_access_role": "book",
   "image_upload_role": "book",
   "default_language": "sv",
-  "notification_channels": ["email"]
+  "notification_channels": ["email"],
+  "admin_email": "admin@example.com"
 }
 ```
 `notification_channels`: ordered list of active channel identifiers for this group. Currently always `["email"]`. Used by the frontend to determine which columns to render in the notification prefs table.
+
+`admin_email`: the deployment's platform/system contact (`ADMIN_EMAIL`), not a
+group-level setting. Shown to managers as their escalation contact; empty string
+when unset. Never returned to regular members.
 
 ### 🔒 `PUT /api/v0/group-settings`
 ```json
@@ -1270,6 +1297,18 @@ Returns group settings. SMTP key is returned masked.
 
 ## Signup
 
+### `GET /api/v0/join/contact`
+Returns the platform/system admin address for the public `/join` page, so an
+applicant knows who to contact about the service itself. Mounted on the
+`AllowUnmapped` router like `POST /join`, so a ScoutID login is still required,
+but no registered group membership is.
+
+**Response** `200`
+```json
+{"admin_email": "admin@example.com"}
+```
+`admin_email` is an empty string when `ADMIN_EMAIL` is not configured.
+
 ### `POST /api/v0/join`
 Submit an application to register a Scoutnet organisation. Mounted with auth's
 `AllowUnmapped` mode: the caller must be logged in through ScoutID, but the
@@ -1292,8 +1331,9 @@ organisation does not need to be registered yet. The submitted `org_id` +
 ```
 
 `org_type` defaults to `group`. The handler emails the configured `ADMIN_EMAIL`
-with the application and a ready-to-run `init-group --org-type=... --org-id=...`
-command, and sends a confirmation to `contact_email`.
+with the application and a ready-to-run `init-group --org-type=... --org-id=...
+--contact-email=...` command (the contact email pre-fills the manager team's
+shared address), and sends a confirmation to `contact_email`.
 
 **Response** `200` | `400` | `403`
 

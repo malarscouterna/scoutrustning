@@ -25,7 +25,16 @@ type JoinHandler struct {
 func (h *JoinHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Post("/", h.Submit)
+	r.Get("/contact", h.Contact)
 	return r
+}
+
+// Contact returns the platform/system admin address shown on the public /join
+// page, so a prospective applicant knows who to ask about the service itself.
+// Empty string when ADMIN_EMAIL is not configured. Unauthenticated visitors
+// never reach this handler - the /join router still requires a ScoutID login.
+func (h *JoinHandler) Contact(w http.ResponseWriter, r *http.Request) {
+	WriteJSON(w, http.StatusOK, map[string]string{"admin_email": h.AdminTo})
 }
 
 type joinRequest struct {
@@ -98,8 +107,8 @@ func (h *JoinHandler) Submit(w http.ResponseWriter, r *http.Request) {
 
 	roleKey := firstNonEmptyStr(req.RoleKey, "<role-key-not-provided>")
 	initCmd := fmt.Sprintf(
-		"go run ./cmd/server init-group --org-type=%s --org-id=%s --group-name=%q --role-key=%s --team-name=%q",
-		req.OrgType, req.OrgID, req.GroupName, roleKey, req.TeamName,
+		"go run ./cmd/server init-group --org-type=%s --org-id=%s --group-name=%q --role-key=%s --team-name=%q --contact-email=%q",
+		req.OrgType, req.OrgID, req.GroupName, roleKey, req.TeamName, req.ContactEmail,
 	)
 
 	adminHTML, adminText := notifications.RenderJoinAdminEmail(notifications.JoinAdminEmailData{

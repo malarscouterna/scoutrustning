@@ -175,6 +175,7 @@ docker compose exec api ./tmp/server init-group \
 - `--group-name` — display name shown in the UI. Only applied on the first run; ignored if the organisation already exists, so it can be omitted on reruns. Required for non-group organisations, since ScoutID does not expose their names.
 - `--role-key` — the Scoutnet role key that should grant manager access (e.g. `it_manager`, `material_responsible`).
 - `--team-name` — optional name for the manager team in the UI. Defaults to the role key if omitted. Managers can rename teams in the settings UI at any time.
+- `--contact-email` - optional shared contact email (e.g. a group mailbox) stored as the manager team's `notification_email`. Re-running with the flag overwrites it; omitting the flag leaves an existing value untouched. The `/join` signup command includes the applicant's contact email in this flag.
 
 To add a second manager team for a different role, re-run with the same `--org-id` and a new `--role-key`. To seed default storage locations (Mälarscouterna-specific), add `--seed-locations` on the first run.
 

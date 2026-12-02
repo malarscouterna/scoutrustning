@@ -26,6 +26,9 @@ type GroupSettingsHandler struct {
 	Perms    *PermissionCache
 	DemoMode bool
 	Links    *linkcheck.Checker
+	// AdminTo is the deployment's ADMIN_EMAIL - the platform/system contact,
+	// distinct from any group-level address. Exposed to managers in Get only.
+	AdminTo string
 	// ListSpacesFn is called to validate a service account key and list spaces.
 	// Defaults to notifications.ListGChatSpaces when nil.
 	ListSpacesFn func(ctx context.Context, saJSON []byte, adminEmail string) ([]notifications.GChatSpace, error)
@@ -34,6 +37,7 @@ type GroupSettingsHandler struct {
 func (h *GroupSettingsHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/gchat-spaces", h.ListGChatSpaces) // any authenticated group member
+	r.Get("/contacts", h.Contacts)            // any authenticated group member
 	r.Group(func(r chi.Router) {
 		r.Use(auth.RequireRole("equipment_manager"))
 		r.Get("/", h.Get)
@@ -76,6 +80,7 @@ type groupSettingsResponse struct {
 	NotificationChannels  []string `json:"notification_channels"`
 	LogoURL               string   `json:"logo_url"`        // empty string when no logo uploaded
 	LogoSquareURL         string   `json:"logo_square_url"` // empty string when no square logo uploaded
+	AdminEmail            string   `json:"admin_email"`     // platform/system contact, never group-level
 	DemoMode              bool     `json:"demo_mode"`
 }
 
@@ -102,13 +107,75 @@ func (h *GroupSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 			NotificationChannels: []string{"email"},
 			SystemSmtpConfigured: os.Getenv("SMTP_DEFAULT_HOST") != "",
 			SystemSmtpFrom:       os.Getenv("SMTP_DEFAULT_FROM"),
+			AdminEmail:           h.AdminTo,
 			DemoMode:             h.DemoMode,
 		})
 		return
 	}
 
 	resp := settingsToResponse(settings)
+	resp.AdminEmail = h.AdminTo
 	resp.DemoMode = h.DemoMode
+	WriteJSON(w, http.StatusOK, resp)
+}
+
+type managerContactPerson struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Picture *string `json:"picture"`
+	Email   string  `json:"email"`
+}
+
+type managerContactTeam struct {
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	Type              string `json:"type"`
+	NotificationEmail string `json:"notification_email"`
+}
+
+type managerContactsResponse struct {
+	People []managerContactPerson `json:"people"`
+	Teams  []managerContactTeam   `json:"teams"`
+}
+
+// Contacts lists the group's equipment managers and their shared addresses so
+// any member can reach a specific person directly. Deliberately excludes the
+// platform contact (ADMIN_EMAIL) - that only appears in manager settings and on
+// the public /join page.
+func (h *GroupSettingsHandler) Contacts(w http.ResponseWriter, r *http.Request) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+
+	people, err := h.Q.ListManagerContacts(r.Context(), claims.GroupID)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to list manager contacts")
+		return
+	}
+	teams, err := h.Q.ListManagerTeamsWithNotificationEmail(r.Context(), claims.GroupID)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to list manager teams")
+		return
+	}
+
+	resp := managerContactsResponse{
+		People: make([]managerContactPerson, 0, len(people)),
+		Teams:  make([]managerContactTeam, 0, len(teams)),
+	}
+	for _, p := range people {
+		person := managerContactPerson{ID: p.ID, Name: p.Name, Email: p.Email}
+		if p.Picture.Valid && p.Picture.String != "" {
+			picture := p.Picture.String
+			person.Picture = &picture
+		}
+		resp.People = append(resp.People, person)
+	}
+	for _, t := range teams {
+		resp.Teams = append(resp.Teams, managerContactTeam{
+			ID:                formatUUID(t.ID),
+			Name:              t.Name,
+			Type:              t.Type,
+			NotificationEmail: t.NotificationEmail.String,
+		})
+	}
 	WriteJSON(w, http.StatusOK, resp)
 }
 
@@ -328,7 +395,9 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	h.Perms.Invalidate(claims.GroupID)
 
-	WriteJSON(w, http.StatusOK, settingsToResponse(settings))
+	resp := settingsToResponse(settings)
+	resp.AdminEmail = h.AdminTo
+	WriteJSON(w, http.StatusOK, resp)
 }
 
 // UploadGChatKey accepts the service account JSON as the request body, validates it by
