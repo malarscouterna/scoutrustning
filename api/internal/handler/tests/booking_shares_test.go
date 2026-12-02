@@ -496,6 +496,30 @@ func TestBookingShares_EditorCannotChangeOwnership(t *testing.T) {
 			t.Errorf("ownership changed despite 403: got %v, want %s", got, teamID)
 		}
 	})
+
+	t.Run("editor cannot set an external borrower", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{
+			"used_by_external":         "Annan kår",
+			"used_by_external_contact": "kontakt@example.com",
+		})
+		resp, _ := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
+		expectStatus(t, resp, http.StatusForbidden)
+		detail := bookingDetail(t, owner, bookingID)
+		bk := detail["booking"].(map[string]any)
+		if bk["used_by_external"] != nil && bk["used_by_external"] != "" {
+			t.Errorf("external owner changed despite 403: %v", bk["used_by_external"])
+		}
+	})
+
+	t.Run("editor can resend unchanged empty external values", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{
+			"title":                    "External unchanged",
+			"used_by_external":         "",
+			"used_by_external_contact": "",
+		})
+		resp, _ := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
+		expectStatus(t, resp, http.StatusOK)
+	})
 }
 
 func TestBookingCopy_Permissions(t *testing.T) {
