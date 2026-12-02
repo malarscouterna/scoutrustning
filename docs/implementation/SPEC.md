@@ -92,9 +92,9 @@ A booking is a reservation of articles for a date range (day granularity), creat
 
 - **UPDATE (2026-12-02): Booking sharing.** A booking can now also be shared with explicit teams or users (`booking_shares`), each with permission `edit` or `view`. Ownership never changes - the booking still belongs to its creator and primary team. Access is resolved at three levels:
   - **View**: creator, equipment manager, primary-team member, or anyone the booking is shared with (user row or member of a shared-with team).
-  - **Edit** (update, add/remove items, reopen, submit, pickup, finish pickup, item pickup/swap and return mutations): the view set plus shares with permission `edit`.
-  - **Manage** (cancel, add/remove shares): creator, equipment manager, or primary-team member only - shares never qualify.
-  - `view` shares may still read the booking and add notes. The booking detail response exposes `shares`, `caller_access` (`owner`/`manager`/`edit`/`view`/`""`) and `can_manage_shares`. Booking lists include shared bookings but expose no share flag or count - shared bookings are not distinguished in lists.
+  - **Edit** (update dates/title, add/remove items, reopen, submit, pickup, finish pickup, item pickup/swap and return mutations): the view set plus shares with permission `edit`. Changing ownership (`used_by_team_id`, `used_by_external`, `used_by_external_contact`) additionally needs the manage set; an `edit` share may resend those fields unchanged.
+  - **Manage** (cancel, add/remove shares, change ownership): creator, equipment manager, or primary-team member only - shares never qualify.
+  - `view` shares may still read the booking and add notes. The booking detail response exposes `shares`, `caller_access` (`owner`/`manager`/`edit`/`view`/`""`) and `can_manage_shares`. Booking lists include shared bookings but expose no share flag or count - shared bookings are not distinguished in lists. Copying a booking needs book access, view access to the source, and the same ownership rights as creating that owner (manager, member of the source team, or the personal-booking permission for a personal source).
 - **UPDATE (2026-12-02): Approval follows the primary team.** Approval decisions no longer use the acting user's team membership. They read the booking's `used_by_team_id` team `access_level` from the database (falling back to `book` for personal bookings), so an editor from a trusted team cannot upgrade a book-level booking and a manager booking on behalf of a trusted team gets that team's approval treatment. See [access-levels.md](docs/implementation/access-levels.md).
 
 This means partial returns by different leaders are natural: leader A picks up on Friday, leader B returns half on Sunday, leader C returns the rest on Monday. All see the same booking because they share the unit.
@@ -456,7 +456,7 @@ package_items (original):
 | created_by | text | Composite FK → users(id, group_id) |
 | created_at | timestamptz | |
 
-Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booking, team). Team shares are resolved by team name from the caller's JWT. See [booking-sharing.md](booking-sharing.md).
+Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booking, team). Team shares are resolved by `team_id` against the caller's token claims - never by name. See [booking-sharing.md](booking-sharing.md).
 
 ### article_events
 | Column | Type | Notes |
@@ -520,7 +520,7 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 
 **Note**: A system-wide SMTP fallback can be configured via `SMTP_DEFAULT_*` environment variables. Per-group settings override the system fallback. See [notifications.md](notifications.md).
 
-**Contact surfaces**: `GET /group-settings/contacts` (any member) lists people in manager-level teams (personal notification email, falling back to login email) and manager teams' shared addresses, for the footer contact modal. `ADMIN_EMAIL` is a deployment env var, not a group column: managers see it as `admin_email` in `GET /group-settings`, applicants see it via `GET /join/contact`, and it is never shown to regular members. `init-group --contact-email` seeds the manager team's shared address.
+**Contact surfaces**: `GET /group-settings/contacts` (any member) lists people in manager-level teams (personal notification email, falling back to login email) and manager teams' shared addresses, for the footer contact modal. `ADMIN_EMAIL` is a deployment env var, not a group column: managers see it as `admin_email` in `GET /group-settings`, applicants see it via `GET /join/contact` (mapped members get `403` there), and it is never shown to regular members. `init-group --contact-email` seeds the manager team's shared address.
 
 ### notification_log
 | Column | Type | Notes |

@@ -232,6 +232,10 @@ When a user wants to consolidate two active pickups into one, there is no merge 
 
 `FindWaitingBookingItemsForArticle` (the "next expected user" preview and the delayed-return swap resolver) lists `draft`, `submitted`, `approved`, `confirmed` but not `rejected`. Rejected bookings hold their items until resubmitted or auto-archived (see `docs/implementation/pre-release.md`), so they arguably belong in that set. Left out during the 2026-12-02 availability fix because it changes swap/notification behaviour and needs its own test.
 
+## Transient testcontainer termination under concurrent Docker work
+
+`go test ./internal/handler/tests/` has intermittently failed with "Container terminated" when another Docker build (for example `docker compose ... --build` during a web build) runs at the same time. A rerun alone passes. It looks like testcontainers/ryuk contention rather than a test or product failure. Consider serialising container builds in CI or giving testcontainers a dedicated network/ryuk configuration.
+
 ## Flaky notification policy tests
 
 `TestPersonalEmailPolicy_BroadcastEmailConfigured` and `TestPersonalEmailPolicy_GchatSpaceConfigured` fail intermittently on repeated full-suite runs, including on a clean `HEAD` without local changes (observed 2026-12-02). The final run is green, so it looks like timing/ordering in the shared test environment rather than a product bug. Investigate and stabilise.
