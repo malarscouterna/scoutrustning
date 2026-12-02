@@ -317,7 +317,9 @@ List individual available articles for a date range. Used for swap selection dur
 ## Bookings
 
 ### `GET /api/v0/bookings`
-List bookings visible to the current user. Leaders see their own bookings + bookings for their teams. Equipment managers see all bookings in the group.
+List bookings visible to the current user. Leaders see their own bookings, bookings for their teams, and bookings they participate in (directly or through a participating team). Equipment managers see all bookings in the group.
+
+Each non-manager row includes `is_participant` (true only for explicit participant rows, not owner/team access) and `participant_count`. Manager lists include `participant_count` but not `is_participant`.
 
 **Response** `200`
 
@@ -340,9 +342,9 @@ Required: `start_date`, `end_date`, `title` (non-empty).
 **Response** `201` | `400` | `403` (not a member of the team)
 
 ### `GET /api/v0/bookings/{id}`
-Get booking with its items (including article details).
+Get booking with its items (including article details) and participants. Access: creator, equipment manager, primary-team member, or any participant.
 
-**Response** `200` | `404`
+**Response** `200` | `403` | `404`
 ```json
 {
   "booking": { ... },
@@ -357,13 +359,29 @@ Get booking with its items (including article details).
       "holder_booking_id": "uuid", "holder_user_id": "3000924", "holder_name": "...", "holder_picture": null,
       "expected_return_date": "2026-06-12"
     }
-  ]
+  ],
+  "participants": [
+    {
+      "id": "uuid", "user_id": "3000924", "team_id": null, "name": "Hanna Yggdrasil",
+      "picture": "url | null", "email": "hanna@example.com", "role": "editor",
+      "team_name": null, "team_type": null, "team_notification_email": null
+    },
+    {
+      "id": "uuid", "user_id": null, "team_id": "uuid", "name": "Valborgskommittén",
+      "picture": null, "email": null, "role": "viewer",
+      "team_name": "Valborgskommittén", "team_type": "role", "team_notification_email": null
+    }
+  ],
+  "caller_role": "owner",
+  "can_manage_participants": true
 }
 ```
+`caller_role` is one of `owner`, `manager` (equipment manager or primary-team member), `editor`, `viewer`, or `""`. `can_manage_participants` is true for owners, equipment managers and primary-team members only - the same set allowed to add/remove participants and cancel. `auto_approves` is computed from the booking's *primary team* access level, not the caller's own teams.
+
 `blocked_items` (docs/implementation/delayed-return-swap.md) lists this booking's own items whose `start_date` has arrived but the exact same article is still held, unresolved, by another `picked_up` booking - empty once auto-swap resolves it or the holder returns the item.
 
 ### `PUT /api/v0/bookings/{id}`
-Update a booking. Allowed on draft, submitted, approved, and confirmed bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, team members, or equipment manager.
+Update a booking. Allowed on draft, submitted, approved, and confirmed bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409.
 
@@ -382,7 +400,7 @@ All fields are optional - only provided fields are updated. `title`, if provided
 **Response** `200` | `400` | `403` | `404` | `409` (items not available for new dates, no equivalent unit found)
 
 ### `POST /api/v0/bookings/{id}/items`
-Add articles to a booking by commercial_name and quantity. Eagerly assigns specific available articles. Allowed on editable bookings (not returned/cancelled). Access: creator, team members, or equipment manager.
+Add articles to a booking by commercial_name and quantity. Eagerly assigns specific available articles. Allowed on editable bookings (not returned/cancelled). Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Body**
 ```json
@@ -393,12 +411,12 @@ Add articles to a booking by commercial_name and quantity. Eagerly assigns speci
 **Response** `201` | `400` | `404` | `409` (not enough available)
 
 ### `DELETE /api/v0/bookings/{id}/items/{itemId}`
-Remove an item from an editable booking. Access: creator, team members, or equipment manager.
+Remove an item from an editable booking. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `204` | `400` | `403` | `404`
 
 ### `POST /api/v0/bookings/{id}/submit`
-Submit a draft booking. Auto-confirms based on the booking's team access level and article approval levels:
+Submit a draft booking. Access: creator, primary-team member, participant with the `editor` role, or equipment manager. Auto-confirms based on the booking's *primary team* access level (read from the database, regardless of who submits) and article approval levels:
 - `none` items: always auto-confirmed
 - `low` items: auto-confirmed for `trusted` and `manager` teams, needs approval for `book`-level teams and personal bookings
 - `high` items: always needs manager approval (including managers - they can approve their own)
@@ -418,7 +436,7 @@ Each submitted event stores an item snapshot. On a resubmission, the server comp
 ```
 All fields optional.
 
-**Response** `200` | `400` | `404`
+**Response** `200` | `400` | `403` | `404`
 
 ### 🔒 `POST /api/v0/bookings/{id}/approve`
 Approve a submitted booking. Transitions to `confirmed`. Creates an `approved` booking event.
@@ -443,7 +461,7 @@ Reject a submitted booking. Transitions back to `draft` so the leader can edit a
 **Response** `200` | `403` | `404`
 
 ### `GET /api/v0/bookings/{id}/events`
-Get the event history for a booking. Returns all booking events ordered chronologically (oldest first).
+Get the event history for a booking. Returns all booking events ordered chronologically (oldest first). Access: same as `GET /bookings/{id}` (creator, manager, primary team, or participant).
 
 **Response** `200`
 ```json
@@ -464,7 +482,7 @@ Get the event history for a booking. Returns all booking events ordered chronolo
 Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`.
 
 ### `POST /api/v0/bookings/{id}/events`
-Add a note to a booking. Any user with access to the booking can add notes regardless of booking status.
+Add a note to a booking. Any user with view access to the booking - including `viewer` participants - can add notes regardless of booking status.
 
 **Body**
 ```json
@@ -475,12 +493,12 @@ Add a note to a booking. Any user with access to the booking can add notes regar
 **Response** `201` | `400` | `403` | `404`
 
 ### `POST /api/v0/bookings/{id}/cancel`
-Cancel a booking. Drafts are deleted entirely (returns 204). Other bookings transition to `cancelled` (returns 200). Cannot cancel returned or already cancelled bookings.
+Cancel a booking. Drafts are deleted entirely (returns 204). Other bookings transition to `cancelled` (returns 200). Cannot cancel returned or already cancelled bookings. Access: creator, primary-team member, or equipment manager - participants never qualify.
 
 **Response** `200` | `204` | `400` | `403` | `404`
 
 ### `POST /api/v0/bookings/{id}/copy`
-Create a new draft booking with the same team, title, and items as the source. Dates are set to today + 7 days as placeholders. Items that no longer exist are silently skipped.
+Create a new draft booking with the same team, title, and items as the source. Dates are set to today + 7 days as placeholders. Items that no longer exist are silently skipped. Requires view access to the source booking.
 
 **Response** `201`
 ```json
@@ -491,13 +509,43 @@ Create a new draft booking with the same team, title, and items as the source. D
 }
 ```
 
+### `POST /api/v0/bookings/{id}/participants`
+Add a participant to a collaborative booking. The target is exactly one of `user_id` or `team_id`; the role is `editor` (may change booking contents) or `viewer` (read + comment only). Access: creator, primary-team member, or equipment manager - participants cannot manage participants.
+
+The target must exist in the caller's group. Adding the booking's creator or its primary team is rejected as redundant, and adding the same target twice returns `409`.
+
+**Body**
+```json
+{"user_id": "3000924", "role": "editor"}
+```
+or
+```json
+{"team_id": "uuid", "role": "viewer"}
+```
+
+**Response** `201` | `400` | `403` | `404` | `409`
+Returns the updated participant list:
+```json
+[
+  {"id": "uuid", "user_id": "3000924", "team_id": null, "name": "Hanna Yggdrasil", "picture": "url | null", "email": "hanna@example.com", "team_name": null, "team_type": null, "team_notification_email": null, "role": "editor"},
+  {"id": "uuid", "user_id": null, "team_id": "uuid", "name": "Valborgskommittén", "picture": null, "email": null, "team_name": "Valborgskommittén", "team_type": "role", "team_notification_email": null, "role": "viewer"}
+]
+```
+Error keys: `booking_participant_invalid_role`, `booking_participant_invalid_target`, `booking_participant_redundant_target`, `booking_participant_duplicate`.
+
+### `DELETE /api/v0/bookings/{id}/participants/{participantId}`
+Remove a participant. Access: creator, primary-team member, or equipment manager. Returns `404` when the participant is not part of this booking in the caller's group.
+
+**Response** `200` | `403` | `404`
+Returns the updated participant list in the same shape as above.
+
 ### `POST /api/v0/bookings/{id}/pickup`
-Transition a confirmed or approved booking to `picked_up`. Once in `picked_up` status, the booking stays there until explicitly cancelled or all items are returned - undoing individual item pickups does not revert the booking status. Access: creator, team members, or equipment manager.
+Transition a confirmed or approved booking to `picked_up`. Once in `picked_up` status, the booking stays there until explicitly cancelled or all items are returned - undoing individual item pickups does not revert the booking status. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `200` | `400` | `403` | `404`
 
 ### `POST /api/v0/bookings/{id}/finish-pickup`
-Finish a partial pickup. Items still lacking a pickup status are set to `not_picked_up`, which releases their reservation (they become bookable for overlapping dates) and excludes them from the return checklist. At least one item must already be marked `picked_up` or `swapped`; the booking stays in `picked_up` status so collected items can be returned normally. Logs a `pickup_finished` booking event with the number of released items in `metadata.not_picked_up`. Access: creator, team members, or equipment manager.
+Finish a partial pickup. Items still lacking a pickup status are set to `not_picked_up`, which releases their reservation (they become bookable for overlapping dates) and excludes them from the return checklist. At least one item must already be marked `picked_up` or `swapped`; the booking stays in `picked_up` status so collected items can be returned normally. Logs a `pickup_finished` booking event with the number of released items in `metadata.not_picked_up`. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `200` | `400` | `403` | `404`
 
@@ -506,7 +554,7 @@ Finish a partial pickup. Items still lacking a pickup status are set to `not_pic
 ```
 
 ### `PUT /api/v0/bookings/{id}/items/{itemId}/pickup`
-Set the pickup status for a single booking item. Booking must be in `picked_up` status. Access: creator, team members, or equipment manager. Logs a `picked_up` article event with the acting user.
+Set the pickup status for a single booking item. Booking must be in `picked_up` status. Access: creator, primary-team member, participant with the `editor` role, or equipment manager. Logs a `picked_up` article event with the acting user.
 
 Sending an empty string clears the pickup status (undo). The booking stays in `picked_up` status regardless - undoing all pickups does not revert the booking.
 
@@ -531,12 +579,12 @@ Replace the article on a booking item during pickup. The new article must be ava
 **Response** `200` | `400` | `403` | `404` | `409` (article not available)
 
 ### `POST /api/v0/bookings/{id}/return`
-Transition a picked_up booking to `returned`. All items must have a final return status (not null, not delayed). Access: creator, team members, or equipment manager.
+Transition a picked_up booking to `returned`. All items must have a final return status (not null, not delayed). Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 **Response** `200` | `400` | `403` | `404`
 
 ### `PUT /api/v0/bookings/{id}/items/{itemId}/return`
-Set the return status for a single booking item. Booking must be in `picked_up` status. Access: creator, team members, or equipment manager.
+Set the return status for a single booking item. Booking must be in `picked_up` status. Access: creator, primary-team member, participant with the `editor` role, or equipment manager.
 
 Side effects: `reported_usable`/`reported_unusable`/`missing` no longer set article status directly. The caller is expected to create an issue via `POST /api/v0/issues` with the matching severity and `booking_id`. Article status is then derived from open issues. The `lost` return status has been removed - use `missing` severity when creating an issue.
 
@@ -559,7 +607,7 @@ Side effects (docs/implementation/delayed-return-swap.md): `delayed`, `reported_
 **Response** `200` | `400` | `403` | `404`
 
 ### `GET /api/v0/bookings/{id}/items/{itemId}/delay-preview`
-Read-only preview (docs/implementation/delayed-return-swap.md) of who would be blocked if this item's return were delayed until the given date - powers the "next expected user" hint while a manager is still filling in the form, before saving. Makes no changes. Access: creator, team members, or equipment manager.
+Read-only preview (docs/implementation/delayed-return-swap.md) of who would be blocked if this item's return were delayed until the given date - powers the "next expected user" hint while a manager is still filling in the form, before saving. Makes no changes. Access: same as `GET /bookings/{id}` (creator, manager, primary team, or participant).
 
 **Query params**: `expected_return_date` (required, `YYYY-MM-DD`).
 
@@ -894,6 +942,16 @@ In demo mode, returns only configured personas; real user records are hidden.
 **Response** `200`
 ```json
 [{"id": "string", "name": "string", "email": "string", "access_level": "trusted"}]
+```
+
+### `GET /api/v0/users/search`
+Participant picker for collaborative bookings. Requires at least `book` access (view-level users get `403`). Searches group members by name (case-insensitive substring), excludes the caller, and returns at most 20 results. Emails are never included.
+
+**Query params**: `q` - name substring. An empty `q` returns an empty list.
+
+**Response** `200` | `403`
+```json
+[{"id": "3000924", "name": "Hanna Yggdrasil", "picture": "url | null"}]
 ```
 
 ### `GET /api/v0/users/{id}`
