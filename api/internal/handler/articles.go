@@ -1,10 +1,7 @@
 package handler
 
 import (
-	"encoding/csv"
 	"encoding/json"
-	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -32,16 +29,19 @@ func (h *ArticleHandler) Routes() chi.Router {
 	r.Get("/", h.List)
 	r.Get("/availability", h.Availability)
 	r.Get("/availability/articles", h.AvailableArticlesList)
+	editPerm := RequirePermission(h.Perms, func(p Permissions) string { return p.ArticleEdit })
+	r.With(editPerm).Get("/export.csv", h.Export)
+	r.With(editPerm).Post("/import", h.Import)
+	r.With(editPerm).Post("/import/preview", h.ImportPreview)
+	r.With(editPerm).Post("/import/confirm", h.ImportConfirm)
 	r.Get("/{id}", h.Get)
 	r.Get("/{id}/events", h.ListEvents)
 	r.Get("/{id}/group-events", h.ListGroupEvents)
 	r.Post("/{id}/events", h.AddNote)
 	r.Put("/{id}/status", h.UpdateStatus)
-	editPerm := RequirePermission(h.Perms, func(p Permissions) string { return p.ArticleEdit })
 	r.With(editPerm).Post("/", h.Create)
 	r.With(editPerm).Put("/{id}", h.Update)
 	r.With(editPerm).Delete("/{id}", h.Delete)
-	r.With(editPerm).Post("/import", h.Import)
 	r.With(editPerm).Put("/bulk", h.BulkUpdate)
 	r.With(editPerm).Post("/group-count", h.GroupCount)
 	r.With(editPerm).Post("/{id}/convert-tracking", h.ConvertTracking)
@@ -909,216 +909,59 @@ func (h *ArticleHandler) AvailableArticlesList(w http.ResponseWriter, r *http.Re
 	WriteJSON(w, http.StatusOK, articles)
 }
 
-// Import handles CSV article upload. Canonical columns map directly to the article model
-// (commercial_name, common_name, count, description, instructions, manager_notes, location,
-// place, tags, requires_approval). The legacy plats/rum/lage split (old Mälarscouterna
-// exports) is still accepted as a fallback when "place" is absent, composed into one string.
-// Auto-creates categories and locations that don't exist.
+// Import handles the legacy one-shot CSV article upload. Parsing and
+// normalization live in parseArticleCSV so preview, confirm, and this endpoint
+// share one implementation. Auto-creates categories and locations.
 func (h *ArticleHandler) Import(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	ctx := r.Context()
 
-	file, _, err := r.FormFile("file")
+	rows, err := readCSVImport(r)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "file field required")
+		WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	defer file.Close()
 
-	reader := csv.NewReader(file)
-	header, err := reader.Read()
+	resolver, err := newCSVResolver(ctx, h.Q, claims.GroupID)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "failed to read CSV header")
+		slog.Error("failed to load locations/categories for import", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to import")
 		return
-	}
-	// Resolve column indices from header
-	colIdx := map[string]int{}
-	for i, col := range header {
-		key := strings.ToLower(strings.TrimSpace(col))
-		// Strip Haikuniq-style wrapping like `"cf: ...,type:text"`
-		if strings.HasPrefix(key, "cf: ") {
-			key = strings.TrimPrefix(key, "cf: ")
-			if j := strings.Index(key, ","); j >= 0 {
-				key = key[:j]
-			}
-		}
-		colIdx[key] = i
-	}
-	col := func(record []string, name string) string {
-		if i, ok := colIdx[name]; ok && i < len(record) {
-			return strings.TrimSpace(record[i])
-		}
-		return ""
-	}
-	// colAny tries the canonical column name first, falling back to legacy names
-	// (e.g. old Mälarscouterna exports using "title"/"titelgrupp" instead of
-	// "common_name"/"commercial_name") when the canonical column is absent.
-	colAny := func(record []string, names ...string) string {
-		for _, name := range names {
-			if v := col(record, name); v != "" {
-				return v
-			}
-		}
-		return ""
-	}
-
-	// Cache lookups for locations and categories
-	locationCache := map[string]pgtype.UUID{}
-	categoryCache := map[string]pgtype.UUID{}
-
-	// Pre-load existing locations and categories
-	locations, _ := h.Q.ListLocations(ctx, claims.GroupID)
-	for _, l := range locations {
-		locationCache[l.Name] = l.ID
-	}
-	categories, _ := h.Q.ListCategories(ctx, claims.GroupID)
-	for _, c := range categories {
-		categoryCache[c.Name] = c.ID
-	}
-
-	resolveLocation := func(name string) (pgtype.UUID, error) {
-		if id, ok := locationCache[name]; ok {
-			return id, nil
-		}
-		loc, err := h.Q.CreateLocation(ctx, db.CreateLocationParams{
-			GroupID: claims.GroupID, Name: name, SortOrder: int32(len(locationCache) + 1),
-		})
-		if err != nil {
-			return pgtype.UUID{}, err
-		}
-		locationCache[name] = loc.ID
-		return loc.ID, nil
-	}
-
-	resolveCategory := func(name string) (pgtype.UUID, error) {
-		if id, ok := categoryCache[name]; ok {
-			return id, nil
-		}
-		cat, err := h.Q.CreateCategory(ctx, db.CreateCategoryParams{
-			GroupID: claims.GroupID, Name: name, SortOrder: int32(len(categoryCache) + 1),
-		})
-		if err != nil {
-			return pgtype.UUID{}, err
-		}
-		categoryCache[name] = cat.ID
-		return cat.ID, nil
 	}
 
 	var imported, skipped int
 	var errors []string
 
-	for {
-		record, err := reader.Read()
-		if err == io.EOF {
-			break
+	for _, row := range rows {
+		if row.Error != "" {
+			errors = append(errors, legacyImportError(row.RowNumber, row.Error))
+			skipped++
+			continue
 		}
+		if row.Fields.CommonName == "" {
+			skipped++
+			continue
+		}
+
+		locID, _, err := resolver.locationID(ctx, row.Fields.Location, true)
 		if err != nil {
-			errors = append(errors, fmt.Sprintf("row %d: %v", imported+skipped+2, err))
+			errors = append(errors, legacyImportError(row.RowNumber, "location: "+err.Error()))
 			skipped++
 			continue
 		}
-
-		commonName := colAny(record, "common_name", "title")
-		if commonName == "" {
-			skipped++
-			continue
-		}
-
-		description := col(record, "description")
-		instructions := col(record, "instructions")
-		managerNotes := col(record, "manager_notes")
-		locationName := col(record, "location")
-		tag := col(record, "tags")
-
-		if locationName == "" {
-			locationName = "Övrigt"
-		}
-
-		locID, err := resolveLocation(locationName)
+		catID, _, err := resolver.categoryID(ctx, csvCategoryName(row.Fields.Tags), true)
 		if err != nil {
-			errors = append(errors, fmt.Sprintf("row %d: location %q: %v", imported+skipped+2, locationName, err))
+			errors = append(errors, legacyImportError(row.RowNumber, "category: "+err.Error()))
 			skipped++
 			continue
 		}
-
-		// Resolve category from tag
-		categoryName := normalizeCategory(tag)
-		if categoryName == "" {
-			categoryName = "Övrigt"
-		}
-		catID, err := resolveCategory(categoryName)
+		n, err := resolver.createArticles(ctx, row.Fields, catID, locID)
 		if err != nil {
-			errors = append(errors, fmt.Sprintf("row %d: category %q: %v", imported+skipped+2, categoryName, err))
+			errors = append(errors, legacyImportError(row.RowNumber, err.Error()))
 			skipped++
 			continue
 		}
-
-		// place: canonical column maps directly to articles.place. If absent, fall back to
-		// composing the legacy plats/rum/lage split (kept for old Mälarscouterna exports).
-		place := col(record, "place")
-		if place == "" {
-			var placeParts []string
-			if plats := normalizePlats(col(record, "plats")); plats != "" {
-				placeParts = append(placeParts, plats)
-			}
-			if rum := col(record, "rum"); rum != "" {
-				placeParts = append(placeParts, rum)
-			}
-			if lage := col(record, "lage"); lage != "" {
-				placeParts = append(placeParts, lage)
-			}
-			place = strings.Join(placeParts, ", ")
-		}
-
-		commercialName := colAny(record, "commercial_name", "titelgrupp")
-
-		// Determine approval level from CSV column, default to 'none'
-		approvalLevel := "none"
-		if v := col(record, "requires_approval"); v != "" {
-			switch strings.ToLower(v) {
-			case "high":
-				approvalLevel = "high"
-			case "low", "true", "yes", "1":
-				approvalLevel = "low"
-			case "none", "false", "no", "0":
-				approvalLevel = "none"
-			}
-		}
-
-		// count column: if >1, create multiple quantity-tracked articles
-		count := 1
-		if c, err := strconv.Atoi(col(record, "count")); err == nil && c > 1 {
-			count = c
-		}
-		individuallyTracked := count <= 1
-
-		rowErr := false
-		for range count {
-			_, err = h.Q.CreateArticle(ctx, db.CreateArticleParams{
-				GroupID:             claims.GroupID,
-				CommercialName:      commercialName,
-				CommonName:          commonName,
-				CategoryID:          catID,
-				LocationID:          locID,
-				Status:              "ok",
-				IndividuallyTracked: individuallyTracked,
-				ApprovalLevel:       approvalLevel,
-				Description:         description,
-				Instructions:        instructions,
-				Place:               place,
-				ManagerNotes:        managerNotes,
-			})
-			if err != nil {
-				errors = append(errors, fmt.Sprintf("row %d: %v", imported+skipped+2, err))
-				rowErr = true
-				break
-			}
-		}
-		if rowErr {
-			skipped++
-			continue
-		}
-		imported += count
+		imported += n
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]any{

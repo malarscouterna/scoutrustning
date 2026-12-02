@@ -191,6 +191,30 @@ func (q *Queries) CountArticlesInGroup(ctx context.Context, arg CountArticlesInG
 	return count, err
 }
 
+const countMatchedArticles = `-- name: CountMatchedArticles :one
+SELECT COUNT(*) AS count
+FROM articles a
+JOIN locations l ON a.location_id = l.id
+WHERE a.group_id = $1
+    AND a.common_name = $2
+    AND l.name = $3
+    AND a.status != 'archived'
+`
+
+type CountMatchedArticlesParams struct {
+	GroupID      string `json:"group_id"`
+	CommonName   string `json:"common_name"`
+	LocationName string `json:"location_name"`
+}
+
+// Counts non-archived articles matching the CSV import duplicate key.
+func (q *Queries) CountMatchedArticles(ctx context.Context, arg CountMatchedArticlesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMatchedArticles, arg.GroupID, arg.CommonName, arg.LocationName)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createArticle = `-- name: CreateArticle :one
 INSERT INTO articles (
     group_id, commercial_name, common_name, category_id, location_id,
@@ -277,6 +301,85 @@ type DeleteArticleParams struct {
 func (q *Queries) DeleteArticle(ctx context.Context, arg DeleteArticleParams) error {
 	_, err := q.db.Exec(ctx, deleteArticle, arg.ID, arg.GroupID)
 	return err
+}
+
+const findArticleImportMatch = `-- name: FindArticleImportMatch :one
+SELECT a.id, a.group_id, a.commercial_name, a.common_name, a.category_id, a.location_id, a.status, a.individually_tracked, a.approval_level, a.image_ids, a.description, a.instructions, a.manager_notes, a.purchase_date, a.purchase_price, a.place, a.expected_available_date, a.import_batch_id, a.created_at, a.updated_at,
+    l.name AS location_name,
+    c.name AS category_name
+FROM articles a
+JOIN locations l ON a.location_id = l.id
+JOIN categories c ON a.category_id = c.id
+WHERE a.group_id = $1
+    AND a.common_name = $2
+    AND l.name = $3
+    AND a.status != 'archived'
+ORDER BY a.created_at
+LIMIT 1
+`
+
+type FindArticleImportMatchParams struct {
+	GroupID      string `json:"group_id"`
+	CommonName   string `json:"common_name"`
+	LocationName string `json:"location_name"`
+}
+
+type FindArticleImportMatchRow struct {
+	ID                    pgtype.UUID        `json:"id"`
+	GroupID               string             `json:"group_id"`
+	CommercialName        string             `json:"commercial_name"`
+	CommonName            string             `json:"common_name"`
+	CategoryID            pgtype.UUID        `json:"category_id"`
+	LocationID            pgtype.UUID        `json:"location_id"`
+	Status                string             `json:"status"`
+	IndividuallyTracked   bool               `json:"individually_tracked"`
+	ApprovalLevel         string             `json:"approval_level"`
+	ImageIds              json.RawMessage    `json:"image_ids"`
+	Description           string             `json:"description"`
+	Instructions          string             `json:"instructions"`
+	ManagerNotes          string             `json:"manager_notes"`
+	PurchaseDate          pgtype.Date        `json:"purchase_date"`
+	PurchasePrice         pgtype.Numeric     `json:"purchase_price"`
+	Place                 string             `json:"place"`
+	ExpectedAvailableDate pgtype.Date        `json:"expected_available_date"`
+	ImportBatchID         pgtype.UUID        `json:"import_batch_id"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	LocationName          string             `json:"location_name"`
+	CategoryName          string             `json:"category_name"`
+}
+
+// Finds the representative (oldest) non-archived article for the CSV import
+// duplicate key: common_name + location name. Common_name is intentionally not
+// compared case-insensitively; the importer compares trimmed values exactly.
+func (q *Queries) FindArticleImportMatch(ctx context.Context, arg FindArticleImportMatchParams) (FindArticleImportMatchRow, error) {
+	row := q.db.QueryRow(ctx, findArticleImportMatch, arg.GroupID, arg.CommonName, arg.LocationName)
+	var i FindArticleImportMatchRow
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.CommercialName,
+		&i.CommonName,
+		&i.CategoryID,
+		&i.LocationID,
+		&i.Status,
+		&i.IndividuallyTracked,
+		&i.ApprovalLevel,
+		&i.ImageIds,
+		&i.Description,
+		&i.Instructions,
+		&i.ManagerNotes,
+		&i.PurchaseDate,
+		&i.PurchasePrice,
+		&i.Place,
+		&i.ExpectedAvailableDate,
+		&i.ImportBatchID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LocationName,
+		&i.CategoryName,
+	)
+	return i, err
 }
 
 const findReplacementArticle = `-- name: FindReplacementArticle :one
@@ -808,6 +911,74 @@ func (q *Queries) ListArticlesByUserBookings(ctx context.Context, arg ListArticl
 	return items, nil
 }
 
+const listArticlesForExport = `-- name: ListArticlesForExport :many
+SELECT
+    a.commercial_name,
+    a.common_name,
+    a.description,
+    a.instructions,
+    a.manager_notes,
+    a.place,
+    a.approval_level,
+    a.individually_tracked,
+    l.name AS location_name,
+    c.name AS category_name
+FROM articles a
+JOIN locations l ON a.location_id = l.id
+JOIN categories c ON a.category_id = c.id
+WHERE a.group_id = $1
+    AND a.status != 'archived'
+ORDER BY l.name, a.commercial_name, a.common_name, a.created_at
+`
+
+type ListArticlesForExportRow struct {
+	CommercialName      string `json:"commercial_name"`
+	CommonName          string `json:"common_name"`
+	Description         string `json:"description"`
+	Instructions        string `json:"instructions"`
+	ManagerNotes        string `json:"manager_notes"`
+	Place               string `json:"place"`
+	ApprovalLevel       string `json:"approval_level"`
+	IndividuallyTracked bool   `json:"individually_tracked"`
+	LocationName        string `json:"location_name"`
+	CategoryName        string `json:"category_name"`
+}
+
+// Returns every non-archived article in the group with the fields the CSV
+// import contract understands, ordered so the exporter can collapse
+// contiguous quantity-tracked groups (same location + commercial_name +
+// common_name).
+func (q *Queries) ListArticlesForExport(ctx context.Context, groupID string) ([]ListArticlesForExportRow, error) {
+	rows, err := q.db.Query(ctx, listArticlesForExport, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArticlesForExportRow{}
+	for rows.Next() {
+		var i ListArticlesForExportRow
+		if err := rows.Scan(
+			&i.CommercialName,
+			&i.CommonName,
+			&i.Description,
+			&i.Instructions,
+			&i.ManagerNotes,
+			&i.Place,
+			&i.ApprovalLevel,
+			&i.IndividuallyTracked,
+			&i.LocationName,
+			&i.CategoryName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listArticlesWithAvailability = `-- name: ListArticlesWithAvailability :many
 SELECT a.id, a.group_id, a.commercial_name, a.common_name, a.category_id, a.location_id, a.status, a.individually_tracked, a.approval_level, a.image_ids, a.description, a.instructions, a.manager_notes, a.purchase_date, a.purchase_price, a.place, a.expected_available_date, a.import_batch_id, a.created_at, a.updated_at,
     l.name AS location_name,
@@ -1237,6 +1408,122 @@ func (q *Queries) UpdateArticleGroupImageIds(ctx context.Context, arg UpdateArti
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateArticleGroupImportFields = `-- name: UpdateArticleGroupImportFields :execrows
+UPDATE articles SET
+    commercial_name = $1,
+    description = $2,
+    instructions = $3,
+    manager_notes = $4,
+    place = $5,
+    category_id = $6,
+    approval_level = $7,
+    updated_at = now()
+WHERE group_id = $8
+    AND common_name = $9
+    AND location_id = $10
+    AND status != 'archived'
+`
+
+type UpdateArticleGroupImportFieldsParams struct {
+	CommercialName string      `json:"commercial_name"`
+	Description    string      `json:"description"`
+	Instructions   string      `json:"instructions"`
+	ManagerNotes   string      `json:"manager_notes"`
+	Place          string      `json:"place"`
+	CategoryID     pgtype.UUID `json:"category_id"`
+	ApprovalLevel  string      `json:"approval_level"`
+	GroupID        string      `json:"group_id"`
+	CommonName     string      `json:"common_name"`
+	LocationID     pgtype.UUID `json:"location_id"`
+}
+
+// Applies the importable fields from a CSV row to every non-archived article
+// in a quantity-tracked group (same common_name + location).
+func (q *Queries) UpdateArticleGroupImportFields(ctx context.Context, arg UpdateArticleGroupImportFieldsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateArticleGroupImportFields,
+		arg.CommercialName,
+		arg.Description,
+		arg.Instructions,
+		arg.ManagerNotes,
+		arg.Place,
+		arg.CategoryID,
+		arg.ApprovalLevel,
+		arg.GroupID,
+		arg.CommonName,
+		arg.LocationID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateArticleImportFields = `-- name: UpdateArticleImportFields :one
+UPDATE articles SET
+    commercial_name = $1,
+    description = $2,
+    instructions = $3,
+    manager_notes = $4,
+    place = $5,
+    category_id = $6,
+    approval_level = $7,
+    updated_at = now()
+WHERE id = $8 AND group_id = $9
+RETURNING id, group_id, commercial_name, common_name, category_id, location_id, status, individually_tracked, approval_level, image_ids, description, instructions, manager_notes, purchase_date, purchase_price, place, expected_available_date, import_batch_id, created_at, updated_at
+`
+
+type UpdateArticleImportFieldsParams struct {
+	CommercialName string      `json:"commercial_name"`
+	Description    string      `json:"description"`
+	Instructions   string      `json:"instructions"`
+	ManagerNotes   string      `json:"manager_notes"`
+	Place          string      `json:"place"`
+	CategoryID     pgtype.UUID `json:"category_id"`
+	ApprovalLevel  string      `json:"approval_level"`
+	ID             pgtype.UUID `json:"id"`
+	GroupID        string      `json:"group_id"`
+}
+
+// Applies the importable fields from a CSV row to a single article. Never
+// touches status, count (the number of rows in a group), or common_name.
+func (q *Queries) UpdateArticleImportFields(ctx context.Context, arg UpdateArticleImportFieldsParams) (Article, error) {
+	row := q.db.QueryRow(ctx, updateArticleImportFields,
+		arg.CommercialName,
+		arg.Description,
+		arg.Instructions,
+		arg.ManagerNotes,
+		arg.Place,
+		arg.CategoryID,
+		arg.ApprovalLevel,
+		arg.ID,
+		arg.GroupID,
+	)
+	var i Article
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.CommercialName,
+		&i.CommonName,
+		&i.CategoryID,
+		&i.LocationID,
+		&i.Status,
+		&i.IndividuallyTracked,
+		&i.ApprovalLevel,
+		&i.ImageIds,
+		&i.Description,
+		&i.Instructions,
+		&i.ManagerNotes,
+		&i.PurchaseDate,
+		&i.PurchasePrice,
+		&i.Place,
+		&i.ExpectedAvailableDate,
+		&i.ImportBatchID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateArticleStatus = `-- name: UpdateArticleStatus :one
