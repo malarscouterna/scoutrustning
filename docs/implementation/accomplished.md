@@ -4,6 +4,21 @@ A living log of completed work — what was built, when, and why. Major features
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2026-12-02
+
+### Backlog cleanup - verified resolved items
+
+Several backlog entries were verified against the current code and removed as already done:
+
+- **Copy booking** - `CopyBookingModal.svelte` is wired into the dashboard, booking detail, and bookings list; it sets title/unit/dates before conflict-checking. Details in `pre-release.md`'s "Copy booking flow".
+- **Date-change conflict UX** - `BookPage.svelte` populates `conflictingIds` from the API's `article_ids`, and `BookingItemsList` highlights each conflicting row with the remove-item hint.
+- **Date change with items in cart** - the same revalidation path now handles the 409 and lets the user remove the marked items; date inputs are no longer disabled once items are added.
+- **Stale drafts with items** - superseded by the auto-archive group settings (`draft_archive_days` / `rejected_archive_days`) and the 24h advance warning.
+- **Personal notification email override** - `users.notification_email` (migration `00011`), the update/clear queries, the settings UI, and the `UserInfoCard` fallback are all in place.
+- **Personal booking deprecation** - booking list queries join `users` for `creator_name`, and `BookingCard` shows it on personal bookings.
+- **GChat key management integration tests** - `gchat_test.go` covers POST/DELETE of the key, listing spaces, and linking/unlinking a team space.
+- **svelte-check Node compatibility** - `svelte-check` is `^4.x` on Node 24+ (the Docker image uses Node 26) and the project checks cleanly, so the Node 18 / vite-plugin-svelte 7 failure no longer applies.
+
 ## 2026-11-30
 
 ### Booking edit form after abandoning create mode
