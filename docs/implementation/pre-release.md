@@ -71,7 +71,7 @@ Done in `chore: dependency freshness audit`:
 
 ## User guide updates
 
-- [x] `docs/guide.md` updated for everything shipped in this round of work before release: booking comment thread + approval flow redesign, auto-archive countdowns, copy booking, personal bookings, collaborative bookings, the user info card, delayed-return auto-swap behavior, the printable pickup list, and the CSV export/preview flow. Done 2026-12-02 (`028307b`), and the guide's table-of-contents anchors are functional again (`1b0e524`).
+- [x] `docs/guide.md` updated for everything shipped in this round of work before release: booking comment thread + approval flow redesign, auto-archive countdowns, copy booking, personal bookings, booking sharing, the user info card, delayed-return auto-swap behavior, the printable pickup list, and the CSV export/preview flow. Done 2026-12-02 (`028307b`), and the guide's table-of-contents anchors are functional again (`1b0e524`).
 
 ---
 
@@ -266,15 +266,15 @@ Done in `fix(web): consistent avdelning/roll phrasing, sort troops before roles`
 - `type = 'troop'` continues to display as "Avdelning"; `type = 'role'` continues to display as "Roll". These type-specific labels are unchanged.
 - The team settings page keeps its existing heading ("Avdelningar och roller") rather than being renamed. Division between troops and roles is achieved by sorting troops before roles within each access-level column, with a visual divider between the groups - no separate page sections needed.
 
-### Collaborative bookings
+### Booking sharing
 
-It should be possible to add other teams (troops or roles) or specific people to a booking. Added participants can modify the booking, add/remove items, and perform pickup. This is necessary when multiple teams are collaborating on an activity.
+It should be possible to share a booking with other teams (troops or roles) or specific people. A share holder with edit permission can modify the booking, add/remove items, and perform pickup. This is necessary when multiple teams are collaborating on an activity. Ownership never changes: the booking still belongs to its owner and primary team, and sharing only grants scoped access.
 
-- A "Lägg till deltagare" section on the booking detail page, showing current participants and an add field. No confirmation or notification when adding.
-- Two participant roles: **editor** (can add and remove items, change dates, perform pickup) and **viewer** (read-only access to the booking). No finer split between add and remove - editors have full item edit rights.
-- The primary booker's permission level governs what the booking can do (approval level, access gates). Adding an editor does not elevate their effective permissions beyond what the primary booker has.
-- The booking appears in the bookings list for all participants, visually distinguished from own bookings.
-- The UI should indicate that a booking has collaborators (e.g. a small participant count or avatar strip on the booking card).
+- A **Delad med** ("Shared with") section on the booking detail page, showing current shares and a **Dela** ("Share") action. No confirmation or notification when sharing.
+- Two permission levels: **Kan ändra** (`edit` - can add and remove items, change dates, perform pickup) and **Kan bara se** (`view` - read and comment only). No finer split between add and remove - `edit` has full item edit rights.
+- The owner's permission level governs what the booking can do (approval level, access gates). Adding an `edit` share does not elevate the recipient's effective permissions beyond what the owner has.
+- The booking appears in the bookings list for everyone it is shared with, but is **not** visually distinguished from own bookings - no chip, badge, or share count.
+- Sharing is silent, available in every booking status (including after return), and there is no recipient note on the booking page.
 
 ---
 
@@ -304,11 +304,11 @@ Likely also applicable to `Update`'s general conflict path (any date change on a
 
 ## User info card component
 
-Several flows need to show information about another user (current booker, person who picked up an item, collaborator on a booking). A shared component is needed rather than ad-hoc name/contact rendering.
+Several flows need to show information about another user (current booker, person who picked up an item, someone a booking is shared with). A shared component is needed rather than ad-hoc name/contact rendering.
 
-**Full card (popup/sheet):** Name, profile picture, personal notification email, list of team affiliations with type and access level. If shown in the context of a specific booking, highlight the affiliation relevant to that booking and list other open bookings. Used on booking detail (show current holder of a delayed item), issue detail, and collaborator management.
+**Full card (popup/sheet):** Name, profile picture, personal notification email, list of team affiliations with type and access level. If shown in the context of a specific booking, highlight the affiliation relevant to that booking and list other open bookings. Used on booking detail (show current holder of a delayed item), issue detail, and share management.
 
-**Compact view (selector/inline):** Name + profile picture only. Used in dropdowns, the collaborator list on a booking, and anywhere a user reference appears inline.
+**Compact view (selector/inline):** Name + profile picture only. Used in dropdowns, the Delad med list on a booking, and anywhere a user reference appears inline.
 
 **Profile pictures:** Sourced from the Keycloak OIDC `picture` claim, stored alongside other user claims on login. Initials-based avatar as fallback when the claim is absent.
 
@@ -362,7 +362,7 @@ Proposed commit sequence. Each item is a self-contained PR.
 9. ~~`feat(api,web): booking auto-archive setting`~~ - Done. See Booking auto-archive setting section above.
 10. ~~`feat(api,web): copy booking UI`~~ - Done as `feat(web): copy booking UI`. See Copy booking flow section above.
 11. ~~`feat(api,web): delayed return - auto-swap, conflict overview, next-booker notification`~~ - Done. Scope grew (2026-07-08) to also cover condition-change swaps (`reported_usable`/`reported_unusable`/`missing`) and universal swap-before-409 in `Update`'s conflict path (which also fixed item 10's copy-flow gap above for free). Full design and decision log in `docs/implementation/delayed-return-swap.md`.
-12. ~~`feat(api,web): collaborative bookings - add enheter and people to a booking`~~ - Done. New participants model with editor/viewer roles, scoped access and primary-team approval. Design and decision log in `docs/implementation/collaborative-bookings.md`; backend `5387430`, frontend `6199852`.
+12. ~~`feat(api,web): booking sharing - share a booking with enheter and people`~~ - Done. New `booking_shares` model with edit/view permissions, scoped access and primary-team approval. Design and decision log in `docs/implementation/booking-sharing.md`; backend `5387430`, frontend `6199852`.
 13. ~~`feat(web): web header logo`~~ - Done. See "Web header logo" in Other frontend gaps section above.
 14. ~~`feat(web): free-form image crop in issue reporting`~~ - **Stale, no change needed.** Issue reporting never had a locked-ratio crop; it already uploads free-form.
 15. ~~`fix(web): CSV import instructions`~~ - Done in dd2240e: inline help panel in the `/settings` group tab plus a full column reference table in `docs/guide.md`. See "CSV import instructions" in Other frontend gaps section above.
@@ -372,7 +372,7 @@ Proposed commit sequence. Each item is a self-contained PR.
 19. ~~`docs: separate internal planning docs from user-facing docs`~~ - Done. See Repo hygiene section above.
 20. ~~`feat(web): logged-out language switcher on public pages`~~ - Done as `PublicLanguageSwitcher.svelte`, used on `/welcome`, `/gdpr`, `/join`.
 21. ~~`chore: dependency freshness audit`~~ - Done. See Dependency freshness section above.
-22. ~~`docs: update guide.md for booking flow redesign, auto-archive, copy, personal/collaborative bookings, user info card, delayed-return swaps`~~ - Done. `docs/guide.md` now covers all shipped booking and CSV behaviour; its table of contents anchors were also made functional.
+22. ~~`docs: update guide.md for booking flow redesign, auto-archive, copy, personal/shared bookings, user info card, delayed-return swaps`~~ - Done. `docs/guide.md` now covers all shipped booking and CSV behaviour; its table of contents anchors were also made functional.
 23. ~~`feat(web,api): system-admin and equipment-manager contact surfaces`~~ - Done. Footer contact modal, manager contact list endpoint, `ADMIN_EMAIL` scoping on `/join` and manager settings, `init-group --contact-email`. Backend `6cb7f9c`, UI `a063770`.
 
 Deferred out of pre-release scope, moved to `docs/implementation/BACKLOG.md` (2026-07-08): per-item descriptions for individually-tracked articles (was 14), booking list card comment preview (was 16).

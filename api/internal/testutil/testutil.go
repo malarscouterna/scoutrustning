@@ -118,7 +118,7 @@ func SetupTestEnv(t *testing.T) *TestEnv {
 		_, err = shared.pool.Exec(ctx,
 			`TRUNCATE groups, users, teams, team_claim_mappings, categories, locations, articles,
 			 article_links, article_events, booking_events, bookings, booking_items,
-			 booking_participants, packages, package_items,
+			 booking_shares, packages, package_items,
 			 audit_log, group_settings, product_images, notification_log CASCADE`)
 		if err == nil {
 			break

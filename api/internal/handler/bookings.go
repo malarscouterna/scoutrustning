@@ -35,8 +35,8 @@ func (h *BookingHandler) Routes() chi.Router {
 	r.Get("/", h.List)
 	r.Post("/", h.Create)
 	r.Get("/{id}", h.Get)
-	r.Post("/{id}/participants", h.AddParticipant)
-	r.Delete("/{id}/participants/{participantId}", h.RemoveParticipant)
+	r.Post("/{id}/shares", h.AddShare)
+	r.Delete("/{id}/shares/{shareId}", h.RemoveShare)
 	r.Get("/{id}/events", h.ListEvents)
 	r.Post("/{id}/events", h.AddNote)
 	r.Put("/{id}", h.Update)
@@ -282,8 +282,8 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	access := accessFromGetBookingRow(booking)
-	role := h.participantRole(r.Context(), claims, booking.ID)
-	if !h.canViewBookingAs(r.Context(), claims, access, role) {
+	permission := h.sharePermission(r.Context(), claims, booking.ID)
+	if !h.canViewBookingAs(r.Context(), claims, access, permission) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
@@ -296,11 +296,11 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	participants, err := h.Q.ListBookingParticipants(r.Context(), db.ListBookingParticipantsParams{
+	shares, err := h.Q.ListBookingShares(r.Context(), db.ListBookingSharesParams{
 		BookingID: id, GroupID: claims.GroupID,
 	})
 	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "failed to list booking participants")
+		WriteError(w, http.StatusInternalServerError, "failed to list booking shares")
 		return
 	}
 
@@ -322,14 +322,14 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]any{
-		"booking":                 booking,
-		"items":                   attachVisibleLinks(r.Context(), h.Q, claims, items),
-		"auto_approves":           autoApproves,
-		"archive_deadline":        archiveDeadline(r.Context(), h.Q, claims.GroupID, booking.Status, booking.CreatedAt, booking.UpdatedAt),
-		"blocked_items":           blockedItems,
-		"participants":            bookingParticipantResponses(participants),
-		"caller_role":             h.callerRole(r.Context(), claims, access, role),
-		"can_manage_participants": h.canManageBooking(r.Context(), claims, access),
+		"booking":           booking,
+		"items":             attachVisibleLinks(r.Context(), h.Q, claims, items),
+		"auto_approves":     autoApproves,
+		"archive_deadline":  archiveDeadline(r.Context(), h.Q, claims.GroupID, booking.Status, booking.CreatedAt, booking.UpdatedAt),
+		"blocked_items":     blockedItems,
+		"shares":            bookingShareResponses(shares),
+		"caller_access":     h.callerAccess(r.Context(), claims, access, permission),
+		"can_manage_shares": h.canManageBooking(r.Context(), claims, access),
 	})
 }
 

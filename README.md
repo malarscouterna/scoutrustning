@@ -45,7 +45,7 @@ The data model and multi-tenancy architecture are not tied to Sweden — multipl
 - Inventory management: article CRUD, bulk status/location changes, quantity-tracked group editing, shared field propagation
 - CSV round-trip: import-compatible export plus a preview/confirm import with per-row skip/update/create in group settings
 - Printable pickup list on the booking detail page
-- Collaborative bookings: add people or teams as editor/viewer participants with scoped access and shared pickup/return rights
+- Booking sharing: share a booking with other people or teams (edit or view permission); ownership stays with the original team
 - Contact surfaces: a member-facing equipment-manager contact list and a manager-only system-admin contact
 - Issue reports with event history, assignees, comments, and image attachments
 - Product images with crop UI, gallery viewer, shared image browser, and photographer attribution

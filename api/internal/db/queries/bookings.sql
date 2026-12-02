@@ -32,30 +32,13 @@ LEFT JOIN users u ON b.created_by = u.id
 WHERE b.id = @id AND b.group_id = @group_id;
 
 -- name: ListBookingsByUser :many
--- Bookings the caller can see: their own, their teams', or ones they are a
--- participant on (directly or through a participating team). is_participant
--- reflects only the explicit participant table, not owner/team access.
+-- Bookings the caller can see: their own, their teams', or ones shared with
+-- them (directly or through a shared team).
 SELECT b.*, t.name AS team_name, u.name AS creator_name,
     NOT EXISTS (
         SELECT 1 FROM booking_items bi
         WHERE bi.booking_id = b.id AND bi.group_id = b.group_id AND bi.pickup_status IS NULL
-    ) AS all_picked_up,
-    (
-        EXISTS (
-            SELECT 1 FROM booking_participants bp
-            WHERE bp.booking_id = b.id AND bp.group_id = b.group_id AND bp.user_id = @user_id::text
-        )
-        OR EXISTS (
-            SELECT 1 FROM booking_participants bp
-            JOIN teams pt ON pt.id = bp.team_id AND pt.group_id = bp.group_id
-            WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
-                AND pt.name = ANY(@team_names::text[])
-        )
-    )::boolean AS is_participant,
-    (
-        SELECT count(*) FROM booking_participants bp
-        WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
-    ) AS participant_count
+    ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 LEFT JOIN users u ON b.created_by = u.id
@@ -66,11 +49,11 @@ WHERE b.group_id = @group_id
             SELECT tm.id FROM teams tm WHERE tm.group_id = @group_id AND tm.name = ANY(@team_names::text[])
         )
         OR EXISTS (
-            SELECT 1 FROM booking_participants bp
-            WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
+            SELECT 1 FROM booking_shares bs
+            WHERE bs.booking_id = b.id AND bs.group_id = b.group_id
                 AND (
-                    bp.user_id = @user_id::text
-                    OR bp.team_id IN (
+                    bs.user_id = @user_id::text
+                    OR bs.team_id IN (
                         SELECT tm.id FROM teams tm
                         WHERE tm.group_id = @group_id AND tm.name = ANY(@team_names::text[])
                     )
@@ -84,11 +67,7 @@ SELECT b.*, t.name AS team_name, u.name AS creator_name,
     NOT EXISTS (
         SELECT 1 FROM booking_items bi
         WHERE bi.booking_id = b.id AND bi.group_id = b.group_id AND bi.pickup_status IS NULL
-    ) AS all_picked_up,
-    (
-        SELECT count(*) FROM booking_participants bp
-        WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
-    ) AS participant_count
+    ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 LEFT JOIN users u ON b.created_by = u.id
@@ -100,11 +79,7 @@ SELECT b.*, t.name AS team_name, u.name AS creator_name,
     NOT EXISTS (
         SELECT 1 FROM booking_items bi
         WHERE bi.booking_id = b.id AND bi.group_id = b.group_id AND bi.pickup_status IS NULL
-    ) AS all_picked_up,
-    (
-        SELECT count(*) FROM booking_participants bp
-        WHERE bp.booking_id = b.id AND bp.group_id = b.group_id
-    ) AS participant_count
+    ) AS all_picked_up
 FROM bookings b
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 LEFT JOIN users u ON b.created_by = u.id

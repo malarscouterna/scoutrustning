@@ -89,11 +89,11 @@ A booking is a reservation of articles for a date range (day granularity), creat
 - Empty - personal booking, only the creator manages it.
 - Equipment managers can book for any unit, project, or external person.
 
-- **UPDATE (2026-12-02): Collaborative bookings.** A booking can now also have explicit participants (`booking_participants`), each a user or a whole team with role `editor` or `viewer`. Access is resolved at three levels:
-  - **View**: creator, equipment manager, primary-team member, or any participant (user row or member of a participating team).
-  - **Edit** (update, add/remove items, reopen, submit, pickup, finish pickup, item pickup/swap and return mutations): the view set plus participants with role `editor`.
-  - **Manage** (cancel, add/remove participants): creator, equipment manager, or primary-team member only - participants never qualify.
-  - Viewers may still read the booking and add notes. The booking detail response exposes `participants`, `caller_role` (`owner`/`manager`/`editor`/`viewer`/`""`) and `can_manage_participants`; user/team lists expose `is_participant` and `participant_count`.
+- **UPDATE (2026-12-02): Booking sharing.** A booking can now also be shared with explicit teams or users (`booking_shares`), each with permission `edit` or `view`. Ownership never changes - the booking still belongs to its creator and primary team. Access is resolved at three levels:
+  - **View**: creator, equipment manager, primary-team member, or anyone the booking is shared with (user row or member of a shared-with team).
+  - **Edit** (update, add/remove items, reopen, submit, pickup, finish pickup, item pickup/swap and return mutations): the view set plus shares with permission `edit`.
+  - **Manage** (cancel, add/remove shares): creator, equipment manager, or primary-team member only - shares never qualify.
+  - `view` shares may still read the booking and add notes. The booking detail response exposes `shares`, `caller_access` (`owner`/`manager`/`edit`/`view`/`""`) and `can_manage_shares`. Booking lists include shared bookings but expose no share flag or count - shared bookings are not distinguished in lists.
 - **UPDATE (2026-12-02): Approval follows the primary team.** Approval decisions no longer use the acting user's team membership. They read the booking's `used_by_team_id` team `access_level` from the database (falling back to `book` for personal bookings), so an editor from a trusted team cannot upgrade a book-level booking and a manager booking on behalf of a trusted team gets that team's approval treatment. See [access-levels.md](docs/implementation/access-levels.md).
 
 This means partial returns by different leaders are natural: leader A picks up on Friday, leader B returns half on Sunday, leader C returns the rest on Monday. All see the same booking because they share the unit.
@@ -443,7 +443,7 @@ package_items (original):
 | pickup_status | text | Nullable: picked_up, swapped, lost, not_picked_up |
 | return_status | text | Nullable: returned_ok, delayed, reported_usable, reported_unusable, lost, pending |
 
-### booking_participants
+### booking_shares
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
@@ -451,11 +451,11 @@ package_items (original):
 | booking_id | uuid | FK → bookings, ON DELETE CASCADE |
 | user_id | text | Nullable, composite FK → users(id, group_id) |
 | team_id | uuid | Nullable, FK → teams, ON DELETE CASCADE |
-| role | text | `editor` or `viewer` |
+| permission | text | `edit` or `view` |
 | created_by | text | Composite FK → users(id, group_id) |
 | created_at | timestamptz | |
 
-Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booking, team). Team participation is resolved by team name from the caller's JWT. See [collaborative-bookings.md](collaborative-bookings.md).
+Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booking, team). Team shares are resolved by team name from the caller's JWT. See [booking-sharing.md](booking-sharing.md).
 
 ### article_events
 | Column | Type | Notes |

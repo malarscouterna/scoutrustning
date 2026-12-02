@@ -112,16 +112,13 @@ export interface Booking {
 	created_at: string;
 	/** List endpoints only: true when every item has a pickup_status. */
 	all_picked_up?: boolean;
-	/** List endpoints only: the caller is a participant (not owner/manager/primary team). */
-	is_participant?: boolean;
-	/** List endpoints only: number of collaborative participants on the booking. */
-	participant_count?: number;
 }
 
-export type BookingParticipantRole = 'editor' | 'viewer';
+/** Permission granted by a booking share: change/act, or read and comment only. */
+export type SharePermission = 'edit' | 'view';
 
-/** One collaborative participant: either a user or a team, never both. */
-export interface BookingParticipant {
+/** One share of a booking: either a user or a team, never both. Ownership never changes. */
+export interface BookingShare {
 	id: string;
 	user_id: string | null;
 	team_id: string | null;
@@ -131,11 +128,11 @@ export interface BookingParticipant {
 	team_name: string | null;
 	team_type: 'troop' | 'role' | null;
 	team_notification_email: string | null;
-	role: BookingParticipantRole;
+	permission: SharePermission;
 }
 
 /** The caller's relationship to a booking, as returned by GET /bookings/{id}. */
-export type BookingCallerRole = 'owner' | 'manager' | 'editor' | 'viewer' | '';
+export type BookingCallerAccess = 'owner' | 'manager' | 'edit' | 'view' | '';
 
 export interface BookingDetail {
 	booking: Booking;
@@ -143,9 +140,9 @@ export interface BookingDetail {
 	auto_approves: boolean;
 	archive_deadline: string | null;
 	blocked_items: BlockedItem[];
-	participants: BookingParticipant[];
-	caller_role: BookingCallerRole;
-	can_manage_participants: boolean;
+	shares: BookingShare[];
+	caller_access: BookingCallerAccess;
+	can_manage_shares: boolean;
 }
 
 export interface BookingItem {
@@ -542,10 +539,10 @@ export function createApiClient(opts: FetchOptions = {}) {
 				`/bookings/${id}`,
 				opts
 			),
-		addBookingParticipant: (id: string, data: { user_id?: string; team_id?: string; role: BookingParticipantRole }) =>
-			requestMut<BookingParticipant[]>(`/bookings/${id}/participants`, 'POST', data, opts),
-		removeBookingParticipant: (id: string, participantId: string) =>
-			requestMut<BookingParticipant[]>(`/bookings/${id}/participants/${participantId}`, 'DELETE', undefined, opts),
+		addBookingShare: (id: string, data: { user_id?: string; team_id?: string; permission: SharePermission }) =>
+			requestMut<BookingShare[]>(`/bookings/${id}/shares`, 'POST', data, opts),
+		removeBookingShare: (id: string, shareId: string) =>
+			requestMut<BookingShare[]>(`/bookings/${id}/shares/${shareId}`, 'DELETE', undefined, opts),
 		getDelayPreview: (bookingId: string, itemId: string, expectedReturnDate: string) => {
 			const query = new URLSearchParams({ expected_return_date: expectedReturnDate });
 			return request<DelayPreview>(`/bookings/${bookingId}/items/${itemId}/delay-preview?${query}`, opts);
