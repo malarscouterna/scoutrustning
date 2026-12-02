@@ -90,7 +90,7 @@
 	}
 </script>
 
-<div class="fixed inset-0 z-50 flex items-start justify-center pt-12 px-4">
+<div class="fixed inset-0 z-50 flex items-start justify-center pt-12 px-4 print:hidden">
 	<button type="button" class="absolute inset-0 bg-black/40" onclick={onClose} aria-label={m.btn_close()}></button>
 	<div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[80vh] flex flex-col shadow-xl">
 		<div class="flex items-center justify-between px-4 pt-4 pb-2 border-b">

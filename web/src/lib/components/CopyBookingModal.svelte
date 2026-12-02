@@ -77,7 +77,7 @@
 	}
 </script>
 
-<div class="fixed inset-0 z-50 flex items-start justify-center pt-12 px-4">
+<div class="fixed inset-0 z-50 flex items-start justify-center pt-12 px-4 print:hidden">
 	<button type="button" class="absolute inset-0 bg-black/40" onclick={onClose} aria-label={m.btn_close()}></button>
 	<div class="relative bg-white rounded-2xl w-full max-w-md shadow-xl p-6 space-y-4">
 		<h2 class="font-medium text-lg">{m.copy_booking_modal_heading()}</h2>
