@@ -135,7 +135,7 @@ WHERE a.group_id = $1
         SELECT bi.article_id FROM booking_items bi
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = $1
-            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'approved')
+            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'rejected', 'approved')
             AND b.start_date <= $3
             AND b.end_date >= $2
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
@@ -169,6 +169,8 @@ type AvailableArticlesRow struct {
 }
 
 // Returns articles that are bookable and not reserved by overlapping bookings.
+// Reservations include every reserving status (draft, submitted, rejected,
+// confirmed, approved, picked_up).
 func (q *Queries) AvailableArticles(ctx context.Context, arg AvailableArticlesParams) ([]AvailableArticlesRow, error) {
 	rows, err := q.db.Query(ctx, availableArticles, arg.GroupID, arg.StartDate, arg.EndDate)
 	if err != nil {
@@ -223,7 +225,7 @@ WHERE a.group_id = $1
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = $1
             AND b.id != $3
-            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'approved')
+            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'rejected', 'approved')
             AND b.start_date <= $4
             AND b.end_date >= $2
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
@@ -261,12 +263,13 @@ type AvailableArticlesExcludingBookingRow struct {
 }
 
 // Availability for a booking's date range, excluding conflicts from other
-// overlapping bookings. When exclude_own_items is true, articles already
-// assigned to the given booking are also excluded from the result - used
-// when offering NEW items to add or swap into the booking. When false, the
-// booking's own current items are left in the result - used to revalidate
-// that a booking's existing items remain assignable after its dates change
-// (they must not appear as conflicting with themselves).
+// overlapping bookings. Reservations count every reserving status (draft,
+// submitted, rejected, confirmed, approved, picked_up). When exclude_own_items
+// is true, articles already assigned to the given booking are also excluded
+// from the result - used when offering NEW items to add or swap into the
+// booking. When false, the booking's own current items are left in the result -
+// used to revalidate that a booking's existing items remain assignable after
+// its dates change (they must not appear as conflicting with themselves).
 func (q *Queries) AvailableArticlesExcludingBooking(ctx context.Context, arg AvailableArticlesExcludingBookingParams) ([]AvailableArticlesExcludingBookingRow, error) {
 	rows, err := q.db.Query(ctx, availableArticlesExcludingBooking,
 		arg.GroupID,

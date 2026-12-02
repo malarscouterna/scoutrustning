@@ -134,12 +134,13 @@ WHERE id = @id AND group_id = @group_id;
 
 -- name: AvailableArticlesExcludingBooking :many
 -- Availability for a booking's date range, excluding conflicts from other
--- overlapping bookings. When exclude_own_items is true, articles already
--- assigned to the given booking are also excluded from the result - used
--- when offering NEW items to add or swap into the booking. When false, the
--- booking's own current items are left in the result - used to revalidate
--- that a booking's existing items remain assignable after its dates change
--- (they must not appear as conflicting with themselves).
+-- overlapping bookings. Reservations count every reserving status (draft,
+-- submitted, rejected, confirmed, approved, picked_up). When exclude_own_items
+-- is true, articles already assigned to the given booking are also excluded
+-- from the result - used when offering NEW items to add or swap into the
+-- booking. When false, the booking's own current items are left in the result -
+-- used to revalidate that a booking's existing items remain assignable after
+-- its dates change (they must not appear as conflicting with themselves).
 SELECT a.id, a.commercial_name, a.common_name, a.location_id,
     l.name AS location_name, a.place, a.status,
     a.individually_tracked, a.approval_level,
@@ -157,7 +158,7 @@ WHERE a.group_id = @group_id
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = @group_id
             AND b.id != @exclude_booking_id
-            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'approved')
+            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'rejected', 'approved')
             AND b.start_date <= @end_date
             AND b.end_date >= @start_date
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
@@ -205,6 +206,8 @@ ORDER BY c.name, a.commercial_name, a.common_name;
 
 -- name: AvailableArticles :many
 -- Returns articles that are bookable and not reserved by overlapping bookings.
+-- Reservations include every reserving status (draft, submitted, rejected,
+-- confirmed, approved, picked_up).
 SELECT a.id, a.commercial_name, a.common_name, a.category_id, a.location_id,
     l.name AS location_name, c.name AS category_name, a.place, a.status,
     a.individually_tracked, a.approval_level,
@@ -223,7 +226,7 @@ WHERE a.group_id = @group_id
         SELECT bi.article_id FROM booking_items bi
         JOIN bookings b ON bi.booking_id = b.id
         WHERE b.group_id = @group_id
-            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'approved')
+            AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'rejected', 'approved')
             AND b.start_date <= @end_date
             AND b.end_date >= @start_date
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))

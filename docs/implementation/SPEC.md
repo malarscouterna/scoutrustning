@@ -122,7 +122,11 @@ Draft → Submitted → [Approved] → Confirmed → Picked up → Returned
 
 An article is available for a date range if:
 - Its condition is bookable: status is OK, Reported - usable, or (Incoming/Under repair with `expected_available_date` <= booking start date)
-- It is not assigned to an overlapping confirmed/picked-up/submitted/approved booking where it hasn't been fully returned (return_status is NULL or 'delayed')
+- It is not assigned to an overlapping booking in a reserving status - `draft`, `submitted`, `rejected`, `confirmed`, `approved`, `picked_up` - where it hasn't been fully returned (return_status is NULL or 'delayed')
+
+A `rejected` booking still holds its items until the leader resubmits it or the rejected-booking auto-archive releases it, so those items are not offered to other bookings in the meantime.
+
+**UPDATE (2026-12-02)**: Availability queries previously omitted `rejected` from the reserving status set, allowing the same articles to be double-booked while a rejected booking awaited resubmission. All availability paths now treat `rejected` as reserving, matching the auto-archive design. `current_booking_*` display metadata and the archive conflict check (`ListActiveBookingConflicts`, confirmed/approved/picked_up) are unchanged.
 
 Availability is always **computed** from article condition + booking data - never stored as a column. This means the same article can be "available now, reserved next week, available again in August".
 
