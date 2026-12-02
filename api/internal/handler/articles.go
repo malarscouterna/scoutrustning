@@ -88,10 +88,10 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 			statuses = strings.Split(v, ",")
 		}
 		articles, err := h.Q.ListArticlesByUserBookings(r.Context(), db.ListArticlesByUserBookingsParams{
-			GroupID:   claims.GroupID,
-			Statuses:  statuses,
-			UserID:    claims.MemberID,
-			TeamNames: claims.TeamNames(),
+			GroupID:  claims.GroupID,
+			Statuses: statuses,
+			UserID:   claims.MemberID,
+			TeamIds:  teamIDsForAccess(claims),
 		})
 		if err != nil {
 			WriteError(w, http.StatusInternalServerError, "failed to list articles")

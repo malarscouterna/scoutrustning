@@ -621,14 +621,12 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 	})
 
 	t.Run("change unit does not trigger availability check", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"name": "Test Unit", "type": "role", "access_level": "book"})
-		resp, _ := manager.Post("/api/v1/teams", bytes.NewReader(b))
-		var newTeam map[string]any
-		json.NewDecoder(resp.Body).Decode(&newTeam)
-		resp.Body.Close()
-		newTeamID := newTeam["id"].(string)
+		// Moving a personal booking to a team the caller belongs to must not run
+		// the item availability check (dates did not change). A booking can only
+		// be reassigned to a team the caller is a member of.
+		yggID := getTeamID(t, leader, "Yggdrasil")
 
-		b, _ = json.Marshal(map[string]any{"used_by_team_id": newTeamID})
+		b, _ := json.Marshal(map[string]any{"used_by_team_id": yggID})
 		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
@@ -642,8 +640,8 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 
 		var updated map[string]any
 		json.NewDecoder(resp.Body).Decode(&updated)
-		if updated["used_by_team_id"] != newTeamID {
-			t.Errorf("expected used_by_team_id %v, got %v", newTeamID, updated["used_by_team_id"])
+		if updated["used_by_team_id"] != yggID {
+			t.Errorf("expected used_by_team_id %v, got %v", yggID, updated["used_by_team_id"])
 		}
 	})
 

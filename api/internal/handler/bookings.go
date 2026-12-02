@@ -232,14 +232,7 @@ func (h *BookingHandler) Create(w http.ResponseWriter, r *http.Request) {
 				WriteError(w, http.StatusBadRequest, "team not found")
 				return
 			}
-			allowed := false
-			for _, t := range claims.Teams {
-				if t.TeamName == team.Name {
-					allowed = true
-					break
-				}
-			}
-			if !allowed {
+			if !callerInTeam(claims, team) {
 				WriteError(w, http.StatusForbidden, "you are not a member of this team")
 				return
 			}
@@ -266,6 +259,72 @@ func (h *BookingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusCreated, booking)
+}
+
+// teamIDsForAccess converts the caller's team memberships to UUIDs for
+// ID-based access filtering in SQL. Placeholder memberships whose TeamID is
+// empty or not a UUID (hand-built dev claims) are skipped.
+func teamIDsForAccess(claims auth.Claims) []pgtype.UUID {
+	ids := make([]pgtype.UUID, 0, len(claims.Teams))
+	for _, raw := range claims.TeamIDs() {
+		id, err := parseUUID(raw)
+		if err != nil {
+			continue
+		}
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// callerInTeam reports whether the caller's memberships include the given team.
+// Memberships are matched by team ID; only a membership without a usable UUID
+// (a placeholder from a dev persona without a resolver) falls back to the team
+// name. Team names are not unique per group, so name matching must never decide
+// access for a real membership.
+func callerInTeam(claims auth.Claims, team db.Team) bool {
+	id := formatUUID(team.ID)
+	for _, t := range claims.Teams {
+		if t.TeamID != "" {
+			if _, err := parseUUID(t.TeamID); err == nil {
+				if t.TeamID == id {
+					return true
+				}
+				continue
+			}
+		}
+		if t.TeamName != "" && t.TeamName == team.Name {
+			return true
+		}
+	}
+	return false
+}
+
+// canOwnBookingAs reports whether the caller may create or reassign a booking
+// owned by the given primary team (or personally, when no team is set).
+// Managers may target any owner; everyone else must belong to the team, or hold
+// the personal-booking permission when the booking is personal.
+func (h *BookingHandler) canOwnBookingAs(r *http.Request, claims auth.Claims, teamID pgtype.UUID) bool {
+	if claims.IsManager() {
+		return true
+	}
+	if !teamID.Valid {
+		perms := h.Perms.Get(r, claims.GroupID)
+		return auth.AccessAtLeast(claims.MaxAccess, perms.PersonalBooking)
+	}
+	team, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: teamID, GroupID: claims.GroupID})
+	if err != nil {
+		return false
+	}
+	return callerInTeam(claims, team)
+}
+
+// optionalTextUnchanged reports whether a requested optional text value matches
+// the stored one, treating NULL and an empty string as the same empty value.
+func optionalTextUnchanged(current pgtype.Text, requested string) bool {
+	if !current.Valid {
+		return requested == ""
+	}
+	return current.String == requested
 }
 
 func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
@@ -393,9 +452,9 @@ func (h *BookingHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	bookings, err := h.Q.ListBookingsByUser(r.Context(), db.ListBookingsByUserParams{
-		GroupID:   claims.GroupID,
-		UserID:    claims.MemberID,
-		TeamNames: claims.TeamNames(),
+		GroupID: claims.GroupID,
+		UserID:  claims.MemberID,
+		TeamIds: teamIDsForAccess(claims),
 	})
 	if err != nil {
 		slog.Error("failed to list bookings", "error", err)
@@ -426,7 +485,6 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return
 	}
-	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
 	var req struct {
 		StartDate             *string `json:"start_date"`
@@ -498,6 +556,32 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if req.UsedByExternalContact != nil {
 		params.UsedByExternalContact = pgtype.Text{String: *req.UsedByExternalContact, Valid: true}
 	}
+
+	// Ownership is the primary team plus the external borrower fields. An edit
+	// share may resend them unchanged (the edit form always sends the unit on
+	// save), but actually moving the booking to another team/person is a
+	// management action: it changes who can cancel/manage it and whose access
+	// level decides approval. Reassignment must also satisfy the same rules as
+	// creating a booking for that owner.
+	ownershipChanged := params.UsedByTeamID != booking.UsedByTeamID
+	if req.UsedByExternal != nil && !optionalTextUnchanged(booking.UsedByExternal, *req.UsedByExternal) {
+		ownershipChanged = true
+	}
+	if req.UsedByExternalContact != nil && !optionalTextUnchanged(booking.UsedByExternalContact, *req.UsedByExternalContact) {
+		ownershipChanged = true
+	}
+	if ownershipChanged {
+		if !h.canManageBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+			WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		if !h.canOwnBookingAs(r, claims, params.UsedByTeamID) {
+			WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+	}
+
+	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
 	// If dates changed, re-validate availability for all existing items.
 	// Compared via .Time.Equal() rather than struct !=: pgtype.Date embeds
@@ -1710,7 +1794,17 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return
 	}
+	// A copy is a new booking owned by the source's team/person, so the caller
+	// needs both booking rights and the same ownership rights as Create.
+	if !claims.CanBook() {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	if !h.canViewBooking(r.Context(), claims, accessFromGetBookingRow(source)) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	if !h.canOwnBookingAs(r, claims, source.UsedByTeamID) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}

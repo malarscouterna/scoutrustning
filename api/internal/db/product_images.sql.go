@@ -52,7 +52,7 @@ func (q *Queries) GetImageUploadRole(ctx context.Context, groupID string) (strin
 const getProductImage = `-- name: GetProductImage :one
 SELECT pi.id, pi.file_id, pi.group_id, pi.uploaded_by, pi.title, pi.description, pi.attribution, pi.format, pi.shared, pi.is_reference, pi.created_at, u.name AS uploaded_by_name, g.name AS uploaded_by_group
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.id = $1
 `
@@ -209,7 +209,7 @@ func (q *Queries) ListArticlesUsingImage(ctx context.Context, arg ListArticlesUs
 const listProductImagesByIds = `-- name: ListProductImagesByIds :many
 SELECT pi.id, pi.file_id, pi.group_id, pi.uploaded_by, pi.title, pi.description, pi.attribution, pi.format, pi.shared, pi.is_reference, pi.created_at, u.name AS uploaded_by_name, g.name AS uploaded_by_group
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.file_id = ANY($1::uuid[])
 ORDER BY array_position($1::uuid[], pi.file_id)
@@ -271,7 +271,7 @@ SELECT pi.id, pi.file_id, pi.group_id, pi.uploaded_by, pi.title, pi.description,
     (SELECT COUNT(*) FROM product_images p2 WHERE p2.file_id = pi.file_id AND p2.group_id = pi.group_id) AS own_group_count,
     (SELECT COUNT(*) FROM product_images p3 WHERE p3.file_id = pi.file_id AND p3.group_id != pi.group_id) AS other_group_count
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.uploaded_by = $1 AND pi.group_id = $2 AND pi.is_reference = false
 ORDER BY pi.created_at DESC
@@ -340,7 +340,7 @@ func (q *Queries) ListProductImagesByUploader(ctx context.Context, arg ListProdu
 const listSharedImages = `-- name: ListSharedImages :many
 SELECT pi.id, pi.file_id, pi.group_id, pi.uploaded_by, pi.title, pi.description, pi.attribution, pi.format, pi.shared, pi.is_reference, pi.created_at, u.name AS uploaded_by_name, g.name AS uploaded_by_group
 FROM product_images pi
-JOIN users u ON pi.uploaded_by = u.id
+JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.is_reference = false
     AND (pi.shared = true OR pi.group_id = $1)

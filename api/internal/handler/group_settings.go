@@ -25,7 +25,11 @@ type GroupSettingsHandler struct {
 	Pool     *pgxpool.Pool
 	Perms    *PermissionCache
 	DemoMode bool
-	Links    *linkcheck.Checker
+	// PersonaIDs is the demo-mode allowlist of user IDs from dev-personas.json.
+	// Contacts filters people to this set in demo mode so visitors never see a
+	// real member's name or email. Teams are left as they are.
+	PersonaIDs map[string]bool
+	Links      *linkcheck.Checker
 	// AdminTo is the deployment's ADMIN_EMAIL - the platform/system contact,
 	// distinct from any group-level address. Exposed to managers in Get only.
 	AdminTo string
@@ -161,6 +165,11 @@ func (h *GroupSettingsHandler) Contacts(w http.ResponseWriter, r *http.Request) 
 		Teams:  make([]managerContactTeam, 0, len(teams)),
 	}
 	for _, p := range people {
+		// Demo mode: only expose seeded personas, never a real member's
+		// name/email. Mirrors UserHandler's allowlist filtering.
+		if h.DemoMode && len(h.PersonaIDs) > 0 && !h.PersonaIDs[p.ID] {
+			continue
+		}
 		person := managerContactPerson{ID: p.ID, Name: p.Name, Email: p.Email}
 		if p.Picture.Valid && p.Picture.String != "" {
 			picture := p.Picture.String

@@ -817,9 +817,18 @@ WHERE a.group_id = $1
             SELECT bi.article_id FROM booking_items bi
             JOIN bookings b ON bi.booking_id = b.id
             WHERE b.group_id = $1
-                AND (b.created_by = $3 OR b.used_by_team_id = ANY(
-                    SELECT tm.id FROM teams tm WHERE tm.group_id = $1 AND tm.name = ANY($4::text[])
-                ))
+                AND (
+                    b.created_by = $3
+                    OR b.used_by_team_id = ANY($4::uuid[])
+                    OR EXISTS (
+                        SELECT 1 FROM booking_shares bs
+                        WHERE bs.booking_id = b.id AND bs.group_id = b.group_id
+                            AND (
+                                bs.user_id = $3::text
+                                OR bs.team_id = ANY($4::uuid[])
+                            )
+                    )
+                )
         )
         OR a.id IN (
             SELECT ae.article_id FROM article_events ae
@@ -830,10 +839,10 @@ ORDER BY c.sort_order, c.name, a.commercial_name, a.common_name
 `
 
 type ListArticlesByUserBookingsParams struct {
-	GroupID   string   `json:"group_id"`
-	Statuses  []string `json:"statuses"`
-	UserID    string   `json:"user_id"`
-	TeamNames []string `json:"team_names"`
+	GroupID  string        `json:"group_id"`
+	Statuses []string      `json:"statuses"`
+	UserID   string        `json:"user_id"`
+	TeamIds  []pgtype.UUID `json:"team_ids"`
 }
 
 type ListArticlesByUserBookingsRow struct {
@@ -862,14 +871,15 @@ type ListArticlesByUserBookingsRow struct {
 }
 
 // Returns articles with given statuses that are linked to the user's bookings
-// (created by user or assigned to one of their teams), or where the user
-// reported an issue (is an actor on an article event).
+// (created by the user, assigned to one of their teams by ID, or shared with
+// them directly/through a team - the same visibility as the bookings list),
+// or where the user reported an issue (is an actor on an article event).
 func (q *Queries) ListArticlesByUserBookings(ctx context.Context, arg ListArticlesByUserBookingsParams) ([]ListArticlesByUserBookingsRow, error) {
 	rows, err := q.db.Query(ctx, listArticlesByUserBookings,
 		arg.GroupID,
 		arg.Statuses,
 		arg.UserID,
-		arg.TeamNames,
+		arg.TeamIds,
 	)
 	if err != nil {
 		return nil, err

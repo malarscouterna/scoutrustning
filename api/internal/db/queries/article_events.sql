@@ -10,7 +10,7 @@ RETURNING *;
 SELECT ae.*,
     u.name AS actor_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 WHERE ae.article_id = @article_id AND ae.group_id = @group_id
 ORDER BY ae.created_at DESC;
 
@@ -18,7 +18,7 @@ ORDER BY ae.created_at DESC;
 SELECT ae.*,
     u.name AS actor_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 WHERE ae.article_id = @article_id AND ae.group_id = @group_id
 ORDER BY ae.created_at DESC
 LIMIT @max_results;
@@ -29,7 +29,7 @@ SELECT ae.*,
     u.name AS actor_name,
     a.common_name AS article_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 JOIN articles a ON ae.article_id = a.id
 WHERE ae.group_id = @group_id
     AND ae.article_id IN (
@@ -45,7 +45,7 @@ SELECT ae.*,
     u.name AS actor_name,
     a.common_name AS article_name
 FROM article_events ae
-JOIN users u ON ae.actor_id = u.id
+JOIN users u ON ae.actor_id = u.id AND u.group_id = ae.group_id
 JOIN articles a ON ae.article_id = a.id
 WHERE ae.group_id = @group_id
     AND ae.article_id IN (

@@ -502,7 +502,8 @@
 		'duplicate_article_id_required',
 		'invalid_duplicate_article_id',
 		'duplicate_not_found',
-		'duplicate_mismatch'
+		'duplicate_mismatch',
+		'individually_tracked_mismatch'
 	];
 
 	function importErrorText(code: string | undefined): string {

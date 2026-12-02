@@ -74,7 +74,7 @@
 					{#if groupMenuOpen}
 						<button type="button" class="fixed inset-0 z-10" aria-label={m.btn_close()} onclick={() => (groupMenuOpen = false)}></button>
 						<ul class="absolute right-0 z-20 mt-1 bg-white border rounded-lg shadow-lg min-w-48 py-1">
-							{#each groups as group}
+							{#each groups as group (group.id)}
 								<li>
 									<button
 										type="button"
@@ -121,7 +121,7 @@
 			{#if drafts.length > 0}
 				<h3 class="text-sm font-medium text-neutral-500 mb-1">{m.page_home_section_draft()}</h3>
 				<div class="space-y-1 mb-3">
-					{#each drafts as booking}
+					{#each drafts as booking (booking.id)}
 						<a href="/book?id={booking.id}" onclick={() => activateDraft(booking.id)} class="block border border-l-4 border-l-neutral-300 rounded px-4 py-3 hover:bg-neutral-50 border-dashed">
 							<div class="flex flex-wrap items-center justify-between gap-1">
 								<span class="font-medium">{booking.start_date} — {booking.end_date}</span>
@@ -142,8 +142,12 @@
 					{m.page_home_section_pending()} ({data.pendingApprovals.length})
 				</h3>
 				<div class="space-y-1 mb-3">
-					{#each data.pendingApprovals as booking}
-						<BookingCard {booking} href="/bookings/{booking.id}" onCopy={() => (copySource = booking)} />
+					{#each data.pendingApprovals as booking (booking.id)}
+						<BookingCard
+							{booking}
+							href="/bookings/{booking.id}"
+							onCopy={showBook ? () => (copySource = booking) : undefined}
+						/>
 					{/each}
 				</div>
 			{/if}
@@ -151,8 +155,12 @@
 			{#if active.length > 0}
 				<h3 class="text-sm font-medium text-neutral-500 mb-1">{m.page_home_section_active()}</h3>
 				<div class="space-y-1 mb-3">
-					{#each active as booking}
-						<BookingCard {booking} href="/bookings/{booking.id}" onCopy={() => (copySource = booking)} />
+					{#each active as booking (booking.id)}
+						<BookingCard
+							{booking}
+							href="/bookings/{booking.id}"
+							onCopy={showBook ? () => (copySource = booking) : undefined}
+						/>
 					{/each}
 				</div>
 			{/if}
@@ -171,7 +179,7 @@
 			{#if data.myIssues.length > 0}
 				<h3 class="text-sm font-medium text-neutral-500 mb-1">{m.page_home_my_issues()}</h3>
 				<div class="space-y-1 mb-3">
-					{#each data.myIssues as issue}
+					{#each data.myIssues as issue (issue.id)}
 						<IssueCard {issue} />
 					{/each}
 				</div>
@@ -180,7 +188,7 @@
 			{#if mgr && managerIssuesLimited.length > 0}
 				<h3 class="text-sm font-medium text-neutral-500 mb-1">{m.page_home_active_issues()}</h3>
 				<div class="space-y-1 mb-3">
-					{#each managerIssuesLimited as issue}
+					{#each managerIssuesLimited as issue (issue.id)}
 						<IssueCard {issue} />
 					{/each}
 				</div>

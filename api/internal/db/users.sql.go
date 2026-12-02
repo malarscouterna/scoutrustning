@@ -254,7 +254,7 @@ func (q *Queries) GetUserOpenBookings(ctx context.Context, arg GetUserOpenBookin
 const getUserTeamAffiliations = `-- name: GetUserTeamAffiliations :many
 SELECT t.id, t.name, t.type, t.access_level
 FROM teams t
-JOIN users u ON t.id = ANY(u.team_ids)
+JOIN users u ON t.id = ANY(u.team_ids) AND u.group_id = t.group_id
 WHERE u.id = $1 AND u.group_id = $2 AND t.group_id = $2
 ORDER BY t.type, t.name
 `

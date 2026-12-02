@@ -22,6 +22,7 @@ func mountBookingShares(env *testutil.TestEnv) {
 		r.Mount("/bookings", (&handler.BookingHandler{Q: env.Queries, Pool: env.Pool, Perms: perms}).Routes())
 		r.Mount("/teams", (&handler.TeamHandler{Q: env.Queries}).Routes())
 		r.Mount("/users", (&handler.UserHandler{Q: env.Queries, Perms: perms}).Routes())
+		r.Mount("/group-settings", (&handler.GroupSettingsHandler{Q: env.Queries, Pool: env.Pool, Perms: perms}).Routes())
 	})
 }
 
@@ -334,13 +335,35 @@ func TestBookingShares_Management(t *testing.T) {
 	teamID := getTeamID(t, owner, "Yggdrasil")
 	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-05", "2026-05-09")
 	addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
+	addShare(t, owner, bookingID, map[string]any{"user_id": "3000007", "permission": "view"})
+
+	viewerShareID := func(t *testing.T) string {
+		t.Helper()
+		detail := bookingDetail(t, owner, bookingID)
+		for _, s := range detail["shares"].([]any) {
+			share := s.(map[string]any)
+			if share["user_id"] == "3000007" {
+				return share["id"].(string)
+			}
+		}
+		t.Fatal("viewer share not found")
+		return ""
+	}
 
 	t.Run("editor and viewer cannot manage shares", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"user_id": "3000007", "permission": "view"})
+		b, _ := json.Marshal(map[string]any{"user_id": "3000003", "permission": "view"})
 		resp, _ := editor.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusForbidden)
 
 		resp, _ = viewer.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
+		expectStatus(t, resp, http.StatusForbidden)
+
+		// Removing a share is equally a management action, including removing
+		// the viewer's own share.
+		shareID := viewerShareID(t)
+		resp, _ = editor.Delete("/api/v1/bookings/" + bookingID + "/shares/" + shareID)
+		expectStatus(t, resp, http.StatusForbidden)
+		resp, _ = viewer.Delete("/api/v1/bookings/" + bookingID + "/shares/" + shareID)
 		expectStatus(t, resp, http.StatusForbidden)
 	})
 
@@ -351,29 +374,29 @@ func TestBookingShares_Management(t *testing.T) {
 
 	t.Run("owner and manager can manage shares", func(t *testing.T) {
 		shares := addShare(t, owner, bookingID, map[string]any{
-			"user_id": "3000007", "permission": "view",
-		})
-		if len(shares) != 2 {
-			t.Fatalf("expected 2 shares, got %d", len(shares))
-		}
-
-		shares = addShare(t, manager, bookingID, map[string]any{
 			"user_id": "3000004", "permission": "view",
 		})
 		if len(shares) != 3 {
 			t.Fatalf("expected 3 shares, got %d", len(shares))
 		}
 
-		var viewerShareID string
+		shares = addShare(t, manager, bookingID, map[string]any{
+			"user_id": "3000002", "permission": "view",
+		})
+		if len(shares) != 4 {
+			t.Fatalf("expected 4 shares, got %d", len(shares))
+		}
+
+		var viewerShare string
 		for _, s := range shares {
 			if s["user_id"] == "3000007" {
-				viewerShareID = s["id"].(string)
+				viewerShare = s["id"].(string)
 			}
 		}
-		if viewerShareID == "" {
+		if viewerShare == "" {
 			t.Fatal("viewer share not found")
 		}
-		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/shares/" + viewerShareID)
+		resp, _ := owner.Delete("/api/v1/bookings/" + bookingID + "/shares/" + viewerShare)
 		expectStatus(t, resp, http.StatusOK)
 	})
 
@@ -402,6 +425,168 @@ func TestBookingShares_Management(t *testing.T) {
 		b, _ = json.Marshal(map[string]any{"user_id": "3000005", "permission": "edit"})
 		resp, _ = owner.Post("/api/v1/bookings/"+bookingID+"/shares", bytes.NewReader(b))
 		expectStatus(t, resp, http.StatusBadRequest)
+	})
+}
+
+func TestBookingShares_EditorCannotChangeOwnership(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountBookingShares(env)
+
+	manager := env.ClientAs("manager-equipment")
+	owner := env.ClientAs("leader-yggdrasil")
+	editor := env.ClientAs("leader-flaskpost")
+	ensureUser(t, editor)
+
+	locID, catID := seedIDs(t, manager)
+	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
+
+	teamID := getTeamID(t, owner, "Yggdrasil")
+	otherTeamID := getTeamID(t, owner, "Valborgskommittén")
+	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-11", "2026-05-15")
+	addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
+
+	usedByTeam := func() any {
+		detail := bookingDetail(t, owner, bookingID)
+		return detail["booking"].(map[string]any)["used_by_team_id"]
+	}
+
+	t.Run("editor can edit title, dates and items while resending the same team", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{
+			"title":           "Edited via edit share",
+			"start_date":      "2026-05-12",
+			"end_date":        "2026-05-16",
+			"used_by_team_id": teamID,
+		})
+		resp, err := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := expectStatus(t, resp, http.StatusOK)
+		var updated map[string]any
+		json.NewDecoder(bytes.NewReader(body)).Decode(&updated)
+		if updated["title"] != "Edited via edit share" {
+			t.Errorf("expected updated title, got %v", updated["title"])
+		}
+		if updated["used_by_team_id"] != teamID {
+			t.Errorf("expected ownership to stay with %s, got %v", teamID, updated["used_by_team_id"])
+		}
+
+		b, _ = json.Marshal(map[string]any{"commercial_name": "FreeGear", "quantity": 1})
+		resp, err = editor.Post("/api/v1/bookings/"+bookingID+"/items", bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusCreated)
+	})
+
+	t.Run("editor cannot move the booking to another team", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{"used_by_team_id": otherTeamID})
+		resp, _ := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
+		expectStatus(t, resp, http.StatusForbidden)
+		if got := usedByTeam(); got != teamID {
+			t.Errorf("ownership changed despite 403: got %v, want %s", got, teamID)
+		}
+	})
+
+	t.Run("editor cannot clear the team to a personal booking", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{"used_by_team_id": ""})
+		resp, _ := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
+		expectStatus(t, resp, http.StatusForbidden)
+		if got := usedByTeam(); got != teamID {
+			t.Errorf("ownership changed despite 403: got %v, want %s", got, teamID)
+		}
+	})
+}
+
+func TestBookingCopy_Permissions(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountBookingShares(env)
+
+	manager := env.ClientAs("manager-equipment")
+	owner := env.ClientAs("leader-yggdrasil")
+	viewer := env.ClientAs("project-leader")          // Valborgskommittén, not Yggdrasil
+	bookEditor := env.ClientAs("leader-flaskpost")    // Flaskpostorné, book level
+	teamMember := env.ClientAs("project-unit-leader") // Yggdrasil + Valborgskommittén
+	ensureUser(t, viewer)
+	ensureUser(t, bookEditor)
+	ensureUser(t, teamMember)
+
+	locID, catID := seedIDs(t, manager)
+	createApprovalArticle(t, manager, "CopyGear", "none", catID, locID)
+
+	teamID := getTeamID(t, owner, "Yggdrasil")
+	sourceID := createBookingWithDates(t, owner, teamID, "2026-09-01", "2026-09-05")
+	addShare(t, owner, sourceID, map[string]any{"user_id": "3000007", "permission": "view"})
+	// An edit share grants view too, so the copy rejection below is about
+	// ownership, not a missing relationship to the source.
+	addShare(t, owner, sourceID, map[string]any{"user_id": "3000006", "permission": "edit"})
+
+	copyBooking := func(client *testutil.TestClient, bookingID string) int {
+		t.Helper()
+		resp, err := client.Post("/api/v1/bookings/"+bookingID+"/copy", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	t.Run("view share cannot copy", func(t *testing.T) {
+		if status := copyBooking(viewer, sourceID); status != http.StatusForbidden {
+			t.Errorf("expected 403 for view share, got %d", status)
+		}
+	})
+
+	t.Run("book-level editor outside the source team cannot copy", func(t *testing.T) {
+		if status := copyBooking(bookEditor, sourceID); status != http.StatusForbidden {
+			t.Errorf("expected 403 for non-team editor, got %d", status)
+		}
+	})
+
+	t.Run("member of the source team can copy", func(t *testing.T) {
+		resp, err := teamMember.Post("/api/v1/bookings/"+sourceID+"/copy", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := expectStatus(t, resp, http.StatusCreated)
+		var result map[string]any
+		json.NewDecoder(bytes.NewReader(body)).Decode(&result)
+		newBooking := result["booking"].(map[string]any)
+		if newBooking["used_by_team_id"] != teamID {
+			t.Errorf("expected copy owned by %s, got %v", teamID, newBooking["used_by_team_id"])
+		}
+	})
+
+	t.Run("manager can copy", func(t *testing.T) {
+		if status := copyBooking(manager, sourceID); status != http.StatusCreated {
+			t.Errorf("expected 201 for manager, got %d", status)
+		}
+	})
+
+	t.Run("personal booking copy follows the personal-booking permission", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]any{
+			"start_date": "2026-10-20", "end_date": "2026-10-22", "title": "Personal source",
+		})
+		resp, err := manager.Post("/api/v1/bookings", bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := expectStatus(t, resp, http.StatusCreated)
+		var personal map[string]any
+		json.NewDecoder(bytes.NewReader(body)).Decode(&personal)
+		personalID := personal["id"].(string)
+		addShare(t, manager, personalID, map[string]any{"user_id": "3000006", "permission": "view"})
+
+		b, _ = json.Marshal(map[string]any{"personal_booking_role": "trusted"})
+		resp, _ = manager.Put("/api/v1/group-settings", bytes.NewReader(b))
+		expectStatus(t, resp, http.StatusOK)
+
+		if status := copyBooking(bookEditor, personalID); status != http.StatusForbidden {
+			t.Errorf("expected 403 for book-level personal copy, got %d", status)
+		}
+		if status := copyBooking(manager, personalID); status != http.StatusCreated {
+			t.Errorf("expected 201 for manager personal copy, got %d", status)
+		}
 	})
 }
 

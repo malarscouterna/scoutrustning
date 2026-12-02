@@ -379,6 +379,7 @@
   "page_booking_share_current_heading": "Has access",
   "page_booking_share_empty": "No one has been given access yet.",
   "page_booking_share_btn_remove": "Remove access",
+  "page_booking_share_btn_remove_aria": "Remove access for {name}",
   "page_booking_share_confirm_remove": "Remove access for {name}?",
   "page_booking_share_add_heading": "Add access",
   "page_booking_share_target_label": "Type",
@@ -1041,5 +1042,7 @@
   "page_settings_admin_contact_heading": "System administrator",
   "page_settings_admin_contact_desc": "For problems with the service itself - not equipment or bookings.",
   "page_join_system_contact_text": "Questions about the service? Contact the system administrator:",
-  "page_booking_event_items_changed": "changed the items"
+  "page_booking_event_items_changed": "changed the items",
+  "page_profile_import_error_individually_tracked_mismatch": "the article has a different tracking type (individual or quantity) - change it in the article view",
+  "page_profile_import_field_individually_tracked": "tracking type"
 }

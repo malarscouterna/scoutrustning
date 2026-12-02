@@ -178,13 +178,20 @@ func (c Claims) AccessForTeam(teamID string) string {
 	return AccessBook // personal booking fallback
 }
 
-// TeamNames returns a list of team names for query filtering.
-func (c Claims) TeamNames() []string {
-	names := make([]string, len(c.Teams))
-	for i, t := range c.Teams {
-		names[i] = t.TeamName
+// TeamIDs returns the team IDs carried by the memberships, for ID-based access
+// filtering. Team names are only unique per (group, name, type), so access
+// checks must use IDs. Placeholder memberships without an ID (e.g. hand-built
+// dev claims) are skipped here; callers that need a name fallback must handle
+// those separately.
+func (c Claims) TeamIDs() []string {
+	ids := make([]string, 0, len(c.Teams))
+	for _, t := range c.Teams {
+		if t.TeamID == "" {
+			continue
+		}
+		ids = append(ids, t.TeamID)
 	}
-	return names
+	return ids
 }
 
 // HasRole is a compatibility shim during migration. Maps old role names to access checks.

@@ -74,6 +74,10 @@ func parseArticleCSV(r io.Reader) ([]csvArticleRow, error) {
 
 	colIdx := map[string]int{}
 	for i, col := range header {
+		// The export writes a UTF-8 BOM so Excel decodes it correctly. Strip it
+		// before normalizing the header, otherwise the first column becomes
+		// "\ufeffcommercial_name" and a re-imported export loses that field.
+		col = strings.TrimPrefix(col, "\ufeff")
 		key := strings.ToLower(strings.TrimSpace(col))
 		// Strip Haikuniq-style wrapping like `"cf: ...,type:text"`
 		if strings.HasPrefix(key, "cf: ") {
@@ -117,6 +121,11 @@ func parseArticleCSV(r io.Reader) ([]csvArticleRow, error) {
 			}
 			rows = append(rows, csvArticleRow{RowNumber: line, Error: "invalid_csv_row"})
 			continue
+		}
+		// Defensive: a BOM without a header row would land in the first data
+		// cell. Strip it there too so values are not silently prefixed.
+		if len(record) > 0 {
+			record[0] = strings.TrimPrefix(record[0], "\ufeff")
 		}
 
 		fields := csvArticleFields{
@@ -215,7 +224,7 @@ type csvResolver struct {
 	q          *db.Queries
 	groupID    string
 	locations  map[string]pgtype.UUID
-	categories map[string]pgtype.UUID
+	categories map[string]pgtype.UUID // keyed by lower-cased name
 }
 
 func newCSVResolver(ctx context.Context, q *db.Queries, groupID string) (*csvResolver, error) {
@@ -237,7 +246,9 @@ func newCSVResolver(ctx context.Context, q *db.Queries, groupID string) (*csvRes
 		res.locations[l.Name] = l.ID
 	}
 	for _, c := range categories {
-		res.categories[c.Name] = c.ID
+		// Case-insensitive so a CSV "MAT" resolves to the stored "Mat"
+		// instead of creating a duplicate category.
+		res.categories[strings.ToLower(c.Name)] = c.ID
 	}
 	return res, nil
 }
@@ -262,7 +273,8 @@ func (res *csvResolver) locationID(ctx context.Context, name string, create bool
 }
 
 func (res *csvResolver) categoryID(ctx context.Context, name string, create bool) (pgtype.UUID, bool, error) {
-	if id, ok := res.categories[name]; ok {
+	key := strings.ToLower(strings.TrimSpace(name))
+	if id, ok := res.categories[key]; ok {
 		return id, true, nil
 	}
 	if !create {
@@ -274,7 +286,7 @@ func (res *csvResolver) categoryID(ctx context.Context, name string, create bool
 	if err != nil {
 		return pgtype.UUID{}, false, err
 	}
-	res.categories[name] = cat.ID
+	res.categories[strings.ToLower(cat.Name)] = cat.ID
 	return cat.ID, true, nil
 }
 
@@ -525,17 +537,21 @@ func changedImportFields(f csvArticleFields, match db.FindArticleImportMatchRow)
 	if f.ManagerNotes != match.ManagerNotes {
 		changed = append(changed, "manager_notes")
 	}
-	if f.Location != match.LocationName {
-		changed = append(changed, "location")
-	}
 	if f.Place != match.Place {
 		changed = append(changed, "place")
 	}
-	if csvCategoryName(f.Tags) != match.CategoryName {
+	// Categories resolve case-insensitively, so "MAT" against a stored "Mat"
+	// is not a change.
+	if !strings.EqualFold(csvCategoryName(f.Tags), match.CategoryName) {
 		changed = append(changed, "category")
 	}
 	if f.RequiresApproval != match.ApprovalLevel {
 		changed = append(changed, "requires_approval")
+	}
+	// Tracking mode cannot be applied by update (see the confirm path), but the
+	// preview still reports it so the user is not silently ignored.
+	if f.IndividuallyTracked != match.IndividuallyTracked {
+		changed = append(changed, "individually_tracked")
 	}
 	return changed
 }
@@ -590,6 +606,18 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, row := range req.Rows {
+		// Only applied rows are validated and normalized. A skip row may carry
+		// arbitrary values from the file and must not abort the whole import.
+		switch row.Action {
+		case "skip":
+			skipped++
+			continue
+		case "create", "update":
+		default:
+			failRow(row.RowNumber, "invalid_action")
+			return
+		}
+
 		fields := row.Fields
 		if fields.RequiresApproval == "" {
 			fields.RequiresApproval = "none"
@@ -607,11 +635,7 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 		fields.CommonName = strings.TrimSpace(fields.CommonName)
 		fields.Location = strings.TrimSpace(fields.Location)
 
-		switch row.Action {
-		case "skip":
-			skipped++
-
-		case "create":
+		if row.Action == "create" {
 			if fields.CommonName == "" {
 				failRow(row.RowNumber, "common_name_missing")
 				return
@@ -635,71 +659,63 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			created += n
+			continue
+		}
 
-		case "update":
-			if row.DuplicateArticleID == nil || *row.DuplicateArticleID == "" {
-				failRow(row.RowNumber, "duplicate_article_id_required")
-				return
-			}
-			articleID, err := parseUUID(*row.DuplicateArticleID)
-			if err != nil {
-				failRow(row.RowNumber, "invalid_duplicate_article_id")
-				return
-			}
-			article, err := q.GetArticle(ctx, db.GetArticleParams{ID: articleID, GroupID: claims.GroupID})
-			if err != nil {
-				failRow(row.RowNumber, "duplicate_not_found")
-				return
-			}
-			location, err := q.GetLocation(ctx, db.GetLocationParams{ID: article.LocationID, GroupID: claims.GroupID})
-			if err != nil {
-				failRow(row.RowNumber, "duplicate_not_found")
-				return
-			}
-			// Re-validate the duplicate key at confirm time: the article must
-			// still match common_name + location or the preview is stale.
-			if article.CommonName != fields.CommonName || location.Name != fields.Location {
-				failRow(row.RowNumber, "duplicate_mismatch")
-				return
-			}
+		// update
+		if row.DuplicateArticleID == nil || *row.DuplicateArticleID == "" {
+			failRow(row.RowNumber, "duplicate_article_id_required")
+			return
+		}
+		articleID, err := parseUUID(*row.DuplicateArticleID)
+		if err != nil {
+			failRow(row.RowNumber, "invalid_duplicate_article_id")
+			return
+		}
+		article, err := q.GetArticle(ctx, db.GetArticleParams{ID: articleID, GroupID: claims.GroupID})
+		if err != nil {
+			failRow(row.RowNumber, "duplicate_not_found")
+			return
+		}
+		location, err := q.GetLocation(ctx, db.GetLocationParams{ID: article.LocationID, GroupID: claims.GroupID})
+		if err != nil {
+			failRow(row.RowNumber, "duplicate_not_found")
+			return
+		}
+		// Re-validate the duplicate key at confirm time: the article must
+		// still match common_name + location or the preview is stale.
+		if article.CommonName != fields.CommonName || location.Name != fields.Location {
+			failRow(row.RowNumber, "duplicate_mismatch")
+			return
+		}
+		// Tracking mode is not an importable field: converting between
+		// quantity and individual tracking is a separate UI operation.
+		if fields.IndividuallyTracked != article.IndividuallyTracked {
+			failRow(row.RowNumber, "individually_tracked_mismatch")
+			return
+		}
 
-			catID, _, err := resolver.categoryID(ctx, csvCategoryName(fields.Tags), true)
-			if err != nil {
-				slog.Error("failed to resolve category for import", "error", err)
-				WriteError(w, http.StatusInternalServerError, "failed to import")
-				return
-			}
+		catID, _, err := resolver.categoryID(ctx, csvCategoryName(fields.Tags), true)
+		if err != nil {
+			slog.Error("failed to resolve category for import", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to import")
+			return
+		}
 
-			quantityTracked := fields.Count > 1 || !fields.IndividuallyTracked
-			existingCount, err := q.CountMatchedArticles(ctx, db.CountMatchedArticlesParams{
-				GroupID:      claims.GroupID,
-				CommonName:   fields.CommonName,
-				LocationName: fields.Location,
-			})
-			if err != nil {
-				slog.Error("failed to count matched articles for import", "error", err)
-				WriteError(w, http.StatusInternalServerError, "failed to import")
-				return
-			}
+		quantityTracked := fields.Count > 1 || !fields.IndividuallyTracked
+		existingCount, err := q.CountMatchedArticles(ctx, db.CountMatchedArticlesParams{
+			GroupID:      claims.GroupID,
+			CommonName:   fields.CommonName,
+			LocationName: fields.Location,
+		})
+		if err != nil {
+			slog.Error("failed to count matched articles for import", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to import")
+			return
+		}
 
-			if quantityTracked {
-				if _, err := q.UpdateArticleGroupImportFields(ctx, db.UpdateArticleGroupImportFieldsParams{
-					CommercialName: fields.CommercialName,
-					Description:    fields.Description,
-					Instructions:   fields.Instructions,
-					ManagerNotes:   fields.ManagerNotes,
-					Place:          fields.Place,
-					CategoryID:     catID,
-					ApprovalLevel:  fields.RequiresApproval,
-					GroupID:        claims.GroupID,
-					CommonName:     fields.CommonName,
-					LocationID:     article.LocationID,
-				}); err != nil {
-					slog.Error("failed to update imported article group", "error", err)
-					WriteError(w, http.StatusInternalServerError, "failed to import")
-					return
-				}
-			} else if _, err := q.UpdateArticleImportFields(ctx, db.UpdateArticleImportFieldsParams{
+		if quantityTracked {
+			if _, err := q.UpdateArticleGroupImportFields(ctx, db.UpdateArticleGroupImportFieldsParams{
 				CommercialName: fields.CommercialName,
 				Description:    fields.Description,
 				Instructions:   fields.Instructions,
@@ -707,36 +723,47 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 				Place:          fields.Place,
 				CategoryID:     catID,
 				ApprovalLevel:  fields.RequiresApproval,
-				ID:             article.ID,
 				GroupID:        claims.GroupID,
+				CommonName:     fields.CommonName,
+				LocationID:     article.LocationID,
 			}); err != nil {
-				slog.Error("failed to update imported article", "error", err)
+				slog.Error("failed to update imported article group", "error", err)
 				WriteError(w, http.StatusInternalServerError, "failed to import")
 				return
 			}
-
-			// Never reduce the count. A file with more units than the group
-			// currently has adds the difference as new quantity-tracked units.
-			if quantityTracked && int(existingCount) < fields.Count {
-				diff := fields.Count - int(existingCount)
-				toCreate := fields
-				toCreate.Count = diff
-				toCreate.IndividuallyTracked = false
-				n, err := resolver.createArticles(ctx, toCreate, catID, article.LocationID)
-				if err != nil {
-					slog.Error("failed to add imported article units", "error", err)
-					WriteError(w, http.StatusInternalServerError, "failed to import")
-					return
-				}
-				created += n
-				unitsAdded += n
-			}
-			updated++
-
-		default:
-			failRow(row.RowNumber, "invalid_action")
+		} else if _, err := q.UpdateArticleImportFields(ctx, db.UpdateArticleImportFieldsParams{
+			CommercialName: fields.CommercialName,
+			Description:    fields.Description,
+			Instructions:   fields.Instructions,
+			ManagerNotes:   fields.ManagerNotes,
+			Place:          fields.Place,
+			CategoryID:     catID,
+			ApprovalLevel:  fields.RequiresApproval,
+			ID:             article.ID,
+			GroupID:        claims.GroupID,
+		}); err != nil {
+			slog.Error("failed to update imported article", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to import")
 			return
 		}
+
+		// Never reduce the count. A file with more units than the group
+		// currently has adds the difference as new quantity-tracked units.
+		if quantityTracked && int(existingCount) < fields.Count {
+			diff := fields.Count - int(existingCount)
+			toCreate := fields
+			toCreate.Count = diff
+			toCreate.IndividuallyTracked = false
+			n, err := resolver.createArticles(ctx, toCreate, catID, article.LocationID)
+			if err != nil {
+				slog.Error("failed to add imported article units", "error", err)
+				WriteError(w, http.StatusInternalServerError, "failed to import")
+				return
+			}
+			created += n
+			unitsAdded += n
+		}
+		updated++
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -752,4 +779,3 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 		"units_added": unitsAdded,
 	})
 }
-

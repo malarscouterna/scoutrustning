@@ -16,8 +16,8 @@ import (
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
 )
 
-// isPrimaryTeamMember reports whether the caller belongs (by team name) to the
-// booking's "used by" team.
+// isPrimaryTeamMember reports whether the caller belongs to the booking's
+// "used by" team, matched by team ID (names are not unique per group).
 func (h *BookingHandler) isPrimaryTeamMember(ctx context.Context, claims auth.Claims, b bookingAccess) bool {
 	if !b.UsedByTeamID.Valid {
 		return false
@@ -28,12 +28,7 @@ func (h *BookingHandler) isPrimaryTeamMember(ctx context.Context, claims auth.Cl
 	if err != nil {
 		return false
 	}
-	for _, t := range claims.Teams {
-		if t.TeamName == team.Name {
-			return true
-		}
-	}
-	return false
+	return callerInTeam(claims, team)
 }
 
 // sharePermission returns the caller's effective permission on a booking
@@ -44,7 +39,7 @@ func (h *BookingHandler) sharePermission(ctx context.Context, claims auth.Claims
 		BookingID: bookingID,
 		GroupID:   claims.GroupID,
 		UserID:    claims.MemberID,
-		TeamNames: claims.TeamNames(),
+		TeamIds:   teamIDsForAccess(claims),
 	})
 	if err != nil {
 		return ""
