@@ -382,7 +382,7 @@ Deferred out of pre-release scope, moved to `docs/implementation/BACKLOG.md` (20
 ## Release gate
 
 - [x] All items above complete
-- [ ] Smoke tests pass on a clean `docker compose up` + seed (current dev stack with seed passes 29/29 after the v1 rebuild; a clean-volume run is the remaining verification)
+- [x] Smoke tests pass on a clean `docker compose up` + seed (`docker compose down -v`, rebuild, `./dev-seed.sh`, 29/29 smoke checks; migration `00026` and all new endpoints verified on the fresh stack)
 - [x] API moved from `/api/v0/` to `/api/v1/`
 - [ ] `init-group` run on production VPS
 - [ ] Release Please PR merged → v1.0.0 tag + Docker images pushed
