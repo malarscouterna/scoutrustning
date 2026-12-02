@@ -186,6 +186,10 @@ const appHandle: Handle = async ({ event, resolve }) => {
 		headers.delete('X-Dev-Role-Override');
 		headers.delete('X-Language');
 		headers.delete('X-Active-Group-Id');
+		// Test-only claim injection header accepted by the Go dev/demo middleware.
+		// It must never come from the browser: forged claims would let a client
+		// pick any group or role (e.g. an empty group_id to bypass the join gate).
+		headers.delete('X-Dev-Claims');
 
 		if (authMode === 'persona') {
 			headers.set('X-Dev-Role-Override', personaKey!);

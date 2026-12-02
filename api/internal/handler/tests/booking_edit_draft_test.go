@@ -278,3 +278,53 @@ func TestBookingEdit_ReopenEndpoint(t *testing.T) {
 		t.Fatalf("expected picked_up to be untouched, got %s", got)
 	}
 }
+
+// A failed edit must not downgrade the booking: only a successful change
+// reopens a submitted/approved/confirmed booking to draft.
+func TestBookingEdit_ConflictKeepsStatus(t *testing.T) {
+	manager, leader := setupBookingEditEnv(t)
+
+	bookingID, _ := createTeamBooking(t, leader, true, "2026-07-01", "2026-07-05", "Sommarläger")
+	if got := getBookingStatus(t, leader, bookingID); got != "submitted" {
+		t.Fatalf("expected submitted, got %s", got)
+	}
+
+	// Reserve both Stormkök for August, so moving the submitted booking there
+	// conflicts on its existing item.
+	blockerID := createBookingWithDates(t, manager, getTeamID(t, manager, "Yggdrasil"), "2026-08-01", "2026-08-05")
+	b, _ := json.Marshal(map[string]any{"commercial_name": "Stormkök", "quantity": 2})
+	resp, err := manager.Post("/api/v1/bookings/"+blockerID+"/items", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectStatus(t, resp, http.StatusCreated)
+
+	t.Run("a conflicting date change keeps the submitted status", func(t *testing.T) {
+		ub, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05"})
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(ub))
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusConflict)
+		if got := getBookingStatus(t, leader, bookingID); got != "submitted" {
+			t.Fatalf("409 must leave the status untouched, got %s", got)
+		}
+	})
+
+	t.Run("a valid edit still reopens it to draft", func(t *testing.T) {
+		ub, _ := json.Marshal(map[string]any{"title": "Sommarläger (ändrad)"})
+		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(ub))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := expectStatus(t, resp, http.StatusOK)
+		var updated map[string]any
+		json.NewDecoder(bytes.NewReader(body)).Decode(&updated)
+		if updated["status"] != "draft" {
+			t.Errorf("expected draft in the update response, got %v", updated["status"])
+		}
+		if got := getBookingStatus(t, leader, bookingID); got != "draft" {
+			t.Fatalf("expected draft after a successful edit, got %s", got)
+		}
+	})
+}

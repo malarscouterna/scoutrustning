@@ -166,8 +166,10 @@ func (h *GroupSettingsHandler) Contacts(w http.ResponseWriter, r *http.Request) 
 	}
 	for _, p := range people {
 		// Demo mode: only expose seeded personas, never a real member's
-		// name/email. Mirrors UserHandler's allowlist filtering.
-		if h.DemoMode && len(h.PersonaIDs) > 0 && !h.PersonaIDs[p.ID] {
+		// name/email. Mirrors UserHandler's allowlist filtering and fails
+		// closed - an unreadable persona file leaves PersonaIDs empty, which
+		// must hide everyone rather than expose the whole group.
+		if h.DemoMode && !h.PersonaIDs[p.ID] {
 			continue
 		}
 		person := managerContactPerson{ID: p.ID, Name: p.Name, Email: p.Email}

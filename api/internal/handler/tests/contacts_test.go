@@ -197,6 +197,39 @@ func TestManagerContactsDemoMode(t *testing.T) {
 	}
 }
 
+// An unreadable persona file leaves the allowlist empty in demo mode. That must
+// fail closed - no people at all - rather than expose every real manager.
+func TestManagerContactsDemoModeEmptyAllowlist(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	env.V1(func(r chi.Router) {
+		r.Mount("/group-settings", (&handler.GroupSettingsHandler{
+			Q:        env.Queries,
+			Pool:     env.Pool,
+			Perms:    handler.NewPermissionCache(env.Queries),
+			DemoMode: true,
+			// PersonaIDs intentionally empty.
+		}).Routes())
+	})
+	seedContactUsers(t, env)
+
+	resp, err := env.ClientAs("leader-yggdrasil").Get("/api/v1/group-settings/contacts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := expectStatus(t, resp, http.StatusOK)
+
+	var contacts contactsResponse
+	if err := json.Unmarshal(body, &contacts); err != nil {
+		t.Fatal(err)
+	}
+	if len(contacts.People) != 0 {
+		t.Errorf("expected no people with an empty persona allowlist, got %s", body)
+	}
+	if len(contacts.Teams) != 1 || contacts.Teams[0].Name != "Utrustningsgruppen" {
+		t.Errorf("expected manager team unaffected, got %s", body)
+	}
+}
+
 func TestGroupSettingsAdminEmail(t *testing.T) {
 	const adminEmail = "admin@system.example"
 
