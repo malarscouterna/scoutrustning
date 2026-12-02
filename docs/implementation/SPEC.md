@@ -431,7 +431,7 @@ package_items (original):
 | status | text | draft, submitted, approved, rejected, confirmed, picked_up, returned, cancelled |
 | start_date | date | |
 | end_date | date | |
-| notes | text | |
+| title | text | Required non-empty on submit (API-enforced) |
 | created_at / updated_at | timestamptz | |
 
 ### booking_items
@@ -440,9 +440,22 @@ package_items (original):
 | id | uuid | PK |
 | booking_id | uuid | FK → bookings |
 | article_id | uuid | FK → articles |
-| pickup_status | text | Nullable: picked_up, swapped, not_picked_up |
-| return_status | text | Nullable: returned_ok, delayed, broken, missing, pending |
-| notes | text | |
+| pickup_status | text | Nullable: picked_up, swapped, lost, not_picked_up |
+| return_status | text | Nullable: returned_ok, delayed, reported_usable, reported_unusable, lost, pending |
+
+### booking_participants
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PK |
+| group_id | text | FK → groups |
+| booking_id | uuid | FK → bookings, ON DELETE CASCADE |
+| user_id | text | Nullable, composite FK → users(id, group_id) |
+| team_id | uuid | Nullable, FK → teams, ON DELETE CASCADE |
+| role | text | `editor` or `viewer` |
+| created_by | text | Composite FK → users(id, group_id) |
+| created_at | timestamptz | |
+
+Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booking, team). Team participation is resolved by team name from the caller's JWT. See [collaborative-bookings.md](collaborative-bookings.md).
 
 ### article_events
 | Column | Type | Notes |
@@ -461,7 +474,7 @@ package_items (original):
 | id | uuid | PK |
 | booking_id | uuid | FK → bookings |
 | actor_id | text | FK → users |
-| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed |
+| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed, auto_archived, swap, reopened, pickup_finished |
 | message | text | Human-readable message (approval comment, leader explanation, etc.) |
 | metadata | jsonb | Structured data (items added/removed, old/new dates, etc.) |
 | created_at | timestamptz | |
@@ -499,9 +512,14 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 | default_approval_level | text | Default for new articles: none/low/high |
 | default_language | text | Default language for the group (sv/en) |
 | image_upload_role | text | Minimum access level to upload images (any/leader/trusted/manager) |
+| draft_archive_days | integer | Days before an unsubmitted draft is auto-archived (default 3, 0 disables) |
+| rejected_archive_days | integer | Days before a rejected booking is auto-archived (default 7, 0 disables) |
+| personal_booking_role | text | Minimum access level that may create personal bookings (default book) |
 | created_at / updated_at | timestamptz | |
 
 **Note**: A system-wide SMTP fallback can be configured via `SMTP_DEFAULT_*` environment variables. Per-group settings override the system fallback. See [notifications.md](notifications.md).
+
+**Contact surfaces**: `GET /group-settings/contacts` (any member) lists people in manager-level teams (personal notification email, falling back to login email) and manager teams' shared addresses, for the footer contact modal. `ADMIN_EMAIL` is a deployment env var, not a group column: managers see it as `admin_email` in `GET /group-settings`, applicants see it via `GET /join/contact`, and it is never shown to regular members. `init-group --contact-email` seeds the manager team's shared address.
 
 ### notification_log
 | Column | Type | Notes |
@@ -834,10 +852,10 @@ See [inventory-management.md](docs/implementation/inventory-management.md) for f
 - Shared `$lib/labels.ts` → replaced with Paraglide message calls (see i18n Phase 3) ✅
 - Integration tests: inventory management (6 subtests), browse manager mode (9 subtests) ✅
 
-Remaining:
-- CSV import two-phase flow: preview (dry run with per-row duplicate detection) → confirm. Revertable via import batch tracking. Duplicate matching on `common_name + group_id`
-- CSV export on browse page (client-side, import-compatible columns), booking export on booking detail
-- Print-friendly fetch list on booking detail (`@media print`, grouped by location)
+**UPDATE (2026-12-02)** - the three remaining Phase 2 items shipped:
+- CSV round-trip: `GET /articles/export.csv` (server-side, canonical import columns including `individually_tracked`, quantity-tracked groups as one row with `count`, archived excluded) and a two-phase import (`POST /articles/import/preview`, then transactional `POST /articles/import/confirm`) with duplicate matching on `common_name + location` and per-row skip/update/create. The legacy one-shot import endpoint was removed. See [csv-roundtrip.md](csv-roundtrip.md).
+- The browse-page CSV export remains an inventory/status report and is deliberately not import-compatible.
+- Print-friendly pickup list on booking detail (`@media print`, grouped by location), plus a "Skriv ut" action.
 
 #### Step 3: Image upload ✅
 See [images.md](docs/implementation/images.md) for full design doc.

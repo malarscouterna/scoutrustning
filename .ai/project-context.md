@@ -99,6 +99,20 @@ ms-utrustning/
 - `/browse` keeps filters, grouping, sorting and list/grid view in the URL. Inventory mode defaults to all non-archived statuses and today's (or a chosen) availability date; active-booking mode follows the cart's dates and defaults to items pre-approved for that team.
 - Product images are stored as source + 400px thumbnail, plus a 512×512 `_square.webp` for landscape/portrait formats (blurred cover fill for square cards). Square-format images reuse their existing 1:1 thumbnail; no duplicate square file. Existing non-square images generate the square variant lazily on first request. See `docs/implementation/images.md`.
 - Article links (user guides, repair manuals) live in `article_links`, scoped by `commercial_name` (or `common_name` when empty) rather than article id, so every copy shares one set just like description/instructions. Visibility is `public` or `trusted`; trusted links are filtered server-side by access level. A background checker runs daily and surfaces broken links in Kårinställningar. See `docs/implementation/article-links.md`.
+- CSV round-trip lives in `/settings`: a server-side export with the canonical import columns (including the optional `individually_tracked` column), and a preview/confirm import with per-row skip/update/create. The browse-page CSV export is a separate inventory/status report and is not import-compatible. See `docs/implementation/csv-roundtrip.md`.
+
+## Booking model
+
+- A booking is owned by its creator and optionally a primary team. `title` is required on submit.
+- `booking_participants` adds users or teams as `editor` (change items/dates, submit, pickup/return) or `viewer` (read and comment). Access is resolved as view/edit/manage: only the owner, the primary team and managers can cancel or manage participants. Approval always follows the primary booker/primary team's access level, never a participant's. See `docs/implementation/collaborative-bookings.md`.
+- Editing a submitted/approved/confirmed booking reopens it to `draft`; rejected bookings stay `rejected` until edited or resubmitted. Rejected bookings still hold their items (they are a reserving status) until resubmitted or auto-archived.
+- Auto-archive: drafts expire after `draft_archive_days` (default 3) and rejected bookings after `rejected_archive_days` (default 7); 0 disables. Deadlines run from creation/rejection and do not reset on edits.
+- The booking detail page has three sections: details, comment thread (always visible, viewers may comment), and the approval/action area.
+
+## Contact surfaces
+
+- The logged-in footer links the user guide and opens a contact modal backed by `GET /group-settings/contacts` (people in manager-level teams plus manager teams' shared addresses).
+- `ADMIN_EMAIL` is the platform/system contact: shown to managers as `admin_email` in group settings and to applicants via `GET /join/contact`; never to regular members. `init-group --contact-email` seeds the manager team's shared address.
 
 ## Identity & auth architecture
 
@@ -159,11 +173,13 @@ Tool paths (may not be on default PATH):
 | Tool | Path |
 |---|---|
 | Go | `/usr/local/go/bin/go` |
-| Node | `/usr/local/bin/node` |
-| pnpm | On PATH via snap or `corepack enable` |
-| sqlc | `$HOME/go/bin/sqlc` (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`) |
+| Node | `/usr/local/bin/node`, or run Node commands inside the `web` container |
+| pnpm | On PATH, or `docker compose exec -T web pnpm …` when the host has none and `web/node_modules` was installed for the container |
+| sqlc | `/usr/local/bin/sqlc` (or `$HOME/go/bin/sqlc` if installed with `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`) |
 | Docker | `/usr/bin/docker` |
 | libvips | System package (`sudo apt install libvips-dev`) - required for image processing tests |
+
+`web/node_modules` can be built for the container's libc (Alpine/musl). If host `pnpm run check` fails to load Vite, run it through the container instead.
 
 When running Go commands, ensure PATH includes Go:
 ```bash

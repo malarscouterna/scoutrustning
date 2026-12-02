@@ -71,7 +71,7 @@ Done in `chore: dependency freshness audit`:
 
 ## User guide updates
 
-- [ ] `docs/guide.md` needs to catch up with everything shipped in this round of work before release: booking comment thread + approval flow redesign, auto-archive countdowns, copy booking, personal bookings, collaborative bookings (once done), the user info card, delayed-return auto-swap behavior (what a user sees when their item gets silently swapped), and CSV import column reference (already tracked separately above). Audit section-by-section against the "Implementation order" list below rather than guessing what's missing.
+- [x] `docs/guide.md` updated for everything shipped in this round of work before release: booking comment thread + approval flow redesign, auto-archive countdowns, copy booking, personal bookings, collaborative bookings, the user info card, delayed-return auto-swap behavior, the printable pickup list, and the CSV export/preview flow. Done 2026-12-02 (`028307b`), and the guide's table-of-contents anchors are functional again (`1b0e524`).
 
 ---
 
@@ -325,10 +325,10 @@ Done in `feat(api,web): user info card component - full card and compact view`:
 
 Lower priority but useful before real users arrive.
 
-- [ ] CSV import two-phase flow - dry-run preview with per-row duplicate detection, then confirm
+- [x] CSV import two-phase flow - dry-run preview with per-row duplicate detection, then confirm. Done 2026-12-02 in `8980a61` (backend) and `901e529` (settings UI); legacy one-shot import removed in `a5d7a05`. See `docs/implementation/csv-roundtrip.md`.
 - [x] CSV export (inventory/status report) - client-side on the browse page, one row per physical article. Note: not import-compatible - headers are localized display labels, not the canonical English import columns.
-- [ ] Import-compatible CSV export - server-side in `/settings`, canonical English headers matching the import contract, quantity-tracked groups collapsed to one row with `count=N`, archived articles excluded.
-- [ ] Print-friendly booking fetch list - `@media print`, grouped by location, on booking detail
+- [x] Import-compatible CSV export - server-side in `/settings`, canonical English headers matching the import contract (`individually_tracked` added as an optional column), quantity-tracked groups collapsed to one row with `count=N`, archived articles excluded. Done 2026-12-02.
+- [x] Print-friendly booking fetch list - `@media print`, grouped by location, on booking detail. Done 2026-12-02.
 
 ### CSV import - hardcoded Mälarscouterna "Karsvik" special case wrote to the wrong column, and Swedish column names
 
@@ -362,18 +362,18 @@ Proposed commit sequence. Each item is a self-contained PR.
 9. ~~`feat(api,web): booking auto-archive setting`~~ - Done. See Booking auto-archive setting section above.
 10. ~~`feat(api,web): copy booking UI`~~ - Done as `feat(web): copy booking UI`. See Copy booking flow section above.
 11. ~~`feat(api,web): delayed return - auto-swap, conflict overview, next-booker notification`~~ - Done. Scope grew (2026-07-08) to also cover condition-change swaps (`reported_usable`/`reported_unusable`/`missing`) and universal swap-before-409 in `Update`'s conflict path (which also fixed item 10's copy-flow gap above for free). Full design and decision log in `docs/implementation/delayed-return-swap.md`.
-12. `feat(api,web): collaborative bookings - add enheter and people to a booking` - New participants model, shared pickup rights. Depends on 6 and 7. Design agreed 2026-12-02 and captured in `docs/implementation/collaborative-bookings.md`; implementation started.
+12. ~~`feat(api,web): collaborative bookings - add enheter and people to a booking`~~ - Done. New participants model with editor/viewer roles, scoped access and primary-team approval. Design and decision log in `docs/implementation/collaborative-bookings.md`; backend `5387430`, frontend `6199852`.
 13. ~~`feat(web): web header logo`~~ - Done. See "Web header logo" in Other frontend gaps section above.
 14. ~~`feat(web): free-form image crop in issue reporting`~~ - **Stale, no change needed.** Issue reporting never had a locked-ratio crop; it already uploads free-form.
 15. ~~`fix(web): CSV import instructions`~~ - Done in dd2240e: inline help panel in the `/settings` group tab plus a full column reference table in `docs/guide.md`. See "CSV import instructions" in Other frontend gaps section above.
-16. `feat(web,api): CSV import two-phase flow` - Dry-run preview with per-row duplicate detection, then confirm. See Phase 2 remaining section above.
-17. ~~`feat(web): CSV export (inventory/status report)`~~ - Done: client-side on the browse page, one row per physical article, localized headers (not import-compatible). Remaining: `feat(web,api): import-compatible CSV export` - server-side in `/settings`, canonical English headers matching the import contract, quantity-tracked groups collapsed to one row with `count=N`, archived articles excluded. See Phase 2 remaining section above.
-18. `feat(web): print-friendly booking fetch list` - `@media print`, grouped by location, on booking detail. See Phase 2 remaining section above.
+16. ~~`feat(web,api): CSV import two-phase flow`~~ - Done. Preview with per-row duplicate detection, then transactional confirm; settings UI in `901e529`. See `docs/implementation/csv-roundtrip.md`.
+17. ~~`feat(web,api): CSV export`~~ - Done. Inventory/status export stays on browse; the import-compatible round-trip export is server-side in `/settings`. Backend `8980a61`, UI `901e529`.
+18. ~~`feat(web): print-friendly booking fetch list`~~ - Done. `BookingPrintList.svelte`, grouped by location, with a "Skriv ut" action.
 19. ~~`docs: separate internal planning docs from user-facing docs`~~ - Done. See Repo hygiene section above.
 20. ~~`feat(web): logged-out language switcher on public pages`~~ - Done as `PublicLanguageSwitcher.svelte`, used on `/welcome`, `/gdpr`, `/join`.
 21. ~~`chore: dependency freshness audit`~~ - Done. See Dependency freshness section above.
-22. `docs: update guide.md for booking flow redesign, auto-archive, copy, personal/collaborative bookings, user info card, delayed-return swaps` - See User guide updates section above.
-23. `feat(web,api): system-admin and equipment-manager contact surfaces` - Scope `ADMIN_EMAIL` display to `/join` + manager-only settings view; add a group-manager contact list for regular members. Needs a short design pass first - see Contact / admin-email scoping section above.
+22. ~~`docs: update guide.md for booking flow redesign, auto-archive, copy, personal/collaborative bookings, user info card, delayed-return swaps`~~ - Done. `docs/guide.md` now covers all shipped booking and CSV behaviour; its table of contents anchors were also made functional.
+23. ~~`feat(web,api): system-admin and equipment-manager contact surfaces`~~ - Done. Footer contact modal, manager contact list endpoint, `ADMIN_EMAIL` scoping on `/join` and manager settings, `init-group --contact-email`. Backend `6cb7f9c`, UI `a063770`.
 
 Deferred out of pre-release scope, moved to `docs/implementation/BACKLOG.md` (2026-07-08): per-item descriptions for individually-tracked articles (was 14), booking list card comment preview (was 16).
 
@@ -381,8 +381,8 @@ Deferred out of pre-release scope, moved to `docs/implementation/BACKLOG.md` (20
 
 ## Release gate
 
-- [ ] All items above complete
-- [ ] Smoke tests pass on a clean `docker compose up` + seed
+- [x] All items above complete
+- [ ] Smoke tests pass on a clean `docker compose up` + seed (current dev stack with seed passes 29/29 after the v1 rebuild; a clean-volume run is the remaining verification)
 - [x] API moved from `/api/v0/` to `/api/v1/`
 - [ ] `init-group` run on production VPS
 - [ ] Release Please PR merged → v1.0.0 tag + Docker images pushed
