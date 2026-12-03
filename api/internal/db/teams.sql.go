@@ -228,39 +228,53 @@ func (q *Queries) IsTeamMember(ctx context.Context, arg IsTeamMemberParams) (boo
 	return is_member, err
 }
 
-const listManagerTeamsWithNotificationEmail = `-- name: ListManagerTeamsWithNotificationEmail :many
-SELECT id, name, type, notification_email
-FROM teams
-WHERE group_id = $1
-    AND access_level = 'manager'
-    AND notification_email IS NOT NULL
-    AND notification_email <> ''
-ORDER BY name
+const listManagerTeamsWithMembers = `-- name: ListManagerTeamsWithMembers :many
+SELECT t.id AS team_id, t.name AS team_name, t.type AS team_type,
+    t.notification_email AS team_notification_email,
+    u.id AS user_id, u.name AS user_name, u.picture AS user_picture,
+    COALESCE(NULLIF(u.notification_email, ''), u.email, '') AS user_email
+FROM teams t
+LEFT JOIN users u ON u.group_id = t.group_id AND t.id = ANY(u.team_ids)
+WHERE t.group_id = $1
+    AND t.access_level = 'manager'
+ORDER BY t.name, u.name
 `
 
-type ListManagerTeamsWithNotificationEmailRow struct {
-	ID                pgtype.UUID `json:"id"`
-	Name              string      `json:"name"`
-	Type              string      `json:"type"`
-	NotificationEmail pgtype.Text `json:"notification_email"`
+type ListManagerTeamsWithMembersRow struct {
+	TeamID                pgtype.UUID `json:"team_id"`
+	TeamName              string      `json:"team_name"`
+	TeamType              string      `json:"team_type"`
+	TeamNotificationEmail pgtype.Text `json:"team_notification_email"`
+	UserID                pgtype.Text `json:"user_id"`
+	UserName              pgtype.Text `json:"user_name"`
+	UserPicture           pgtype.Text `json:"user_picture"`
+	UserEmail             string      `json:"user_email"`
 }
 
-// Shared mailboxes of the group's manager team(s), shown next to the individual
-// manager contacts by the member-facing contact list.
-func (q *Queries) ListManagerTeamsWithNotificationEmail(ctx context.Context, groupID string) ([]ListManagerTeamsWithNotificationEmailRow, error) {
-	rows, err := q.db.Query(ctx, listManagerTeamsWithNotificationEmail, groupID)
+// Member-facing "contact your equipment managers" list: every manager-level
+// team, even one without a shared address or members, joined to its members -
+// one row per (team, member) pair. Teams with no members still produce a row
+// with all member columns null. A member belongs to every team whose team_ids
+// contains it, so the same member can appear under several teams. `user_email`
+// prefers the personal notification address and falls back to the login email.
+func (q *Queries) ListManagerTeamsWithMembers(ctx context.Context, groupID string) ([]ListManagerTeamsWithMembersRow, error) {
+	rows, err := q.db.Query(ctx, listManagerTeamsWithMembers, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListManagerTeamsWithNotificationEmailRow{}
+	items := []ListManagerTeamsWithMembersRow{}
 	for rows.Next() {
-		var i ListManagerTeamsWithNotificationEmailRow
+		var i ListManagerTeamsWithMembersRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Type,
-			&i.NotificationEmail,
+			&i.TeamID,
+			&i.TeamName,
+			&i.TeamType,
+			&i.TeamNotificationEmail,
+			&i.UserID,
+			&i.UserName,
+			&i.UserPicture,
+			&i.UserEmail,
 		); err != nil {
 			return nil, err
 		}

@@ -93,25 +93,6 @@ SELECT id, name, email, language, max_access_level, notification_prefs, notifica
 WHERE group_id = @group_id AND max_access_level = 'manager'
 ORDER BY name;
 
--- name: ListManagerContacts :many
--- Member-facing "contact your equipment managers" list: users who belong to at
--- least one team with manager access level, regardless of their own computed
--- max_access_level. `email` prefers the personal notification address and falls
--- back to the login email; rows with no usable address are skipped, since the
--- whole point is a mailto link.
-SELECT u.id, u.name, u.picture,
-    COALESCE(NULLIF(u.notification_email, ''), u.email) AS email
-FROM users u
-WHERE u.group_id = @group_id
-    AND EXISTS (
-        SELECT 1 FROM teams t
-        WHERE t.group_id = @group_id
-            AND t.access_level = 'manager'
-            AND t.id = ANY(u.team_ids)
-    )
-    AND COALESCE(NULLIF(u.notification_email, ''), u.email) <> ''
-ORDER BY u.name;
-
 -- name: SetUserNotificationEmail :exec
 UPDATE users SET notification_email = @notification_email, updated_at = now()
 WHERE id = @id AND group_id = @group_id;

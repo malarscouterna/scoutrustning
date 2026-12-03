@@ -862,3 +862,247 @@ func TestBookingOwnership_CrossGroupTeamRejected(t *testing.T) {
 		}
 	})
 }
+
+func bookingEvents(t *testing.T, client *testutil.TestClient, bookingID string) []map[string]any {
+	t.Helper()
+	resp, err := client.Get("/api/v1/bookings/" + bookingID + "/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := expectStatus(t, resp, http.StatusOK)
+	var events []map[string]any
+	if err := json.Unmarshal(body, &events); err != nil {
+		t.Fatal(err)
+	}
+	return events
+}
+
+func shareEvents(t *testing.T, client *testutil.TestClient, bookingID string) []map[string]any {
+	t.Helper()
+	var events []map[string]any
+	for _, e := range bookingEvents(t, client, bookingID) {
+		if e["event_type"] == "shares_changed" {
+			events = append(events, e)
+		}
+	}
+	return events
+}
+
+func shareIDForUser(t *testing.T, client *testutil.TestClient, bookingID, userID string) string {
+	t.Helper()
+	detail := bookingDetail(t, client, bookingID)
+	for _, s := range detail["shares"].([]any) {
+		share := s.(map[string]any)
+		if share["user_id"] == userID {
+			return share["id"].(string)
+		}
+	}
+	t.Fatalf("share for user %s not found", userID)
+	return ""
+}
+
+func shareMetadataChanges(t *testing.T, event map[string]any) []any {
+	t.Helper()
+	metadata, ok := event["metadata"].(map[string]any)
+	if !ok {
+		t.Fatalf("event metadata is not an object: %+v", event["metadata"])
+	}
+	changes, ok := metadata["changes"].([]any)
+	if !ok {
+		t.Fatalf("event metadata has no changes array: %+v", metadata)
+	}
+	return changes
+}
+
+func TestBookingShareEvents_AddRemoveAndMerge(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountBookingShares(env)
+
+	manager := env.ClientAs("manager-equipment")
+	owner := env.ClientAs("leader-yggdrasil")
+	viewer := env.ClientAs("project-leader")
+	fredrik := env.ClientAs("leader-flaskpost")
+	ensureUser(t, viewer)
+	ensureUser(t, fredrik)
+
+	locID, catID := seedIDs(t, manager)
+	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
+
+	teamID := getTeamID(t, owner, "Yggdrasil")
+	bookingID := createBookingWithDates(t, owner, teamID, "2026-12-01", "2026-12-05")
+
+	t.Run("adding a share logs a thread event", func(t *testing.T) {
+		addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
+
+		events := shareEvents(t, owner, bookingID)
+		if len(events) != 1 {
+			t.Fatalf("expected 1 shares_changed event, got %d: %+v", len(events), events)
+		}
+		event := events[0]
+		if event["message"] != "Delade bokningen med Fredrik Flaskpost (kan ändra)" {
+			t.Errorf("unexpected message: %v", event["message"])
+		}
+		changes := shareMetadataChanges(t, event)
+		if len(changes) != 1 {
+			t.Fatalf("expected 1 change, got %+v", changes)
+		}
+		change := changes[0].(map[string]any)
+		if change["action"] != "added" || change["target_type"] != "user" ||
+			change["name"] != "Fredrik Flaskpost" || change["permission"] != "edit" {
+			t.Errorf("unexpected change metadata: %+v", change)
+		}
+	})
+
+	t.Run("a second add by the same actor merges into one event", func(t *testing.T) {
+		addShare(t, owner, bookingID, map[string]any{"user_id": "3000007", "permission": "view"})
+
+		events := shareEvents(t, owner, bookingID)
+		if len(events) != 1 {
+			t.Fatalf("expected the two adds to merge into 1 event, got %d: %+v", len(events), events)
+		}
+		want := "Delade bokningen med Fredrik Flaskpost (kan ändra) och Lovisa Valborg (kan bara se)"
+		if events[0]["message"] != want {
+			t.Errorf("message = %q, want %q", events[0]["message"], want)
+		}
+		if got := len(shareMetadataChanges(t, events[0])); got != 2 {
+			t.Errorf("expected 2 merged changes, got %d", got)
+		}
+	})
+
+	t.Run("a viewer can see the share event", func(t *testing.T) {
+		events := shareEvents(t, viewer, bookingID)
+		if len(events) != 1 || events[0]["message"] == "" {
+			t.Errorf("expected the viewer to see the share event, got %+v", events)
+		}
+	})
+
+	t.Run("removing a share a target cancels its addition", func(t *testing.T) {
+		shareID := shareIDForUser(t, owner, bookingID, "3000007")
+		resp, err := owner.Delete("/api/v1/bookings/" + bookingID + "/shares/" + shareID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusOK)
+
+		events := shareEvents(t, owner, bookingID)
+		if len(events) != 1 {
+			t.Fatalf("expected the removal to merge into 1 event, got %d: %+v", len(events), events)
+		}
+		want := "Delade bokningen med Fredrik Flaskpost (kan ändra)"
+		if events[0]["message"] != want {
+			t.Errorf("message = %q, want %q", events[0]["message"], want)
+		}
+		changes := shareMetadataChanges(t, events[0])
+		if len(changes) != 1 {
+			t.Fatalf("expected only the remaining addition, got %+v", changes)
+		}
+		change := changes[0].(map[string]any)
+		if change["action"] != "added" || change["name"] != "Fredrik Flaskpost" || change["permission"] != "edit" {
+			t.Errorf("unexpected merged change: %+v", change)
+		}
+	})
+
+	t.Run("a different actor starts a separate event", func(t *testing.T) {
+		shareID := shareIDForUser(t, owner, bookingID, "3000006")
+		resp, err := manager.Delete("/api/v1/bookings/" + bookingID + "/shares/" + shareID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusOK)
+
+		events := shareEvents(t, owner, bookingID)
+		if len(events) != 2 {
+			t.Fatalf("expected a separate event for the manager, got %d: %+v", len(events), events)
+		}
+		second := events[1]
+		if second["message"] != "Tog bort delningen med Fredrik Flaskpost" {
+			t.Errorf("unexpected message: %v", second["message"])
+		}
+		if second["actor_id"] == events[0]["actor_id"] {
+			t.Errorf("expected a different actor, got %v", second["actor_id"])
+		}
+	})
+
+	t.Run("adding then removing the only change deletes the event", func(t *testing.T) {
+		cleanID := createBookingWithDates(t, owner, teamID, "2026-12-15", "2026-12-17")
+
+		addShare(t, owner, cleanID, map[string]any{"user_id": "3000007", "permission": "view"})
+		if events := shareEvents(t, owner, cleanID); len(events) != 1 {
+			t.Fatalf("expected 1 share event after the add, got %d", len(events))
+		}
+
+		shareID := shareIDForUser(t, owner, cleanID, "3000007")
+		resp, err := owner.Delete("/api/v1/bookings/" + cleanID + "/shares/" + shareID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusOK)
+
+		if events := shareEvents(t, owner, cleanID); len(events) != 0 {
+			t.Errorf("expected the cancelled event to be deleted, got %+v", events)
+		}
+	})
+
+	t.Run("removing then re-adding a target yields one addition with the new permission", func(t *testing.T) {
+		reAddID := createBookingWithDates(t, owner, teamID, "2026-12-18", "2026-12-20")
+
+		addShare(t, owner, reAddID, map[string]any{"user_id": "3000007", "permission": "view"})
+		// A different actor removes the share, starting their own event.
+		shareID := shareIDForUser(t, owner, reAddID, "3000007")
+		resp, err := manager.Delete("/api/v1/bookings/" + reAddID + "/shares/" + shareID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectStatus(t, resp, http.StatusOK)
+
+		// The same actor re-adds it with a different permission: the removal is
+		// replaced by the addition instead of both being shown.
+		addShare(t, manager, reAddID, map[string]any{"user_id": "3000007", "permission": "edit"})
+
+		events := shareEvents(t, owner, reAddID)
+		if len(events) != 2 {
+			t.Fatalf("expected the owner's event plus the manager's merged event, got %d: %+v", len(events), events)
+		}
+		merged := events[1]
+		if merged["message"] != "Delade bokningen med Lovisa Valborg (kan ändra)" {
+			t.Errorf("unexpected message: %v", merged["message"])
+		}
+		changes := shareMetadataChanges(t, merged)
+		if len(changes) != 1 {
+			t.Fatalf("expected one net addition, got %+v", changes)
+		}
+		change := changes[0].(map[string]any)
+		if change["action"] != "added" || change["name"] != "Lovisa Valborg" || change["permission"] != "edit" {
+			t.Errorf("unexpected net change: %+v", change)
+		}
+	})
+}
+
+func TestBookingShareEvents_TeamShare(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountBookingShares(env)
+
+	manager := env.ClientAs("manager-equipment")
+	owner := env.ClientAs("leader-yggdrasil")
+
+	locID, catID := seedIDs(t, manager)
+	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
+
+	teamID := getTeamID(t, owner, "Yggdrasil")
+	bookingID := createBookingWithDates(t, owner, teamID, "2026-12-06", "2026-12-10")
+
+	valborgID := getTeamID(t, owner, "Valborgskommittén")
+	addShare(t, owner, bookingID, map[string]any{"team_id": valborgID, "permission": "view"})
+
+	events := shareEvents(t, owner, bookingID)
+	if len(events) != 1 {
+		t.Fatalf("expected 1 shares_changed event, got %d", len(events))
+	}
+	if events[0]["message"] != "Delade bokningen med Valborgskommittén (kan bara se)" {
+		t.Errorf("unexpected message: %v", events[0]["message"])
+	}
+	change := shareMetadataChanges(t, events[0])[0].(map[string]any)
+	if change["target_type"] != "team" || change["name"] != "Valborgskommittén" || change["permission"] != "view" {
+		t.Errorf("unexpected change metadata: %+v", change)
+	}
+}

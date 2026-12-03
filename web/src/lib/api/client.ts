@@ -21,6 +21,8 @@ export interface BrokenArticleLink {
 	label: string;
 	url: string;
 	visibility: 'public' | 'trusted';
+	/** Article the link belongs to, or null when the article no longer exists. */
+	article_id: string | null;
 	article_name: string;
 	last_http_status: number | null;
 	last_error: string;
@@ -270,11 +272,11 @@ export interface ContactTeam {
 	name: string;
 	type: string;
 	notification_email: string;
+	members: ContactPerson[];
 }
 
 /** The equipment-manager contact list shown to any member of the group. */
 export interface ManagerContacts {
-	people: ContactPerson[];
 	teams: ContactTeam[];
 }
 

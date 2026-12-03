@@ -296,58 +296,6 @@ func (q *Queries) GetUserTeamAffiliations(ctx context.Context, arg GetUserTeamAf
 	return items, nil
 }
 
-const listManagerContacts = `-- name: ListManagerContacts :many
-SELECT u.id, u.name, u.picture,
-    COALESCE(NULLIF(u.notification_email, ''), u.email) AS email
-FROM users u
-WHERE u.group_id = $1
-    AND EXISTS (
-        SELECT 1 FROM teams t
-        WHERE t.group_id = $1
-            AND t.access_level = 'manager'
-            AND t.id = ANY(u.team_ids)
-    )
-    AND COALESCE(NULLIF(u.notification_email, ''), u.email) <> ''
-ORDER BY u.name
-`
-
-type ListManagerContactsRow struct {
-	ID      string      `json:"id"`
-	Name    string      `json:"name"`
-	Picture pgtype.Text `json:"picture"`
-	Email   string      `json:"email"`
-}
-
-// Member-facing "contact your equipment managers" list: users who belong to at
-// least one team with manager access level, regardless of their own computed
-// max_access_level. `email` prefers the personal notification address and falls
-// back to the login email; rows with no usable address are skipped, since the
-// whole point is a mailto link.
-func (q *Queries) ListManagerContacts(ctx context.Context, groupID string) ([]ListManagerContactsRow, error) {
-	rows, err := q.db.Query(ctx, listManagerContacts, groupID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListManagerContactsRow{}
-	for rows.Next() {
-		var i ListManagerContactsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Picture,
-			&i.Email,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listUsersByGroup = `-- name: ListUsersByGroup :many
 SELECT id, name, email, max_access_level FROM users
 WHERE group_id = $1

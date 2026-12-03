@@ -47,6 +47,8 @@ Article fields:
 - Whether it's individually tracked or quantity-tracked
 - Approval level (none/low/high) - controls whether booking requires manager approval
 
+**Article links**: reusable resources (user guides, repair manuals, videos) are stored per product type, not per physical copy - the same scope as description and instructions (commercial name, falling back to common name). Links carry a free-text label, an http(s) URL and `public` or `trusted` visibility; trusted links are filtered server-side by access level. A hardened background checker runs daily (10 minutes in dev, plus "Check now") and the manager-only Kårinställningar section surfaces failures, including acknowledged ones with an undo. Each broken-link row carries the representative article id (the oldest matching article, `null` once all copies are gone) so the UI deep-links to the article editor. See [article-links.md](article-links.md).
+
 ### Locations
 
 Per-group, admin-configured. Mälarscouterna's initial set:
@@ -94,7 +96,7 @@ A booking is a reservation of articles for a date range (day granularity), creat
   - **View**: creator, equipment manager, primary-team member, or anyone the booking is shared with (user row or member of a shared-with team).
   - **Edit** (update dates/title, add/remove items, reopen, submit, pickup, finish pickup, item pickup/swap and return mutations): the view set plus shares with permission `edit`. Changing ownership (`used_by_team_id`, `used_by_external`, `used_by_external_contact`) additionally needs the manage set; an `edit` share may resend those fields unchanged.
   - **Manage** (cancel, add/remove shares, change ownership): creator, equipment manager, or primary-team member only - shares never qualify.
-  - `view` shares may still read the booking and add notes. The booking detail response exposes `shares`, `caller_access` (`owner`/`manager`/`edit`/`view`/`""`) and `can_manage_shares`. Booking lists include shared bookings but expose no share flag or count - shared bookings are not distinguished in lists. Copying a booking needs book access, view access to the source, and the same ownership rights as creating that owner (manager, member of the source team, or the personal-booking permission for a personal source).
+  - `view` shares may still read the booking and add notes. The booking detail response exposes `shares`, `caller_access` (`owner`/`manager`/`edit`/`view`/`""`) and `can_manage_shares`. Booking lists include shared bookings but expose no share flag or count - shared bookings are not distinguished in lists. Adding or removing a share logs a merged `shares_changed` event in the booking thread (no notification is sent). Copying a booking needs book access, view access to the source, and the same ownership rights as creating that owner (manager, member of the source team, or the personal-booking permission for a personal source).
 - **UPDATE (2026-12-02): Approval follows the primary team.** Approval decisions no longer use the acting user's team membership. They read the booking's `used_by_team_id` team `access_level` from the database (falling back to `book` for personal bookings), so an editor from a trusted team cannot upgrade a book-level booking and a manager booking on behalf of a trusted team gets that team's approval treatment. See [access-levels.md](docs/implementation/access-levels.md).
 
 This means partial returns by different leaders are natural: leader A picks up on Friday, leader B returns half on Sunday, leader C returns the rest on Monday. All see the same booking because they share the unit.
@@ -475,10 +477,12 @@ Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booki
 | id | uuid | PK |
 | booking_id | uuid | FK → bookings |
 | actor_id | text | FK → users |
-| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed, auto_archived, swap, reopened, pickup_finished |
+| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed, auto_archived, swap, reopened, pickup_finished, shares_changed |
 | message | text | Human-readable message (approval comment, leader explanation, etc.) |
-| metadata | jsonb | Structured data (items added/removed, old/new dates, etc.) |
+| metadata | jsonb | Structured data (items added/removed, old/new dates, share changes, etc.) |
 | created_at | timestamptz | |
+
+`items_changed` (item add/remove) and `shares_changed` (share add/remove) merge a burst of same-actor actions within 10 minutes into one row, bumping `created_at` so it sorts as the latest activity. A different actor or intervening event starts a new row. `shares_changed` stores `{"changes": [...]}` in `metadata` (action, target type/name, permission for additions) and a rendered summary in `message`; it is shown to everyone with view access in the booking comment thread, with no notification sent. Opposite actions for the same target within the window collapse to their net effect (add then remove drops the target; remove then add keeps the latest permission), and an event left with no changes is deleted. Dates/details changes also appear in the thread.
 
 ### product_images
 | Column | Type | Notes |
@@ -520,7 +524,7 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 
 **Note**: A system-wide SMTP fallback can be configured via `SMTP_DEFAULT_*` environment variables. Per-group settings override the system fallback. See [notifications.md](notifications.md).
 
-**Contact surfaces**: `GET /group-settings/contacts` (any member) lists people in manager-level teams (personal notification email, falling back to login email) and manager teams' shared addresses, for the footer contact modal. `ADMIN_EMAIL` is a deployment env var, not a group column: managers see it as `admin_email` in `GET /group-settings`, applicants see it via `GET /join/contact` (mapped members get `403` there), and it is never shown to regular members. `init-group --contact-email` seeds the manager team's shared address.
+**Contact surfaces**: `GET /group-settings/contacts` (any member) returns every manager-level team with its members nested - including teams with no shared address or no members - for the footer contact modal. Each team carries its shared `notification_email` (`""` when absent) and each member their personal notification email (falling back to login email). A member in several manager teams appears under each. Demo mode filters members to seeded personas but leaves the teams unfiltered. `ADMIN_EMAIL` is a deployment env var, not a group column: managers see it as `admin_email` in `GET /group-settings`, applicants see it via `GET /join/contact` (mapped members get `403` there), and it is never shown to regular members. `init-group --contact-email` seeds the manager team's shared address. Team membership checks for this list and for notification recipients use the GIN index on `users(team_ids)` (migration `00029`).
 
 ### notification_log
 | Column | Type | Notes |

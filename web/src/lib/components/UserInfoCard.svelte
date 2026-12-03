@@ -12,9 +12,14 @@
 		open: boolean;
 		contextBookingId?: string;
 		contextIssueId?: string;
+		/**
+		 * Contact address to show explicitly (e.g. a manager's email from the
+		 * contacts list). Never falls back to the user's login email when unset.
+		 */
+		contactEmail?: string;
 	}
 
-	let { userId, open = $bindable(), contextBookingId, contextIssueId }: Props = $props();
+	let { userId, open = $bindable(), contextBookingId, contextIssueId, contactEmail }: Props = $props();
 
 	const api = createApiClient();
 
@@ -80,14 +85,15 @@
 {/snippet}
 
 {#if open}
+	<!-- Raised above other modals (e.g. the contacts list) so it stacks on top. -->
 	<button
 		type="button"
-		class="fixed inset-0 z-40 bg-black/60 print:hidden"
+		class="fixed inset-0 z-[60] bg-black/60 print:hidden"
 		aria-label={m.btn_close()}
 		onclick={close}
 	></button>
 
-	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none print:hidden">
+	<div class="fixed inset-0 z-[70] flex items-center justify-center p-4 pointer-events-none print:hidden">
 		<div
 			class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5 pointer-events-auto"
 			role="dialog"
@@ -163,7 +169,14 @@
 					</div>
 				{/if}
 
-				{#if info.notification_email}
+				{#if contactEmail}
+					<div>
+						<p class="text-xs font-medium text-neutral-500">{m.user_info_card_contact_heading()}</p>
+						<a href="mailto:{contactEmail}" class="text-sm text-blue-700 hover:underline break-all">{contactEmail}</a>
+					</div>
+				{/if}
+
+				{#if info.notification_email && info.notification_email !== contactEmail}
 					<div>
 						<p class="text-xs font-medium text-neutral-500">{m.user_info_card_notification_email()}</p>
 						<p class="text-sm">{info.notification_email}</p>

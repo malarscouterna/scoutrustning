@@ -135,14 +135,28 @@ confirmation independently.
 - **Any status:** sharing works in every booking status, including after the
   booking has been returned.
 
+## Thread trace
+
+Adding or removing a share logs a `shares_changed` booking event, visible in the
+booking comment thread to anyone who can view the booking. A burst of share
+actions by the same actor within 10 minutes merges into one entry, mirroring
+`items_changed`; a different actor or an intervening event starts a fresh row.
+Each merge bumps the row's `created_at` so it sorts as the latest activity.
+`metadata` stores the ordered change list (`action`, `target_type`, `name`, and
+`permission` for additions) and `message` is a rendered summary such as
+"Delade bokningen med Anna (kan ändra)" or "Tog bort delningen med Erik".
+Opposite actions for the same target inside the window collapse to their net
+effect - add then remove drops the target, remove then add keeps one addition
+with the latest permission - and an event left with no changes is deleted.
+Recording is best-effort: a failure is logged and never fails the share
+operation itself. No notification is sent.
+
 ## Non-goals and decisions
 
-- **Silent share.** Adding or removing a share sends no notification; the
-  booking thread is the record.
+- **No notification.** Adding or removing a share sends no email or chat
+  notification; the booking thread records it instead (see Thread trace).
 - **No re-approval when shares change.** Shares do not change the owner or the
   approval basis, so an approved booking stays approved.
-- **No `booking_events` rows for share changes.** Share management is not part
-  of the booking narrative the thread represents.
 - **Available in every status.** Sharing is not gated on booking status -
   including after return.
 - **No list distinction.** Shared bookings are not badged or counted in lists.

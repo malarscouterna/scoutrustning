@@ -293,6 +293,9 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 	if rows[0]["article_name"] != "Stormkök" || rows[0]["failure_kind"] != "http:404" {
 		t.Errorf("unexpected broken row: %v", rows[0])
 	}
+	if rows[0]["article_id"] != id {
+		t.Errorf("expected article_id %s, got %v", id, rows[0]["article_id"])
+	}
 	linkID := rows[0]["id"].(string)
 
 	t.Run("non-managers cannot read the broken list", func(t *testing.T) {
@@ -364,6 +367,62 @@ func TestArticleLinkCheckerAndBrokenList(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestBrokenArticleLinksReferenceArticle(t *testing.T) {
+	env := setupArticleLinkEnv(t)
+	manager := env.ClientAs("manager-equipment")
+
+	articleID := createArticleWithLinks(t, manager, env, "Pannlampa", "Pannlampa 1", []map[string]any{
+		{"label": "Manual", "url": "https://example.com/broken-pannlampa", "visibility": "public"},
+	})
+
+	// Mark the real link broken and add a link whose product type no longer has
+	// any article (an orphan the cleanup job has not removed yet).
+	_, err := env.Pool.Exec(context.Background(), `
+		UPDATE article_links SET last_status = 'broken', failure_kind = 'http:404', last_checked_at = now()
+		WHERE group_id = '766' AND scope_key = 'Pannlampa';
+
+		INSERT INTO article_links (group_id, scope_key, label, url, visibility, created_by, last_status, failure_kind, last_checked_at)
+		VALUES ('766', 'Borttagen produkt', 'Gammal manual', 'https://example.com/ghost', 'public', '3000002', 'broken', 'http:404', now())
+	`)
+	if err != nil {
+		t.Fatalf("seed broken links: %v", err)
+	}
+
+	resp, _ := manager.Get("/api/v1/group-settings/broken-links")
+	body := expectStatus(t, resp, http.StatusOK)
+	var rows []map[string]any
+	if err := json.Unmarshal(body, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("expected 2 broken links, got %d: %s", len(rows), body)
+	}
+
+	byLabel := make(map[string]map[string]any, len(rows))
+	for _, row := range rows {
+		byLabel[row["label"].(string)] = row
+	}
+
+	manual := byLabel["Manual"]
+	if manual == nil || manual["article_id"] != articleID {
+		t.Errorf("expected article_id %s for the matching link, got %+v", articleID, manual)
+	}
+	if manual["article_name"] != "Pannlampa" {
+		t.Errorf("unexpected article_name: %v", manual)
+	}
+
+	orphan := byLabel["Gammal manual"]
+	if orphan == nil {
+		t.Fatal("orphan broken link missing from response")
+	}
+	if orphan["article_id"] != nil {
+		t.Errorf("expected null article_id with no matching article, got %v", orphan["article_id"])
+	}
+	if orphan["article_name"] != "Borttagen produkt" {
+		t.Errorf("expected the scope key as article_name, got %v", orphan["article_name"])
+	}
 }
 
 func renameArticle(t *testing.T, client *testutil.TestClient, env *testutil.TestEnv, id, commercial, common string) int {

@@ -45,16 +45,22 @@ RETURNING *;
 UPDATE teams SET notification_email = @notification_email
 WHERE id = @id AND group_id = @group_id;
 
--- name: ListManagerTeamsWithNotificationEmail :many
--- Shared mailboxes of the group's manager team(s), shown next to the individual
--- manager contacts by the member-facing contact list.
-SELECT id, name, type, notification_email
-FROM teams
-WHERE group_id = @group_id
-    AND access_level = 'manager'
-    AND notification_email IS NOT NULL
-    AND notification_email <> ''
-ORDER BY name;
+-- name: ListManagerTeamsWithMembers :many
+-- Member-facing "contact your equipment managers" list: every manager-level
+-- team, even one without a shared address or members, joined to its members -
+-- one row per (team, member) pair. Teams with no members still produce a row
+-- with all member columns null. A member belongs to every team whose team_ids
+-- contains it, so the same member can appear under several teams. `user_email`
+-- prefers the personal notification address and falls back to the login email.
+SELECT t.id AS team_id, t.name AS team_name, t.type AS team_type,
+    t.notification_email AS team_notification_email,
+    u.id AS user_id, u.name AS user_name, u.picture AS user_picture,
+    COALESCE(NULLIF(u.notification_email, ''), u.email, '') AS user_email
+FROM teams t
+LEFT JOIN users u ON u.group_id = t.group_id AND t.id = ANY(u.team_ids)
+WHERE t.group_id = @group_id
+    AND t.access_level = 'manager'
+ORDER BY t.name, u.name;
 
 -- name: SetTeamGruppkanalChannels :exec
 UPDATE teams SET gruppkanal_channels = @gruppkanal_channels

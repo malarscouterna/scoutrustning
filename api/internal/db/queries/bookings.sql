@@ -268,6 +268,12 @@ UPDATE booking_events SET message = @message, metadata = @metadata, created_at =
 WHERE id = @id AND group_id = @group_id
 RETURNING *;
 
+-- name: DeleteBookingEvent :execrows
+-- Removes a merged event whose changes cancelled out (share added then removed
+-- within the merge window), so the thread never shows an empty entry.
+DELETE FROM booking_events
+WHERE id = @id AND group_id = @group_id;
+
 -- name: DeleteBooking :exec
 DELETE FROM bookings
 WHERE id = @id AND group_id = @group_id AND status = 'draft';

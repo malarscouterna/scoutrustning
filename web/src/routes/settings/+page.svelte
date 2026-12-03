@@ -2777,44 +2777,48 @@
 		{#if brokenLinks.length === 0}
 			<p class="text-sm text-neutral-500">{m.page_profile_links_empty()}</p>
 		{:else}
-			<table class="w-full text-sm border-collapse">
-				<thead>
-					<tr class="border-b border-neutral-200">
-						<th class="text-left py-1.5 pr-3 font-normal text-xs text-neutral-400">{m.page_profile_links_col_article()}</th>
-						<th class="text-left py-1.5 pr-3 font-normal text-xs text-neutral-400">{m.page_profile_links_col_link()}</th>
-						<th class="text-left py-1.5 pr-3 font-normal text-xs text-neutral-400">{m.page_profile_links_col_error()}</th>
-						<th class="text-left py-1.5 pr-3 font-normal text-xs text-neutral-400 whitespace-nowrap">{m.page_profile_links_col_checked()}</th>
-						<th class="py-1.5 font-normal text-xs text-neutral-400"></th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each brokenLinks as link (link.id)}
-						<tr class="border-t border-neutral-100 align-top {link.acknowledged ? 'text-neutral-400' : ''}">
-							<td class="py-1.5 pr-3">{link.article_name}</td>
-							<td class="py-1.5 pr-3">
-								<a href={link.url} target="_blank" rel="noopener noreferrer" class="text-blue-700 hover:underline break-all">{link.label}</a>
-							</td>
-							<td class="py-1.5 pr-3 text-neutral-600">
+			<ul class="space-y-2">
+				{#each brokenLinks as link (link.id)}
+					<li class="border border-neutral-200 rounded-lg p-3 space-y-1.5 text-sm {link.acknowledged ? 'text-neutral-400' : ''}">
+						<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+							{#if link.article_id}
+								<a href={`/articles/${link.article_id}/edit`} class="font-medium text-blue-700 hover:underline break-words">{link.article_name}</a>
+							{:else}
+								<a href={`/browse?search=${encodeURIComponent(link.article_name)}`} class="font-medium text-blue-700 hover:underline break-words">{link.article_name}</a>
+							{/if}
+						</div>
+
+						<div class="min-w-0">
+							<a href={link.url} target="_blank" rel="noopener noreferrer" class="text-blue-700 hover:underline break-all">{link.label}</a>
+							<p class="text-xs text-neutral-400 break-all">{link.url}</p>
+						</div>
+
+						<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+							<span class="text-xs font-medium text-neutral-500">{m.page_profile_links_col_error()}:</span>
+							<span class="text-neutral-600 break-words">
 								{link.last_error}
 								{#if link.last_http_status !== null}
 									<span class="text-neutral-400"> ({link.last_http_status})</span>
 								{/if}
-							</td>
-							<td class="py-1.5 pr-3 text-neutral-500 whitespace-nowrap">
-								{link.last_checked_at ? new Date(link.last_checked_at).toLocaleString() : m.page_profile_links_never()}
-							</td>
-							<td class="py-1.5 whitespace-nowrap">
-								{#if link.acknowledged}
-									<span class="text-xs text-neutral-400 mr-2">{m.page_profile_links_acknowledged()}</span>
+							</span>
+						</div>
+
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<span class="text-xs text-neutral-500">
+								{m.page_profile_links_col_checked()}: {link.last_checked_at ? new Date(link.last_checked_at).toLocaleString() : m.page_profile_links_never()}
+							</span>
+							{#if link.acknowledged}
+								<span class="flex items-center gap-2 shrink-0">
+									<span class="text-xs text-neutral-400">{m.page_profile_links_acknowledged()}</span>
 									<button type="button" onclick={() => undoLinkWorking(link.id)} class="text-xs text-blue-700 hover:underline">{m.page_profile_links_undo()}</button>
-								{:else}
-									<button type="button" onclick={() => markLinkWorking(link.id)} class="text-xs text-blue-700 hover:underline">{m.page_profile_links_mark_working()}</button>
-								{/if}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+								</span>
+							{:else}
+								<button type="button" onclick={() => markLinkWorking(link.id)} class="text-xs text-blue-700 hover:underline shrink-0">{m.page_profile_links_mark_working()}</button>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	</section>
 {/snippet}

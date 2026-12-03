@@ -289,6 +289,7 @@
 							class="px-3 py-1.5 rounded text-sm {target === 'team' ? 'bg-blue-700 text-white' : 'bg-neutral-100'}"
 						>{m.page_booking_share_target_team()}</button>
 					</div>
+					<p class="text-xs text-neutral-500 mt-1">{m.page_booking_share_target_hint()}</p>
 				</div>
 
 				{#if target === 'person'}

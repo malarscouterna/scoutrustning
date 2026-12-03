@@ -123,7 +123,7 @@ func (h *GroupSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, resp)
 }
 
-type managerContactPerson struct {
+type managerContactMember struct {
 	ID      string  `json:"id"`
 	Name    string  `json:"name"`
 	Picture *string `json:"picture"`
@@ -131,61 +131,68 @@ type managerContactPerson struct {
 }
 
 type managerContactTeam struct {
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Type              string `json:"type"`
-	NotificationEmail string `json:"notification_email"`
+	ID                string                 `json:"id"`
+	Name              string                 `json:"name"`
+	Type              string                 `json:"type"`
+	NotificationEmail string                 `json:"notification_email"`
+	Members           []managerContactMember `json:"members"`
 }
 
 type managerContactsResponse struct {
-	People []managerContactPerson `json:"people"`
-	Teams  []managerContactTeam   `json:"teams"`
+	Teams []managerContactTeam `json:"teams"`
 }
 
-// Contacts lists the group's equipment managers and their shared addresses so
-// any member can reach a specific person directly. Deliberately excludes the
+// Contacts lists the group's equipment managers grouped per manager team so any
+// member can reach a specific person directly. Every manager-level team is
+// included, even without a shared address or members. Deliberately excludes the
 // platform contact (ADMIN_EMAIL) - that only appears in manager settings and on
 // the public /join page.
 func (h *GroupSettingsHandler) Contacts(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 
-	people, err := h.Q.ListManagerContacts(r.Context(), claims.GroupID)
+	rows, err := h.Q.ListManagerTeamsWithMembers(r.Context(), claims.GroupID)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to list manager contacts")
 		return
 	}
-	teams, err := h.Q.ListManagerTeamsWithNotificationEmail(r.Context(), claims.GroupID)
-	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "failed to list manager teams")
-		return
-	}
 
-	resp := managerContactsResponse{
-		People: make([]managerContactPerson, 0, len(people)),
-		Teams:  make([]managerContactTeam, 0, len(teams)),
-	}
-	for _, p := range people {
+	resp := managerContactsResponse{Teams: []managerContactTeam{}}
+	teamIndex := make(map[string]int)
+	for _, row := range rows {
+		teamID := formatUUID(row.TeamID)
+		idx, ok := teamIndex[teamID]
+		if !ok {
+			idx = len(resp.Teams)
+			teamIndex[teamID] = idx
+			resp.Teams = append(resp.Teams, managerContactTeam{
+				ID:                teamID,
+				Name:              row.TeamName,
+				Type:              row.TeamType,
+				NotificationEmail: row.TeamNotificationEmail.String,
+				Members:           []managerContactMember{},
+			})
+		}
+		if !row.UserID.Valid {
+			continue
+		}
 		// Demo mode: only expose seeded personas, never a real member's
 		// name/email. Mirrors UserHandler's allowlist filtering and fails
 		// closed - an unreadable persona file leaves PersonaIDs empty, which
-		// must hide everyone rather than expose the whole group.
-		if h.DemoMode && !h.PersonaIDs[p.ID] {
+		// must hide everyone rather than expose the whole group. Teams stay
+		// unfiltered.
+		if h.DemoMode && !h.PersonaIDs[row.UserID.String] {
 			continue
 		}
-		person := managerContactPerson{ID: p.ID, Name: p.Name, Email: p.Email}
-		if p.Picture.Valid && p.Picture.String != "" {
-			picture := p.Picture.String
-			person.Picture = &picture
+		member := managerContactMember{
+			ID:    row.UserID.String,
+			Name:  row.UserName.String,
+			Email: row.UserEmail,
 		}
-		resp.People = append(resp.People, person)
-	}
-	for _, t := range teams {
-		resp.Teams = append(resp.Teams, managerContactTeam{
-			ID:                formatUUID(t.ID),
-			Name:              t.Name,
-			Type:              t.Type,
-			NotificationEmail: t.NotificationEmail.String,
-		})
+		if row.UserPicture.Valid && row.UserPicture.String != "" {
+			picture := row.UserPicture.String
+			member.Picture = &picture
+		}
+		resp.Teams[idx].Members = append(resp.Teams[idx].Members, member)
 	}
 	WriteJSON(w, http.StatusOK, resp)
 }
@@ -620,6 +627,10 @@ func (h *GroupSettingsHandler) BrokenLinks(w http.ResponseWriter, r *http.Reques
 		if row.LastHttpStatus.Valid {
 			code := row.LastHttpStatus.Int32
 			view.LastHTTPStatus = &code
+		}
+		if row.ArticleID.Valid {
+			articleID := formatUUID(row.ArticleID)
+			view.ArticleID = &articleID
 		}
 		if row.LastCheckedAt.Valid {
 			view.LastCheckedAt = row.LastCheckedAt.Time

@@ -4,6 +4,17 @@ A living log of completed work — what was built, when, and why. Major features
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2026-12-03
+
+### Contact grouping, share trace, broken-link deep links, settings polish
+
+- **Contacts grouped per team**: `GET /group-settings/contacts` now returns `{"teams": [...]}` with each manager-level team's `notification_email` and nested `members`. Every manager team is included, even with no shared address or no members; demo mode filters members to seeded personas but leaves teams unfiltered. The footer contact modal expands members per team and opens the existing user info card, which shows the contact address under a Contact heading.
+- **Share changes in the booking thread**: adding or removing a booking share logs a `shares_changed` booking event (migration `00027`), merged for the same actor within 10 minutes with add/remove of the same target collapsing to its net effect, with the change list in `metadata` and a rendered summary in `message`. It is visible to anyone with view access and sends no notification. The booking detail reloads the thread after a share change.
+- **Broken links deep-link to the article**: broken-link rows now carry `article_id` (the oldest matching article, `null` when all copies are gone). Kårinställningar renders responsive cards and links the article name to `/articles/{id}/edit`, falling back to `/browse?search=<product>` when there is no id. New indexes support the broken-links list and representative lookup (`00028`), plus a GIN index on `users(team_ids)` for membership checks used by contacts and notifications (`00029`).
+- **Settings load**: `/settings` resolves `parent()` first, then all six API calls (locations, categories, teams, notification prefs, group settings, broken links) in one `Promise.all` instead of serializing the manager-only calls afterwards. No user-visible change.
+- **Image empty state and picker hint**: `ImageUpload` shows a "No images yet" explainer when an article has none (images are shared per product and location) and the upload/browse buttons are translated. The share chooser notes that only people who have signed in can be found by name.
+- **Dev reload speed**: Paraglide now uses `outputStructure: 'locale-modules'` instead of one module per message key. The generated message files dropped from 1,059 to 3, and the `/settings` dev module graph from roughly 1,100 modules to 30, removing the multi-second full-reload stall. Production client size is unchanged (3.3 MB), and `svelte-check`/build/smoke all pass.
+
 ## 2026-12-02
 
 ### Pre-release completion: booking sharing, CSV round-trip, contacts, v1

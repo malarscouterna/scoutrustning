@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ImageUploadDialog from './ImageUploadDialog.svelte';
 	import SharedImageBrowser from './SharedImageBrowser.svelte';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		commercialName: string;
@@ -15,7 +16,7 @@
 
 	let showUploadDialog = $state(false);
 	let showBrowser = $state(false);
-	let error = $state('');
+
 
 	function handleUploadComplete(result: { image_ids: string[] }) {
 		showUploadDialog = false;
@@ -29,22 +30,26 @@
 </script>
 
 <div class="space-y-2">
-	<div class="flex gap-2">
+	{#if imageIds.length === 0}
+		<div class="rounded-lg border border-dashed border-neutral-300 bg-neutral-50 px-3 py-2">
+			<p class="text-xs font-medium text-neutral-600">{m.image_upload_empty_title()}</p>
+			<p class="text-xs text-neutral-500 mt-0.5">{m.image_upload_empty_hint()}</p>
+		</div>
+	{/if}
+
+	<div class="flex flex-wrap gap-2">
 		<button
 			type="button"
 			onclick={() => showUploadDialog = true}
 			class="inline-flex items-center gap-2 text-sm text-blue-700 border border-blue-200 bg-blue-50 rounded px-3 py-1.5 cursor-pointer hover:bg-blue-100"
-		>Ladda upp</button>
+		>{m.image_upload_btn_upload()}</button>
 		<button
 			type="button"
 			onclick={() => showBrowser = true}
 			class="inline-flex items-center gap-2 text-sm text-neutral-600 border border-neutral-200 bg-neutral-50 rounded px-3 py-1.5 cursor-pointer hover:bg-neutral-100"
-		>Bläddra</button>
+		>{m.image_upload_btn_browse()}</button>
 	</div>
 
-	{#if error}
-		<p class="text-xs text-red-600">{error}</p>
-	{/if}
 </div>
 
 {#if showUploadDialog}
