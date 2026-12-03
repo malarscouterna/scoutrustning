@@ -114,13 +114,22 @@ ms-utrustning/
 - The logged-in footer links the user guide and opens a contact modal backed by `GET /group-settings/contacts`, which returns every manager-level team with its members nested. Teams appear even without a shared address or members; members expand per team and open the user info card. Demo mode filters members to seeded personas but leaves teams unfiltered. Membership checks use the GIN index on `users(team_ids)`.
 - `ADMIN_EMAIL` is the platform/system contact: shown to managers as `admin_email` in group settings and, via `GET /join/contact`, only to applicants with no registered group; never to mapped regular members. `init-group --contact-email` seeds the manager team's shared address.
 
+## Notification base URL and custom domains
+
+- `APP_BASE_URL` is the deployment-wide base for notification links and the final fallback.
+- Each organisation may have one optional `group_settings.base_url`. It is stored pending, verified periodically against `https://<host>/api/health` (`instance_id` = `INSTANCE_ID`), and used only while active. Three consecutive failed checks fall back to `APP_BASE_URL`.
+- The primary `APP_BASE_URL` is checked on the same daily schedule outside dev/demo. A previously active custom domain or the primary domain failing sends an admin alert through the system SMTP fallback (`ADMIN_EMAIL`, same path as the signup email), at most once per 24 hours per URL. Pending domains do not alert.
+- The custom URL only affects links. It never feeds OAuth, CSRF, `ORIGIN`, cookies or tenant resolution. Tenant identity still comes from ScoutID claims.
+- Managed by platform admins through `set-group-base-url` / `init-group --base-url`; managers see status read-only in group settings. The same `api/internal/domains` service is intended for a future token-authenticated self-service API.
+- See `docs/implementation/custom-domains.md`.
+
 ## Identity & auth architecture
 
 The frontend has a clean separation between "who is the user" and "where does that info come from":
 
 - `$lib/user.ts` defines the `User` type and helpers like `hasRole()`. This is the stable interface all pages and components consume.
 - `+layout.server.ts` provides `data.user` (the current user) to all pages. In production this comes from the OIDC session; in dev mode from the persona cookie. Pages never care about the source.
-- `hooks.server.ts` proxies all `/api/*` requests to the Go API and injects the auth header. In dev mode: reads the `dev-persona` cookie and sets `X-Dev-Role-Override`. In production: forwards the real Bearer token.
+- `hooks.server.ts` proxies all `/api/*` requests to the Go API and injects the auth header. In dev mode: reads the `dev-persona` cookie and sets `X-Dev-Role-Override`. In production: forwards the real Bearer token. Public `/api/health` and `/api/v1/public/*` are proxied without requiring a session; everything else still redirects to login.
 - **No page or component should ever reference personas, cookies, or auth headers directly.** They consume `data.user` from the layout and call `createApiClient()` without auth options - the hooks layer handles identity injection.
 - OIDC token carries a structured `memberships` claim keyed by entity type: `groups` (with `name`, `is_primary`, `roles`), `districts`/`regions`/`organisations`/`corps`/`networks`/`projects` (roles only, no name), and `troops` (optional `groupId`). The auth middleware flattens all entity types, resolves each against a registered tenant via `TenantKey(type, id)`, picks the active organisation, then builds `OIDCClaim` entries for that organisation's roles and all troop memberships (group roles use claim scope `group`, meaning "role in the active tenant"). Higher-level entities have no name in the token, so their display name comes from `groups.name`. These are mapped to teams via `team_claim_mappings` in the database. Troops are only auto-created when their `groupId` matches the active group; troops with null `groupId` still resolve if already mapped. Teams are auto-created on first login or pre-created by managers in the settings UI. The `init-group` CLI bootstraps the first group and manager team.
 

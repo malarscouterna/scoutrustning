@@ -165,7 +165,11 @@ func SetupTestEnv(t *testing.T) *TestEnv {
 	r.Use(middleware.Recoverer)
 	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"status":"ok"}`))
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(struct {
+			Status     string `json:"status"`
+			InstanceID string `json:"instance_id,omitempty"`
+		}{Status: "ok", InstanceID: os.Getenv("INSTANCE_ID")})
 	})
 
 	srv := httptest.NewServer(r)

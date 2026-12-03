@@ -256,6 +256,12 @@ export interface GroupSettings {
 	logo_square_url: string;
 	/** Platform/system contact (deployment ADMIN_EMAIL), empty when unset. Read-only. */
 	admin_email: string;
+	/** Managed by platform admins outside this endpoint. Read-only here. */
+	base_url: string;
+	base_url_status: 'unset' | 'pending' | 'active' | 'failing';
+	base_url_effective: string;
+	base_url_checked_at: string | null;
+	base_url_last_error: string;
 }
 
 /** A member of a manager-level team, reachable by members with a question. */

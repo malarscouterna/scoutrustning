@@ -38,6 +38,14 @@ function isPublicPath(pathname: string): boolean {
 	return pathname.startsWith('/auth/') || pathname === '/welcome' || pathname === '/guide' || pathname === '/gdpr';
 }
 
+// Public API endpoints must reach the Go API without a session. They are
+// deliberately a narrow allowlist: everything else under /api/ keeps the
+// normal login redirect. The reachability marker (/api/health) and the public
+// group logo depend on this.
+function isPublicApiPath(pathname: string): boolean {
+	return pathname === '/api/health' || pathname.startsWith('/api/v1/public/');
+}
+
 type AuthResult =
 	| { status: 'ok'; token: string }
 	| { status: 'error' } // session exists but token is broken — needs signout
@@ -111,6 +119,7 @@ const appHandle: Handle = async ({ event, resolve }) => {
 	}
 
 	// Determine auth state
+	const publicApi = isPublicApiPath(event.url.pathname);
 	let authMode: 'persona' | 'oidc' | 'none' = 'none';
 	let personaKey: string | undefined;
 	let accessToken: string | null = null;
@@ -126,12 +135,14 @@ const appHandle: Handle = async ({ event, resolve }) => {
 					authMode = 'persona';
 				} else if (auth.status === 'error') {
 					event.cookies.delete(PERSONA_COOKIE, { path: '/' });
-					clearSessionAndRedirect(event,event.url.pathname + event.url.search);
+					if (!publicApi) clearSessionAndRedirect(event,event.url.pathname + event.url.search);
 				} else {
 					// Stale persona cookie without OIDC - clear it and redirect to login
 					event.cookies.delete(PERSONA_COOKIE, { path: '/' });
-					const callbackUrl = event.url.pathname + event.url.search;
-					throw redirect(302, `/welcome?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+					if (!publicApi) {
+						const callbackUrl = event.url.pathname + event.url.search;
+						throw redirect(302, `/welcome?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+					}
 				}
 			} else {
 				authMode = 'persona';
@@ -150,11 +161,13 @@ const appHandle: Handle = async ({ event, resolve }) => {
 					authMode = 'oidc';
 				}
 			} else if (auth.status === 'error') {
-				clearSessionAndRedirect(event,event.url.pathname + event.url.search);
+				if (!publicApi) clearSessionAndRedirect(event,event.url.pathname + event.url.search);
 			} else if (DEMO_MODE) {
 				// Demo: require OIDC login
-				const callbackUrl = event.url.pathname + event.url.search;
-				throw redirect(302, `/welcome?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+				if (!publicApi) {
+					const callbackUrl = event.url.pathname + event.url.search;
+					throw redirect(302, `/welcome?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+				}
 			} else {
 				// Dev fallback: set default persona
 				event.cookies.set(PERSONA_COOKIE, DEFAULT_PERSONA, { path: '/', maxAge: 60 * 60 * 24 * 30 });
@@ -168,11 +181,13 @@ const appHandle: Handle = async ({ event, resolve }) => {
 			accessToken = auth.token;
 			authMode = 'oidc';
 		} else if (auth.status === 'error') {
-			clearSessionAndRedirect(event,event.url.pathname + event.url.search);
+			if (!publicApi) clearSessionAndRedirect(event,event.url.pathname + event.url.search);
 		} else {
 			// Production: redirect to login — stale cookie cleanup handled by the outer wrapper
-			const callbackUrl = event.url.pathname + event.url.search;
-			throw redirect(302, `/welcome?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+			if (!publicApi) {
+				const callbackUrl = event.url.pathname + event.url.search;
+				throw redirect(302, `/welcome?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+			}
 		}
 	}
 

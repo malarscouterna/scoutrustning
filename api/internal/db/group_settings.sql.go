@@ -35,6 +35,32 @@ func (q *Queries) ClearGchatCredentials(ctx context.Context, groupID string) err
 	return err
 }
 
+const clearGroupBaseURL = `-- name: ClearGroupBaseURL :execrows
+UPDATE group_settings SET
+    base_url = '',
+    base_url_verified_at = NULL,
+    base_url_checked_at = NULL,
+    base_url_last_error = '',
+    base_url_failures = 0,
+    base_url_updated_by = $1,
+    base_url_updated_at = now(),
+    updated_at = now()
+WHERE group_id = $2
+`
+
+type ClearGroupBaseURLParams struct {
+	UpdatedBy string `json:"updated_by"`
+	GroupID   string `json:"group_id"`
+}
+
+func (q *Queries) ClearGroupBaseURL(ctx context.Context, arg ClearGroupBaseURLParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearGroupBaseURL, arg.UpdatedBy, arg.GroupID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearGroupLogo = `-- name: ClearGroupLogo :exec
 UPDATE group_settings SET logo_file_id = NULL, updated_at = now()
 WHERE group_id = $1
@@ -93,7 +119,7 @@ const createGroupSettingsDefaults = `-- name: CreateGroupSettingsDefaults :one
 INSERT INTO group_settings (group_id)
 VALUES ($1)
 ON CONFLICT (group_id) DO NOTHING
-RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, base_url_updated_by, base_url_updated_at
 `
 
 func (q *Queries) CreateGroupSettingsDefaults(ctx context.Context, groupID string) (GroupSetting, error) {
@@ -130,6 +156,13 @@ func (q *Queries) CreateGroupSettingsDefaults(ctx context.Context, groupID strin
 		&i.LogoSquareFileID,
 		&i.DraftArchiveDays,
 		&i.RejectedArchiveDays,
+		&i.BaseUrl,
+		&i.BaseUrlVerifiedAt,
+		&i.BaseUrlCheckedAt,
+		&i.BaseUrlLastError,
+		&i.BaseUrlFailures,
+		&i.BaseUrlUpdatedBy,
+		&i.BaseUrlUpdatedAt,
 	)
 	return i, err
 }
@@ -191,7 +224,7 @@ func (q *Queries) GetGroupNotificationDefaults(ctx context.Context, groupID stri
 }
 
 const getGroupSettings = `-- name: GetGroupSettings :one
-SELECT group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days FROM group_settings
+SELECT group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, base_url_updated_by, base_url_updated_at FROM group_settings
 WHERE group_id = $1
 `
 
@@ -229,8 +262,53 @@ func (q *Queries) GetGroupSettings(ctx context.Context, groupID string) (GroupSe
 		&i.LogoSquareFileID,
 		&i.DraftArchiveDays,
 		&i.RejectedArchiveDays,
+		&i.BaseUrl,
+		&i.BaseUrlVerifiedAt,
+		&i.BaseUrlCheckedAt,
+		&i.BaseUrlLastError,
+		&i.BaseUrlFailures,
+		&i.BaseUrlUpdatedBy,
+		&i.BaseUrlUpdatedAt,
 	)
 	return i, err
+}
+
+const listGroupsWithBaseURL = `-- name: ListGroupsWithBaseURL :many
+SELECT group_id, base_url, base_url_verified_at, base_url_failures
+FROM group_settings
+WHERE base_url <> ''
+`
+
+type ListGroupsWithBaseURLRow struct {
+	GroupID           string             `json:"group_id"`
+	BaseUrl           string             `json:"base_url"`
+	BaseUrlVerifiedAt pgtype.Timestamptz `json:"base_url_verified_at"`
+	BaseUrlFailures   int32              `json:"base_url_failures"`
+}
+
+func (q *Queries) ListGroupsWithBaseURL(ctx context.Context) ([]ListGroupsWithBaseURLRow, error) {
+	rows, err := q.db.Query(ctx, listGroupsWithBaseURL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGroupsWithBaseURLRow{}
+	for rows.Next() {
+		var i ListGroupsWithBaseURLRow
+		if err := rows.Scan(
+			&i.GroupID,
+			&i.BaseUrl,
+			&i.BaseUrlVerifiedAt,
+			&i.BaseUrlFailures,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setGchatCredentials = `-- name: SetGchatCredentials :exec
@@ -250,6 +328,71 @@ type SetGchatCredentialsParams struct {
 func (q *Queries) SetGchatCredentials(ctx context.Context, arg SetGchatCredentialsParams) error {
 	_, err := q.db.Exec(ctx, setGchatCredentials, arg.GchatServiceAccountJsonEncrypted, arg.GchatAdminEmail, arg.GroupID)
 	return err
+}
+
+const setGroupBaseURL = `-- name: SetGroupBaseURL :one
+UPDATE group_settings SET
+    base_url = $1,
+    base_url_verified_at = NULL,
+    base_url_checked_at = NULL,
+    base_url_last_error = '',
+    base_url_failures = 0,
+    base_url_updated_by = $2,
+    base_url_updated_at = now(),
+    updated_at = now()
+WHERE group_id = $3
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, base_url_updated_by, base_url_updated_at
+`
+
+type SetGroupBaseURLParams struct {
+	BaseUrl   string `json:"base_url"`
+	UpdatedBy string `json:"updated_by"`
+	GroupID   string `json:"group_id"`
+}
+
+func (q *Queries) SetGroupBaseURL(ctx context.Context, arg SetGroupBaseURLParams) (GroupSetting, error) {
+	row := q.db.QueryRow(ctx, setGroupBaseURL, arg.BaseUrl, arg.UpdatedBy, arg.GroupID)
+	var i GroupSetting
+	err := row.Scan(
+		&i.GroupID,
+		&i.NotificationEmailFrom,
+		&i.SmtpKeyEncrypted,
+		&i.DefaultApprovalLevel,
+		&i.DefaultAccessUnknown,
+		&i.DefaultAccessTroop,
+		&i.DefaultAccessRole,
+		&i.ImageUploadRole,
+		&i.BookingRole,
+		&i.ArticleEditRole,
+		&i.IssueResolveRole,
+		&i.ManagerNotesRole,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DefaultLanguage,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpTls,
+		&i.SmtpUser,
+		&i.NotificationDefaults,
+		&i.LogoFileID,
+		&i.EnabledChannels,
+		&i.GchatServiceAccountJsonEncrypted,
+		&i.GchatAdminEmail,
+		&i.DefaultGruppkanalChannels,
+		&i.SmtpKeyMasked,
+		&i.PersonalBookingRole,
+		&i.LogoSquareFileID,
+		&i.DraftArchiveDays,
+		&i.RejectedArchiveDays,
+		&i.BaseUrl,
+		&i.BaseUrlVerifiedAt,
+		&i.BaseUrlCheckedAt,
+		&i.BaseUrlLastError,
+		&i.BaseUrlFailures,
+		&i.BaseUrlUpdatedBy,
+		&i.BaseUrlUpdatedAt,
+	)
+	return i, err
 }
 
 const setGroupLogo = `-- name: SetGroupLogo :exec
@@ -316,6 +459,40 @@ func (q *Queries) UpdateEnabledChannels(ctx context.Context, arg UpdateEnabledCh
 	return err
 }
 
+const updateGroupBaseURLVerification = `-- name: UpdateGroupBaseURLVerification :execrows
+UPDATE group_settings SET
+    base_url_verified_at = $1,
+    base_url_checked_at = $2,
+    base_url_last_error = $3,
+    base_url_failures = $4,
+    updated_at = now()
+WHERE group_id = $5 AND base_url = $6
+`
+
+type UpdateGroupBaseURLVerificationParams struct {
+	BaseUrlVerifiedAt pgtype.Timestamptz `json:"base_url_verified_at"`
+	BaseUrlCheckedAt  pgtype.Timestamptz `json:"base_url_checked_at"`
+	BaseUrlLastError  string             `json:"base_url_last_error"`
+	BaseUrlFailures   int32              `json:"base_url_failures"`
+	GroupID           string             `json:"group_id"`
+	BaseUrl           string             `json:"base_url"`
+}
+
+func (q *Queries) UpdateGroupBaseURLVerification(ctx context.Context, arg UpdateGroupBaseURLVerificationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateGroupBaseURLVerification,
+		arg.BaseUrlVerifiedAt,
+		arg.BaseUrlCheckedAt,
+		arg.BaseUrlLastError,
+		arg.BaseUrlFailures,
+		arg.GroupID,
+		arg.BaseUrl,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateSmtpSettings = `-- name: UpdateSmtpSettings :one
 UPDATE group_settings SET
     notification_email_from = $1,
@@ -325,7 +502,7 @@ UPDATE group_settings SET
     smtp_user = $5,
     updated_at = now()
 WHERE group_id = $6
-RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, base_url_updated_by, base_url_updated_at
 `
 
 type UpdateSmtpSettingsParams struct {
@@ -378,6 +555,13 @@ func (q *Queries) UpdateSmtpSettings(ctx context.Context, arg UpdateSmtpSettings
 		&i.LogoSquareFileID,
 		&i.DraftArchiveDays,
 		&i.RejectedArchiveDays,
+		&i.BaseUrl,
+		&i.BaseUrlVerifiedAt,
+		&i.BaseUrlCheckedAt,
+		&i.BaseUrlLastError,
+		&i.BaseUrlFailures,
+		&i.BaseUrlUpdatedBy,
+		&i.BaseUrlUpdatedAt,
 	)
 	return i, err
 }
@@ -415,7 +599,7 @@ ON CONFLICT (group_id) DO UPDATE SET
     draft_archive_days = $16,
     rejected_archive_days = $17,
     updated_at = now()
-RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, base_url_updated_by, base_url_updated_at
 `
 
 type UpsertGroupSettingsParams struct {
@@ -490,6 +674,13 @@ func (q *Queries) UpsertGroupSettings(ctx context.Context, arg UpsertGroupSettin
 		&i.LogoSquareFileID,
 		&i.DraftArchiveDays,
 		&i.RejectedArchiveDays,
+		&i.BaseUrl,
+		&i.BaseUrlVerifiedAt,
+		&i.BaseUrlCheckedAt,
+		&i.BaseUrlLastError,
+		&i.BaseUrlFailures,
+		&i.BaseUrlUpdatedBy,
+		&i.BaseUrlUpdatedAt,
 	)
 	return i, err
 }

@@ -170,6 +170,13 @@ type GroupSetting struct {
 	LogoSquareFileID                 pgtype.UUID        `json:"logo_square_file_id"`
 	DraftArchiveDays                 int32              `json:"draft_archive_days"`
 	RejectedArchiveDays              int32              `json:"rejected_archive_days"`
+	BaseUrl                          string             `json:"base_url"`
+	BaseUrlVerifiedAt                pgtype.Timestamptz `json:"base_url_verified_at"`
+	BaseUrlCheckedAt                 pgtype.Timestamptz `json:"base_url_checked_at"`
+	BaseUrlLastError                 string             `json:"base_url_last_error"`
+	BaseUrlFailures                  int32              `json:"base_url_failures"`
+	BaseUrlUpdatedBy                 string             `json:"base_url_updated_by"`
+	BaseUrlUpdatedAt                 pgtype.Timestamptz `json:"base_url_updated_at"`
 }
 
 type IssueArticle struct {

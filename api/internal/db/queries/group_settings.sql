@@ -109,6 +109,45 @@ WHERE group_id = @group_id;
 UPDATE group_settings SET enabled_channels = @enabled_channels, updated_at = now()
 WHERE group_id = @group_id;
 
+-- name: SetGroupBaseURL :one
+UPDATE group_settings SET
+    base_url = @base_url,
+    base_url_verified_at = NULL,
+    base_url_checked_at = NULL,
+    base_url_last_error = '',
+    base_url_failures = 0,
+    base_url_updated_by = @updated_by,
+    base_url_updated_at = now(),
+    updated_at = now()
+WHERE group_id = @group_id
+RETURNING *;
+
+-- name: ClearGroupBaseURL :execrows
+UPDATE group_settings SET
+    base_url = '',
+    base_url_verified_at = NULL,
+    base_url_checked_at = NULL,
+    base_url_last_error = '',
+    base_url_failures = 0,
+    base_url_updated_by = @updated_by,
+    base_url_updated_at = now(),
+    updated_at = now()
+WHERE group_id = @group_id;
+
+-- name: UpdateGroupBaseURLVerification :execrows
+UPDATE group_settings SET
+    base_url_verified_at = @base_url_verified_at,
+    base_url_checked_at = @base_url_checked_at,
+    base_url_last_error = @base_url_last_error,
+    base_url_failures = @base_url_failures,
+    updated_at = now()
+WHERE group_id = @group_id AND base_url = @base_url;
+
+-- name: ListGroupsWithBaseURL :many
+SELECT group_id, base_url, base_url_verified_at, base_url_failures
+FROM group_settings
+WHERE base_url <> '';
+
 -- name: ClearAllGchatSpacesForGroup :exec
 UPDATE teams SET gchat_space_id = NULL
 WHERE group_id = @group_id;
