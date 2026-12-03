@@ -104,6 +104,10 @@ case "$MODE" in
     ;;
 esac
 
+# Stable identity for this deployment. Custom-domain verification uses it to
+# distinguish this instance from a parking page or another copy of the app.
+INSTANCE_ID="${OLD_VALUES[INSTANCE_ID]:-$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | xxd -p)}"
+
 # --local: override for testing on dev machine
 if [[ "$LOCAL" == true && "$MODE" != "dev" ]]; then
   POSTGRES_PASSWORD="utrustning"
@@ -153,6 +157,10 @@ WEB_PORT=3000
 JWKS_URL=https://dev.id.scouterna.se/realms/scoutnet/protocol/openid-connect/certs
 DEMO_URL=$DEMO_URL
 PROD_URL=$PROD_URL
+
+# ── Instance identity ─────────────────────────────────────
+# Stable across restarts; used by custom-domain verification.
+INSTANCE_ID=$INSTANCE_ID
 
 # ── Auth (OIDC via ScoutID/Keycloak) ─────────────────────
 AUTH_SECRET=$AUTH_SECRET

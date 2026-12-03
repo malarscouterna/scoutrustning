@@ -2,7 +2,7 @@
 
 Base URL: `/api/v1`
 
-All endpoints under `/api/v1` require authentication. In dev mode, use the `X-Dev-Role-Override` header with a persona from `dev-personas.json`.
+All endpoints under `/api/v1` require authentication, except `/api/health` and `/api/v1/public/*` (group logos). In dev mode, use the `X-Dev-Role-Override` header with a persona from `dev-personas.json`.
 
 Endpoints marked 🔒 require `manager` access level.
 
@@ -15,8 +15,11 @@ No auth required.
 
 **Response** `200`
 ```json
-{"status": "ok"}
+{"status": "ok", "instance_id": "e38e1ac48edcd26f2d05bfcfe1cdbb5a"}
 ```
+
+`instance_id` identifies this deployment and is the marker custom-domain
+verification checks. It is omitted when `INSTANCE_ID` is not configured.
 
 ---
 
@@ -1273,7 +1276,12 @@ Returns group settings. SMTP key is returned masked.
   "image_upload_role": "book",
   "default_language": "sv",
   "notification_channels": ["email"],
-  "admin_email": "admin@example.com"
+  "admin_email": "admin@example.com",
+  "base_url": "https://utrustning.example.se",
+  "base_url_status": "active",
+  "base_url_effective": "https://utrustning.example.se",
+  "base_url_checked_at": "2026-12-03T10:00:00Z",
+  "base_url_last_error": ""
 }
 ```
 `notification_channels`: ordered list of active channel identifiers for this group. Currently always `["email"]`. Used by the frontend to determine which columns to render in the notification prefs table.
@@ -1281,6 +1289,16 @@ Returns group settings. SMTP key is returned masked.
 `admin_email`: the deployment's platform/system contact (`ADMIN_EMAIL`), not a
 group-level setting. Shown to managers as their escalation contact; empty string
 when unset. Never returned to regular members.
+
+`base_url` and its companion fields are read-only here. They describe the
+organisation's optional custom notification domain: `base_url_status` is
+`unset`, `pending`, `active` or `failing`; `base_url_effective` is the origin
+notification links currently use (the custom URL when active, otherwise
+`APP_BASE_URL`); `base_url_checked_at` is the last verification attempt (null
+when never checked) and `base_url_last_error` is empty on success. The URL is
+set by platform admins via `set-group-base-url` or `init-group --base-url`, not
+through `PUT /group-settings`. See
+[`docs/implementation/custom-domains.md`](implementation/custom-domains.md).
 
 ### 🔒 `PUT /api/v1/group-settings`
 ```json
@@ -1297,6 +1315,10 @@ when unset. Never returned to regular members.
 }
 ```
 `smtp_key`: `null` = keep existing, `""` = clear, non-empty = encrypt and store.
+
+`base_url` is intentionally not accepted here. Custom notification domains are
+managed by platform admins through the CLI/token API so DNS and Keycloak setup
+stay under operator control; group managers only read the status.
 
 **Response** `200` | `400` | `403`
 

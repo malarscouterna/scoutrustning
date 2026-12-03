@@ -38,6 +38,21 @@ check() {
   fi
 }
 
+# Check that a URL returns one of the allowed HTTP codes
+check_one_of() {
+  local label="$1" url="$2" cookie="$3" allowed="$4"
+  local code
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$url" -H "$cookie" --max-time 10 2>/dev/null)
+  for want in $allowed; do
+    if [ "$code" = "$want" ]; then
+      PASS=$((PASS + 1))
+      return
+    fi
+  done
+  FAIL=$((FAIL + 1))
+  FAILURES="${FAILURES}\n  FAIL: ${label} - expected one of [${allowed}], got ${code}"
+}
+
 # Check that a page body does NOT contain a string
 check_not_contains() {
   local label="$1" url="$2" cookie="$3" forbidden="$4"
@@ -48,6 +63,19 @@ check_not_contains() {
     FAILURES="${FAILURES}\n  FAIL: ${label} - page contains '${forbidden}'"
   else
     PASS=$((PASS + 1))
+  fi
+}
+
+# Check that a URL body contains a string
+check_contains() {
+  local label="$1" url="$2" needle="$3"
+  local body
+  body=$(curl -s "$url" --max-time 10 2>/dev/null)
+  if echo "$body" | grep -q "$needle"; then
+    PASS=$((PASS + 1))
+  else
+    FAIL=$((FAIL + 1))
+    FAILURES="${FAILURES}\n  FAIL: ${label} - body does not contain '${needle}'"
   fi
 }
 
@@ -71,6 +99,13 @@ ISSUE_ID=$(curl -s "$API/api/v1/issues" -H "X-Dev-Role-Override: manager-equipme
 
 echo "Using booking_id=${BOOKING_ID:-<none>}, article_id=${ARTICLE_ID:-<none>}, issue_id=${ISSUE_ID:-<none>}"
 echo ""
+
+# Public API paths must reach the Go API without a session in every mode.
+echo "Testing public API through the web origin..."
+check "Health (public)" "$WEB/api/health" "" 200
+check_contains "Health status" "$WEB/api/health" '"status":"ok"'
+check_contains "Health instance marker" "$WEB/api/health" '"instance_id"'
+check_one_of "Public logo (public)" "$WEB/api/v1/public/groups/766/logo" "" "200 404"
 
 if [ "$DEMO_MODE" = "true" ]; then
   # ============================================================

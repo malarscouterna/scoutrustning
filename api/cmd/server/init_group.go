@@ -18,6 +18,7 @@ import (
 
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
+	"github.com/malarscouterna/scoutrustning/api/internal/domains"
 )
 
 func runInitGroup(args []string) {
@@ -29,6 +30,7 @@ func runInitGroup(args []string) {
 	roleKey := fs.String("role-key", "", "Scoutnet role key granting manager access, e.g. it_manager (required)")
 	teamName := fs.String("team-name", "", "Name for the manager team (optional; defaults to role key)")
 	contactEmail := fs.String("contact-email", "", "Shared contact email for the manager team, e.g. a group mailbox (optional)")
+	baseURL := fs.String("base-url", "", "Optional custom notification base URL (stored pending until verified)")
 	seedLocations := fs.Bool("seed-locations", false, "Create default locations for Mälarscouterna")
 	fs.Parse(args)
 
@@ -144,6 +146,17 @@ func runInitGroup(args []string) {
 			os.Exit(1)
 		}
 		fmt.Printf("Set manager team contact email: %s\n", *contactEmail)
+	}
+
+	// 4c. Store an optional custom notification base URL. It is pending until
+	// the verifier confirms the domain serves this instance.
+	if *baseURL != "" {
+		cfg, err := domains.Set(ctx, q, tenantID, *baseURL, "cli:init-group")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to set custom base URL: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Set custom base URL: %s (status: %s)\n", cfg.BaseURL, cfg.Status())
 	}
 
 	// 5. Create claim mapping (idempotent via ON CONFLICT DO NOTHING)

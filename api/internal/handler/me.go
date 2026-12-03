@@ -11,6 +11,7 @@ import (
 
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
+	"github.com/malarscouterna/scoutrustning/api/internal/domains"
 	"github.com/malarscouterna/scoutrustning/api/internal/i18n"
 	"github.com/malarscouterna/scoutrustning/api/internal/notifications"
 )
@@ -179,6 +180,7 @@ func (h *MeHandler) PostTestEmail(w http.ResponseWriter, r *http.Request) {
 	if baseURL == "" {
 		baseURL = "http://localhost:5173"
 	}
+	baseURL = domains.Effective(r.Context(), h.Q, claims.GroupID, baseURL)
 	group, _ := h.Q.GetGroup(r.Context(), claims.GroupID)
 	logoURL := notifications.GroupLogoURL(r.Context(), h.Q, claims.GroupID, baseURL)
 	htmlBody, textBody := notifications.RenderTestEmail(lang, claims.Name, group.Name, logoURL, baseURL)
@@ -256,6 +258,7 @@ func (h *MeHandler) PutNotificationEmail(w http.ResponseWriter, r *http.Request)
 		if baseURL == "" {
 			baseURL = "http://localhost:5173"
 		}
+		baseURL = domains.Effective(r.Context(), h.Q, claims.GroupID, baseURL)
 		group, _ := h.Q.GetGroup(r.Context(), claims.GroupID)
 		logoURL := notifications.GroupLogoURL(r.Context(), h.Q, claims.GroupID, baseURL)
 		htmlBody, textBody := notifications.RenderTestEmail(lang, claims.Name, group.Name, logoURL, baseURL)

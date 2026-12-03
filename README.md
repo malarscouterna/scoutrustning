@@ -149,6 +149,11 @@ docker compose pull && docker compose up -d
 
 Migrations run automatically on startup.
 
+Upgrading an existing installation: pull the new images, re-run
+`./gen-env.sh <mode>` so new variables such as `INSTANCE_ID` are added, then
+`docker compose up -d`. Without `INSTANCE_ID`, custom-domain and primary-domain
+monitoring stay disabled.
+
 ### Bootstrapping an organisation
 
 Every organisation (scoutkår, distrikt, etc.) that should have access needs to be bootstrapped with `init-group` (alias `init-org`). This creates the tenant record, default settings, and a manager team mapped to a Scoutnet role. The command is idempotent — safe to re-run to add more manager teams.
@@ -201,6 +206,16 @@ Register each domain's callback URL in Keycloak as a valid redirect URI:
 - `https://scoutrustning.se/auth/callback/keycloak`
 
 Caddy handles TLS for both domains automatically.
+
+Each organisation can also have one optional custom domain used as the base for
+notification links. Store it with `set-group-base-url`; it stays pending until a
+periodic check confirms the domain serves this instance, then notifications use
+it instead of `APP_BASE_URL`. A previously active custom domain, or the primary
+`APP_BASE_URL`, failing its daily check sends an admin alert through the system
+SMTP fallback. See
+[docs/implementation/custom-domains.md](docs/implementation/custom-domains.md)
+for the full checklist (DNS, reverse proxy, Keycloak redirect URI, activation,
+alerts and rollback).
 
 For full deployment details, security model, and reverse proxy setup see the [Deployment section in specifications](docs/implementation/SPEC.md) or `docker-compose.yml` and `gen-env.sh`.
 

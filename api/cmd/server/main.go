@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
+	"github.com/malarscouterna/scoutrustning/api/internal/domains"
 	"github.com/malarscouterna/scoutrustning/api/internal/handler"
 	"github.com/malarscouterna/scoutrustning/api/internal/images"
 	"github.com/malarscouterna/scoutrustning/api/internal/linkcheck"
@@ -31,6 +33,10 @@ func main() {
 	// Subcommand dispatch
 	if len(os.Args) > 1 && (os.Args[1] == "init-group" || os.Args[1] == "init-org") {
 		runInitGroup(os.Args[2:])
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "set-group-base-url" {
+		runSetGroupBaseURL(os.Args[2:])
 		return
 	}
 
@@ -73,9 +79,18 @@ func main() {
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 
+	// Public reachability marker. instance_id lets a custom-domain verifier
+	// confirm that a hostname actually serves this deployment rather than a
+	// parking page or a different copy of the app.
+	instanceID := getenv("INSTANCE_ID", "")
+	adminTo := getenv("ADMIN_EMAIL", "")
 	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"status":"ok"}`))
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(struct {
+			Status     string `json:"status"`
+			InstanceID string `json:"instance_id,omitempty"`
+		}{Status: "ok", InstanceID: instanceID})
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
@@ -113,7 +128,7 @@ func main() {
 
 		bookings := &handler.BookingHandler{Q: queries, Pool: pool, Perms: permCache, Notifier: eventNotifier, GChatNotifier: eventGChatNotifier, BaseURL: appBaseURL}
 		teams := &handler.TeamHandler{Q: queries, DemoMode: demoMode}
-		groupSettings := &handler.GroupSettingsHandler{Q: queries, Pool: pool, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs, Links: linkChecker, AdminTo: getenv("ADMIN_EMAIL", "")}
+		groupSettings := &handler.GroupSettingsHandler{Q: queries, Pool: pool, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs, Links: linkChecker, AdminTo: adminTo}
 		issueHandler := &handler.IssueHandler{Q: queries, Perms: permCache, Notifier: eventNotifier, GChatNotifier: eventGChatNotifier, BaseURL: appBaseURL}
 		imageHandler := &images.Handler{Q: queries, ImageDir: imageDir}
 		userHandler := &handler.UserHandler{Q: queries, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs}
@@ -153,7 +168,7 @@ func main() {
 		}))
 		joinHandler := &handler.JoinHandler{
 			Notifier: &notifications.SMTPNotifier{Q: queries},
-			AdminTo:  getenv("ADMIN_EMAIL", ""),
+			AdminTo:  adminTo,
 		}
 		r.Mount("/", joinHandler.Routes())
 	})
@@ -247,6 +262,67 @@ func main() {
 			}
 		}
 	}()
+
+	// Background: verify per-group custom domains and, outside dev/demo, the
+	// primary APP_BASE_URL. Never runs in demo mode and is skipped when the
+	// instance identity is not configured, because the marker cannot prove
+	// which deployment answered.
+	if !demoMode {
+		if instanceID == "" {
+			slog.Warn("custom domain verifier disabled: INSTANCE_ID is not set")
+		} else {
+			interval := 24 * time.Hour
+			if devMode {
+				interval = 10 * time.Minute
+			}
+
+			var alertFn domains.AlertFunc
+			if adminTo == "" {
+				slog.Warn("domain alerting disabled: ADMIN_EMAIL is not set")
+			} else {
+				alertNotifier := &notifications.SMTPNotifier{Q: queries}
+				alertFn = func(ctx context.Context, a domains.Alert) error {
+					scope := "Primary domain (APP_BASE_URL)"
+					checkCmd := ""
+					if !a.Primary {
+						scope = fmt.Sprintf("Organisation %s", a.GroupID)
+						if a.GroupName != "" {
+							scope = fmt.Sprintf("%s (%s)", a.GroupName, a.GroupID)
+						}
+						if a.OrgType != "" && a.OrgID != "" {
+							binary := "/bin/server"
+							if devMode {
+								binary = "./tmp/server"
+							}
+							checkCmd = fmt.Sprintf(
+								"docker compose exec api %s set-group-base-url --org-type=%s --org-id=%s --check",
+								binary, a.OrgType, a.OrgID,
+							)
+						}
+					}
+
+					htmlBody, textBody := notifications.RenderDomainAlertEmail(notifications.DomainAlertEmailData{
+						BaseURL:        a.BaseURL,
+						Scope:          scope,
+						Status:         a.Status,
+						Error:          a.Error,
+						CheckedAt:      a.CheckedAt,
+						LastVerifiedAt: a.LastVerifiedAt,
+						CheckCommand:   checkCmd,
+						Primary:        a.Primary,
+					})
+					return alertNotifier.Send(ctx, notifications.Message{
+						To:       adminTo,
+						Subject:  notifications.DomainAlertSubject(a.BaseURL),
+						Body:     htmlBody,
+						TextBody: textBody,
+					})
+				}
+			}
+
+			domains.StartVerifier(ctx, queries, baseURL, instanceID, !devMode, interval, alertFn)
+		}
+	}
 
 	go func() {
 		slog.Info("starting server", "addr", addr, "dev_mode", devMode, "demo_mode", demoMode)

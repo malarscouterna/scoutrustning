@@ -489,6 +489,12 @@ Under **Profil → Kårinställningar → Aviseringar** väljer du om kåren ska
 
 Knappen **Skicka testnotis** skickar ett testmeddelande till din notise-postadress så att du kan kontrollera att konfigurationen fungerar.
 
+### Egen domän för notiser
+
+*(Visas för utrustningsansvarig; hanteras av plattformsadministratören)*
+
+Om kåren har en egen domän som pekar mot samma installation kan notisernas länkar använda den i stället för systemets standardadress. Under **Profil → Kårinställningar → Egen domän** ser du vilken adress som används och om den är verifierad. Det går inte att ändra adressen där - kontakta plattformsadministratören. Tills domänen är verifierad, eller om kontrollen misslyckas, används standardadressen.
+
 ### Google Chat
 
 *(Kräver utrustningsansvarig och Google Workspace)*

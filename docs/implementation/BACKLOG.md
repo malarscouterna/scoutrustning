@@ -272,3 +272,9 @@ These must be resolved before the `feat/notifications` branch can merge.
 **Push notifications** — Requires service worker registration, push subscription storage per user/device, and a Web Push API sender. Channel taxonomy already documented in Phase 3.6 to keep the data model extensible.
 
 **Email MJML logo cleanup** — The logo `<img>` is currently injected into a `<mj-text>` wrapper. A future pass should use a proper `<mj-image>` section with a conditional raw block for the text fallback.
+
+## Custom domains - deferred items
+
+**Token-authenticated self-service API** - Group admins should eventually set their own custom domain through an external API using scoped tokens, instead of the platform admin running `set-group-base-url`. The `api/internal/domains` service already exposes `Set`, `Clear`, `Get` and `VerifyGroup` with an `actor` argument, and `base_url_updated_by` records the caller. Remaining work: token issuance/scopes, ownership proof (DNS TXT or HTTP token), rate limiting, and audit surfacing. See [custom-domains.md](custom-domains.md).
+
+**Caddy on-demand TLS ask endpoint** - A deployment using Caddy `on_demand_tls` could authorise certificate issuance by consulting `group_settings.base_url`. No endpoint exists yet; current deployments add custom hosts to the Caddy site block explicitly. Would remove the manual proxy step from the custom-domain checklist.

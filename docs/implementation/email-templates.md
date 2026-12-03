@@ -310,7 +310,12 @@ This is readable and correct across all email clients. It mirrors the HTML conte
 - Set in `gen-env.sh` for demo/prod with a `CHANGEME` placeholder
 - Read in `main.go`, passed to `BookingHandler.BaseURL`, `IssueHandler.BaseURL`, and `MeHandler.BaseURL`
 
-**Future**: allow groups to configure their own base URL (e.g. a custom domain pointing to the same instance). When implemented, add `base_url text DEFAULT ''` to `group_settings`. Send functions resolve: group `base_url` → `APP_BASE_URL` fallback. `Message.GroupID` is already available at send time, so the lookup is straightforward. No `Notifier` interface changes needed.
+**Implemented**: groups can have their own base URL (see
+[custom-domains.md](custom-domains.md)). `group_settings.base_url` is resolved
+per send: an active custom domain is used, otherwise `APP_BASE_URL` is the
+fallback. `fetchBookingEmailData` and `fetchIssueEmailData` resolve the base URL
+from the booking/issue `group_id`, so `Message.GroupID` needs no interface
+change. Pending, failing and cleared domains all fall back automatically.
 
 ## i18n keys to add
 

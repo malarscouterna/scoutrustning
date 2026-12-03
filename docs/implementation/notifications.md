@@ -569,7 +569,16 @@ Full design in `docs/implementation/email-templates.md`.
 
 **Visual design**: branded header (blue-700), event banner (color-coded per event tone — orange/green/red/blue), booking card showing dates + team + status badge + full item list, CTA button (color follows event tone), plain footer with unsubscribe link. Mirrors `BookingCard` and `IssueCard` color maps from `styles.ts`.
 
-**New env var**: `APP_BASE_URL` (default `http://localhost:5173` in dev) — used for booking/issue links and unsubscribe URL. Set in `gen-env.sh` and `docker-compose.yml`.
+**New env var**: `APP_BASE_URL` (default `http://localhost:5173` in dev) - used
+for booking/issue links and unsubscribe URL. Set in `gen-env.sh` and
+`docker-compose.yml`.
+
+**Per-group override**: an organisation may have a verified custom domain in
+`group_settings.base_url`. Notification rendering resolves it per group and
+falls back to `APP_BASE_URL` while the domain is pending, failing or unset. A
+previously active domain or the primary `APP_BASE_URL` failing sends an admin
+alert through the system SMTP fallback (`ADMIN_EMAIL`), at most once per day per
+URL. See [custom-domains.md](custom-domains.md).
 
 **Still remaining**:
 - Visual review via Mailpit (`http://localhost:8025`)

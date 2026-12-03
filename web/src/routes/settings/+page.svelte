@@ -2464,6 +2464,49 @@
 				</div>
 			</section>
 
+			<!-- Custom notification domain -->
+			<section class="mb-6 border rounded-lg p-4">
+				<h3 class="font-medium mb-2">{m.page_profile_domain_heading()}</h3>
+				<p class="text-sm text-neutral-600 mb-3">{m.page_profile_domain_help()}</p>
+				{#if !groupSettings?.base_url_status || groupSettings.base_url_status === 'unset'}
+					<p class="text-sm text-neutral-500 break-all">
+						{#if groupSettings?.base_url_effective}
+							{m.page_profile_domain_none({ url: groupSettings.base_url_effective })}
+						{:else}
+							{m.page_profile_domain_none_unset()}
+						{/if}
+					</p>
+				{:else}
+					<div class="space-y-2">
+						<div class="flex flex-wrap items-center gap-2">
+							<span class="text-sm font-mono break-all">{groupSettings.base_url}</span>
+							{#if groupSettings.base_url_status === 'pending'}
+								<span class="text-xs font-medium px-2 py-0.5 rounded bg-amber-100 text-amber-800">{m.page_profile_domain_status_pending()}</span>
+							{:else if groupSettings.base_url_status === 'active'}
+								<span class="text-xs font-medium px-2 py-0.5 rounded bg-green-100 text-green-800">{m.page_profile_domain_status_active()}</span>
+							{:else if groupSettings.base_url_status === 'failing'}
+								<span class="text-xs font-medium px-2 py-0.5 rounded bg-red-100 text-red-800">{m.page_profile_domain_status_failing()}</span>
+							{/if}
+						</div>
+						{#if groupSettings.base_url_effective !== groupSettings.base_url || groupSettings.base_url_status !== 'active'}
+							<p class="text-sm text-neutral-600 break-all">
+								{m.page_profile_domain_effective({ url: groupSettings.base_url_effective })}
+							</p>
+						{/if}
+						{#if groupSettings.base_url_checked_at}
+							<p class="text-sm text-neutral-500">
+								{m.page_profile_domain_last_checked({ time: new Date(groupSettings.base_url_checked_at).toLocaleString() })}
+							</p>
+						{/if}
+						{#if groupSettings.base_url_last_error}
+							<p class="text-sm text-red-600 break-all">
+								{m.page_profile_domain_last_error({ error: groupSettings.base_url_last_error })}
+							</p>
+						{/if}
+					</div>
+				{/if}
+			</section>
+
 			<!-- Google Chat integration -->
 			<section class="mb-6 border rounded-lg p-4">
 				<h3 class="font-medium mb-3">{m.page_profile_gchat_heading()}</h3>

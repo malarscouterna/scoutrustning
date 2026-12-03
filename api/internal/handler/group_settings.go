@@ -16,6 +16,7 @@ import (
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/crypto"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
+	"github.com/malarscouterna/scoutrustning/api/internal/domains"
 	"github.com/malarscouterna/scoutrustning/api/internal/linkcheck"
 	"github.com/malarscouterna/scoutrustning/api/internal/notifications"
 )
@@ -86,6 +87,14 @@ type groupSettingsResponse struct {
 	LogoSquareURL         string   `json:"logo_square_url"` // empty string when no square logo uploaded
 	AdminEmail            string   `json:"admin_email"`     // platform/system contact, never group-level
 	DemoMode              bool     `json:"demo_mode"`
+
+	// Custom notification domain. Managed by platform admins via CLI/token API;
+	// group managers only see the state. Empty base_url means "use APP_BASE_URL".
+	BaseURL          string     `json:"base_url"`
+	BaseURLStatus    string     `json:"base_url_status"` // unset | pending | active | failing
+	BaseURLEffective string     `json:"base_url_effective"`
+	BaseURLCheckedAt *time.Time `json:"base_url_checked_at"`
+	BaseURLLastError string     `json:"base_url_last_error"`
 }
 
 func (h *GroupSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +122,8 @@ func (h *GroupSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 			SystemSmtpFrom:       os.Getenv("SMTP_DEFAULT_FROM"),
 			AdminEmail:           h.AdminTo,
 			DemoMode:             h.DemoMode,
+			BaseURLStatus:        "unset",
+			BaseURLEffective:     canonicalBaseURL(),
 		})
 		return
 	}
@@ -566,7 +577,15 @@ func (h *GroupSettingsHandler) ListGChatSpaces(w http.ResponseWriter, r *http.Re
 	WriteJSON(w, http.StatusOK, spaces)
 }
 
+func canonicalBaseURL() string {
+	if v := os.Getenv("APP_BASE_URL"); v != "" {
+		return v
+	}
+	return "http://localhost:5173"
+}
+
 func settingsToResponse(s db.GroupSetting) groupSettingsResponse {
+	cfg := domains.FromGroupSetting(s)
 	resp := groupSettingsResponse{
 		NotificationEmailFrom: s.NotificationEmailFrom,
 		SmtpHost:              s.SmtpHost,
@@ -592,6 +611,14 @@ func settingsToResponse(s db.GroupSetting) groupSettingsResponse {
 		DraftArchiveDays:      s.DraftArchiveDays,
 		RejectedArchiveDays:   s.RejectedArchiveDays,
 		NotificationChannels:  s.EnabledChannels,
+		BaseURL:               cfg.BaseURL,
+		BaseURLStatus:         cfg.Status(),
+		BaseURLEffective:      cfg.Effective(canonicalBaseURL()),
+		BaseURLLastError:      cfg.LastError,
+	}
+	if cfg.CheckedAt.Valid {
+		checkedAt := cfg.CheckedAt.Time
+		resp.BaseURLCheckedAt = &checkedAt
 	}
 	if s.LogoFileID.Valid {
 		resp.LogoURL = "/api/v1/public/groups/" + s.GroupID + "/logo?v=" + formatUUID(s.LogoFileID)

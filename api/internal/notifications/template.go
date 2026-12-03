@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
+	"github.com/malarscouterna/scoutrustning/api/internal/domains"
 	"github.com/malarscouterna/scoutrustning/api/internal/i18n"
 )
 
@@ -272,6 +273,14 @@ func RenderTestEmail(lang, recipientName, groupName, logoURL, baseURL string) (h
 func fetchBookingEmailData(ctx context.Context, q *db.Queries, b db.Booking, event, lang, recipientName, baseURL string) BookingEmailData {
 	group, _ := q.GetGroup(ctx, b.GroupID)
 
+	// Per-group custom domain when verified and active; baseURL is the
+	// deployment-wide APP_BASE_URL fallback.
+	effectiveBaseURL := baseURL
+	settings, settingsErr := q.GetGroupSettings(ctx, b.GroupID)
+	if settingsErr == nil {
+		effectiveBaseURL = domains.FromGroupSetting(settings).Effective(baseURL)
+	}
+
 	var teamName string
 	if b.UsedByTeamID.Valid {
 		if t, err := q.GetTeam(ctx, db.GetTeamParams{ID: b.UsedByTeamID, GroupID: b.GroupID}); err == nil {
@@ -287,12 +296,10 @@ func fetchBookingEmailData(ctx context.Context, q *db.Queries, b db.Booking, eve
 	// is already the fresh rejected-status timestamp by the time this runs (Reject sets it
 	// before calling SendBookingRejected), so the deadline is exact, not an approximation.
 	var archiveDeadline pgtype.Timestamptz
-	if event == EventBookingRejected {
-		if gs, err := q.GetGroupSettings(ctx, b.GroupID); err == nil && gs.RejectedArchiveDays > 0 {
-			archiveDeadline = pgtype.Timestamptz{
-				Time:  b.UpdatedAt.Time.AddDate(0, 0, int(gs.RejectedArchiveDays)),
-				Valid: true,
-			}
+	if event == EventBookingRejected && settingsErr == nil && settings.RejectedArchiveDays > 0 {
+		archiveDeadline = pgtype.Timestamptz{
+			Time:  b.UpdatedAt.Time.AddDate(0, 0, int(settings.RejectedArchiveDays)),
+			Valid: true,
 		}
 	}
 
@@ -301,8 +308,8 @@ func fetchBookingEmailData(ctx context.Context, q *db.Queries, b db.Booking, eve
 		Lang:            lang,
 		RecipientName:   recipientName,
 		GroupName:       group.Name,
-		LogoURL:         GroupLogoURL(ctx, q, b.GroupID, baseURL),
-		BaseURL:         baseURL,
+		LogoURL:         GroupLogoURL(ctx, q, b.GroupID, effectiveBaseURL),
+		BaseURL:         effectiveBaseURL,
 		BookingID:       b.ID,
 		StartDate:       b.StartDate,
 		EndDate:         b.EndDate,
@@ -318,6 +325,11 @@ func fetchBookingEmailData(ctx context.Context, q *db.Queries, b db.Booking, eve
 // fetchIssueEmailData loads group name, reporter name, and event history for an issue.
 func fetchIssueEmailData(ctx context.Context, q *db.Queries, issue db.IssueReport, event, lang, recipientName, baseURL string) IssueEmailData {
 	group, _ := q.GetGroup(ctx, issue.GroupID)
+
+	effectiveBaseURL := baseURL
+	if settings, err := q.GetGroupSettings(ctx, issue.GroupID); err == nil {
+		effectiveBaseURL = domains.FromGroupSetting(settings).Effective(baseURL)
+	}
 
 	var reporterName string
 	if u, err := q.GetUser(ctx, db.GetUserParams{ID: issue.ReporterID, GroupID: issue.GroupID}); err == nil {
@@ -337,8 +349,8 @@ func fetchIssueEmailData(ctx context.Context, q *db.Queries, issue db.IssueRepor
 		Lang:          lang,
 		RecipientName: recipientName,
 		GroupName:     group.Name,
-		LogoURL:       GroupLogoURL(ctx, q, issue.GroupID, baseURL),
-		BaseURL:       baseURL,
+		LogoURL:       GroupLogoURL(ctx, q, issue.GroupID, effectiveBaseURL),
+		BaseURL:       effectiveBaseURL,
 		IssueID:       issue.ID,
 		Title:         issue.Title,
 		Severity:      issue.Severity,
