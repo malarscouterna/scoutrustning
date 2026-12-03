@@ -409,18 +409,17 @@ func (q *Queries) ListArticleLinksForScopes(ctx context.Context, arg ListArticle
 const listBrokenArticleLinks = `-- name: ListBrokenArticleLinks :many
 SELECT al.id, al.group_id, al.scope_key, al.label, al.url, al.visibility, al.created_by, al.created_at, al.updated_at, al.last_checked_at, al.last_status, al.last_http_status, al.last_error, al.failure_kind, al.acknowledged_kind, al.acknowledged_at, al.acknowledged_by,
     (al.acknowledged_kind <> '' AND al.acknowledged_kind = al.failure_kind) AS acknowledged,
-    COALESCE(
-        (
-            SELECT COALESCE(NULLIF(a.commercial_name, ''), a.common_name)
-            FROM articles a
-            WHERE a.group_id = al.group_id
-                AND COALESCE(NULLIF(a.commercial_name, ''), a.common_name) = al.scope_key
-            ORDER BY a.created_at
-            LIMIT 1
-        ),
-        al.scope_key
-    )::text AS article_name
+    a.id AS article_id,
+    COALESCE(COALESCE(NULLIF(a.commercial_name, ''), a.common_name), al.scope_key)::text AS article_name
 FROM article_links al
+LEFT JOIN LATERAL (
+    SELECT a.id, a.commercial_name, a.common_name
+    FROM articles a
+    WHERE a.group_id = al.group_id
+        AND COALESCE(NULLIF(a.commercial_name, ''), a.common_name) = al.scope_key
+    ORDER BY a.created_at
+    LIMIT 1
+) a ON true
 WHERE al.group_id = $1
     AND al.last_status = 'broken'
 ORDER BY acknowledged, al.last_checked_at DESC, al.label
@@ -445,11 +444,15 @@ type ListBrokenArticleLinksRow struct {
 	AcknowledgedAt   pgtype.Timestamptz `json:"acknowledged_at"`
 	AcknowledgedBy   string             `json:"acknowledged_by"`
 	Acknowledged     pgtype.Bool        `json:"acknowledged"`
+	ArticleID        pgtype.UUID        `json:"article_id"`
 	ArticleName      string             `json:"article_name"`
 }
 
 // All currently failing links, including acknowledged ones (flagged so the UI
-// can show them muted with an undo action).
+// can show them muted with an undo action). Each row carries a representative
+// article id for the link's product type (the oldest matching article) so the
+// UI can deep-link to an article - null when every copy has been removed but
+// the link row has not been cleaned up yet.
 func (q *Queries) ListBrokenArticleLinks(ctx context.Context, groupID string) ([]ListBrokenArticleLinksRow, error) {
 	rows, err := q.db.Query(ctx, listBrokenArticleLinks, groupID)
 	if err != nil {
@@ -478,6 +481,7 @@ func (q *Queries) ListBrokenArticleLinks(ctx context.Context, groupID string) ([
 			&i.AcknowledgedAt,
 			&i.AcknowledgedBy,
 			&i.Acknowledged,
+			&i.ArticleID,
 			&i.ArticleName,
 		); err != nil {
 			return nil, err

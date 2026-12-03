@@ -90,21 +90,23 @@ WHERE id = @id AND group_id = @group_id;
 
 -- name: ListBrokenArticleLinks :many
 -- All currently failing links, including acknowledged ones (flagged so the UI
--- can show them muted with an undo action).
+-- can show them muted with an undo action). Each row carries a representative
+-- article id for the link's product type (the oldest matching article) so the
+-- UI can deep-link to an article - null when every copy has been removed but
+-- the link row has not been cleaned up yet.
 SELECT al.*,
     (al.acknowledged_kind <> '' AND al.acknowledged_kind = al.failure_kind) AS acknowledged,
-    COALESCE(
-        (
-            SELECT COALESCE(NULLIF(a.commercial_name, ''), a.common_name)
-            FROM articles a
-            WHERE a.group_id = al.group_id
-                AND COALESCE(NULLIF(a.commercial_name, ''), a.common_name) = al.scope_key
-            ORDER BY a.created_at
-            LIMIT 1
-        ),
-        al.scope_key
-    )::text AS article_name
+    a.id AS article_id,
+    COALESCE(COALESCE(NULLIF(a.commercial_name, ''), a.common_name), al.scope_key)::text AS article_name
 FROM article_links al
+LEFT JOIN LATERAL (
+    SELECT a.id, a.commercial_name, a.common_name
+    FROM articles a
+    WHERE a.group_id = al.group_id
+        AND COALESCE(NULLIF(a.commercial_name, ''), a.common_name) = al.scope_key
+    ORDER BY a.created_at
+    LIMIT 1
+) a ON true
 WHERE al.group_id = @group_id
     AND al.last_status = 'broken'
 ORDER BY acknowledged, al.last_checked_at DESC, al.label;

@@ -300,6 +300,8 @@
 
 	function handleSharesChange(next: BookingShare[]) {
 		shareOverride = { bookingId: booking.id, shares: next };
+		// Share add/remove logs a shares_changed event; reload the thread so it shows.
+		eventsRefreshKey++;
 	}
 
 	// Ownership never changes: a share is an extra grant on top of the owner

@@ -16,7 +16,11 @@ export default defineConfig({
 			// paraglide_lang cookie (set server-side from the user's stored
 			// language preference), never from the URL.
 			strategy: ['cookie', 'baseLocale'],
-			cookieName: 'paraglide_lang'
+			cookieName: 'paraglide_lang',
+			// One module per locale instead of one per message key. The app has
+			// >1,000 keys; per-message modules make a dev full reload request
+			// ~1,000 separate modules. Production is bundled either way.
+			outputStructure: 'locale-modules'
 		}),
 		tailwindcss(),
 		sveltekit({ preprocess: vitePreprocess(), adapter: adapter() }),

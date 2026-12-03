@@ -452,6 +452,26 @@ func (q *Queries) DeleteBooking(ctx context.Context, arg DeleteBookingParams) er
 	return err
 }
 
+const deleteBookingEvent = `-- name: DeleteBookingEvent :execrows
+DELETE FROM booking_events
+WHERE id = $1 AND group_id = $2
+`
+
+type DeleteBookingEventParams struct {
+	ID      pgtype.UUID `json:"id"`
+	GroupID string      `json:"group_id"`
+}
+
+// Removes a merged event whose changes cancelled out (share added then removed
+// within the merge window), so the thread never shows an empty entry.
+func (q *Queries) DeleteBookingEvent(ctx context.Context, arg DeleteBookingEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBookingEvent, arg.ID, arg.GroupID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const findDelayedOrOverdueItems = `-- name: FindDelayedOrOverdueItems :many
 SELECT bi.id AS booking_item_id, bi.group_id, bi.article_id, bi.booking_id
 FROM booking_items bi

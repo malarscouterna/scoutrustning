@@ -110,6 +110,15 @@ Only allow pickup on or after the booking's start date. Browse/inventory should 
 
 The browse page still loads every non-archived article for the group (including descriptions and manager notes) and applies approval/availability filtering client-side. At the documented ~5,000-article upper bound this is fine, and it keeps filter toggles instant. If a group's inventory or payload grows much larger, consider server-side approval filtering, a lighter list response, and/or pagination.
 
+## Performance follow-ups (2026-12-03)
+
+Deferred while tightening the settings page and the contact/broken-link queries. None is urgent at the documented per-group bounds.
+
+- **Settings tabs are not lazy components.** `/settings` renders all three tabs from one large `+page.svelte` with `{#if tab === ...}`; only the data loads in parallel. Extracting each tab (and lazy-loading the manager-only tab) would ship and hydrate less code.
+- **Per-request user upsert.** `UpsertUserMiddleware` runs `UpsertUser` on every authenticated API request to refresh claims-derived fields. Most requests only need to read the user; consider writing only when the claims/name/picture/teams actually changed, or caching per token.
+- **CSV import preview runs two queries per row.** `ImportPreview` calls `FindArticleImportMatch` and `CountMatchedArticles` for every duplicate row. Batch by `(common_name, location)` or fold the count into the match query for large files.
+- **Image list correlated counts lack a `file_id` index.** `ListProductImagesByUploader` computes `own_group_count`/`other_group_count` with correlated subqueries on `product_images.file_id`, but there is no index on `file_id`. Add one if the uploads list grows.
+
 ## Seed script - date sprawl
 
 Backdate article events in the seed script for realistic history spread. No API changes needed.

@@ -27,11 +27,13 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Lämna tillbaka](#lämna-tillbaka)
   - [Försenade återlämningar](#försenade-återlämningar)
   - [Rapportera problem](#rapportera-problem)
+  - [Kontakta utrustningsansvariga](#kontakta-utrustningsansvariga)
 - [Del 2: För utrustningsansvariga](#del-2-för-utrustningsansvariga)
   - [Godkänna bokningar](#godkänna-bokningar)
   - [Hantera ärenden](#hantera-ärenden)
   - [Artikelstatus](#artikelstatus)
   - [Hantera bilder](#hantera-bilder)
+  - [Trasiga länkar](#trasiga-länkar)
   - [Exportera och importera artiklar (CSV)](#exportera-och-importera-artiklar-csv)
 - [Del 3: Notifieringar](#del-3-notifieringar)
   - [E-postadress för notiser](#e-postadress-för-notiser)
@@ -126,7 +128,7 @@ Om du ändrar datum och något av de exakta exemplaren inte är ledigt byter sys
 
 #### Kommentarer och händelser
 
-Kommentarstråden finns alltid på bokningssidan, även innan bokningen skickats in. Du kan skriva en kommentar medan du bygger bokningen, till exempel för att förklara något för utrustningsansvarig. I tråden visas också händelser automatiskt: inskickning, godkännande, nekande, avbokning, när föremål läggs till eller tas bort, automatisk arkivering och när systemet byter ut ett föremål. Allt visas i tidsordning.
+Kommentarstråden finns alltid på bokningssidan, även innan bokningen skickats in. Du kan skriva en kommentar medan du bygger bokningen, till exempel för att förklara något för utrustningsansvarig. I tråden visas också händelser automatiskt: inskickning, godkännande, nekande, avbokning, när föremål läggs till eller tas bort, när bokningen delas eller en delning tas bort, automatisk arkivering och när systemet byter ut ett föremål. Allt visas i tidsordning.
 
 #### Kopiera en bokning
 
@@ -146,7 +148,7 @@ En bokning tillhör en avdelning, roll eller person. Du kan dela den med andra a
 
 På bokningssidan finns raden **Delad med**. Ägaren, medlemmar i den bokade avdelningen eller rollen och utrustningsansvariga kan klicka **Dela** och välja:
 
-- **Person** - sök på namn och välj person.
+- **Person** - sök på namn och välj person. Endast personer som har loggat in kan sökas fram med namn.
 - **Avdelning eller roll** - välj en avdelning eller roll.
 - **Behörighet** - **Kan ändra** eller **Kan bara se**.
 
@@ -154,7 +156,7 @@ På bokningssidan finns raden **Delad med**. Ägaren, medlemmar i den bokade avd
 
 Godkännandereglerna följer alltid bokningens avdelning eller roll, inte den du delat med. Att få **Kan ändra** ger alltså inte högre behörighet än den du har själv, och påverkar inte om bokningen behöver godkännas.
 
-Delning är tyst - den du delar med får ingen notis. Du kan dela en bokning i vilket läge som helst, även efter att den lämnats tillbaka. Bokningar som delats med dig visas i din bokningslista som vilken bokning som helst, utan märke eller räknare, och det finns ingen mottagarnotis på bokningssidan.
+Den du delar med får ingen notis. Däremot loggas varje tillagd eller borttagen delning i bokningens kommentarstråd, så alla som kan se bokningen ser vad som ändrats och av vem. Du kan dela en bokning i vilket läge som helst, även efter att den lämnats tillbaka. Bokningar som delats med dig visas i din bokningslista som vilken bokning som helst, utan märke eller räknare, och det finns ingen mottagarnotis på bokningssidan.
 
 ### Profilkort för personer
 
@@ -254,6 +256,14 @@ Du kan också bifoga bilder när du kommenterar ett ärende.
 
 Utrustningsansvariga ser alla rapporterade problem under **Ärenden**.
 
+### Kontakta utrustningsansvariga
+
+Längst ner på sidan finns länken **Kontakta utrustningsansvariga**. Den öppnar en lista över kårens utrustningsansvariga, grupperad per avdelning eller roll. Varje team visar sin gemensamma adress (om kåren angett någon) och hur många medlemmar det har.
+
+- Tryck **Visa medlemmar** för att fälla ut personerna i teamet.
+- Tryck på en person för att öppna profilkortet med kontaktuppgifter och personens öppna bokningar.
+- Bara personer som har loggat in i systemet visas i listan.
+
 ---
 
 ## Del 2: För utrustningsansvariga
@@ -332,6 +342,21 @@ Som utrustningsansvarig kan du hantera bilder för alla artikelgrupper:
 - **Ta bort**: tar bort bilden från artikelgruppen. Filen raderas bara om ingen annan artikel refererar till den.
 
 Vem som får ladda upp bilder styrs av inställningen "Vem kan ladda upp bilder?" under Kårinställningar.
+
+Har artikeln inga bilder ännu visas en påminnelse om att bilder delas per produkt och plats - alla kopior av samma produkt på samma plats använder samma bilder. Ladda upp en ny bild eller välj en delad bild.
+
+### Trasiga länkar
+
+*(Kräver utrustningsansvarig)*
+
+Artiklar kan ha länkar till användarguider, reparationsmanualer och liknande. Systemet kontrollerar länkarna automatiskt varje dag och samlar trasiga länkar under **Kårinställningar → Trasiga länkar**.
+
+- Varje trasig länk visas som ett kort med artikel, länk och felorsak.
+- Tryck på artikelnamnet för att öppna artikelns redigeringssida. Saknas artikeln går länken till en sökning på produktnamnet i stället.
+- Tryck **Kontrollera nu** för att köra en kontroll direkt.
+- Om felet är väntat (till exempel att webbplatsen blockerar automatiska kontroller) kan du markera länken som fungerande. Den blir grå och dyker upp igen först om felet ändras. Du kan ångra markeringen.
+
+Korten anpassar sig efter skärmbredden, så listan går att läsa och trycka på även i mobilen.
 
 ### Exportera och importera artiklar (CSV)
 

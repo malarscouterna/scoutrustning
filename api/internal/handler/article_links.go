@@ -507,14 +507,15 @@ func (h *ArticleHandler) DeleteLink(w http.ResponseWriter, r *http.Request) {
 
 // brokenArticleLinkView is what managers see in group settings.
 type brokenArticleLinkView struct {
-	ID             string `json:"id"`
-	Label          string `json:"label"`
-	URL            string `json:"url"`
-	Visibility     string `json:"visibility"`
-	ArticleName    string `json:"article_name"`
-	LastHTTPStatus *int32 `json:"last_http_status"`
-	LastError      string `json:"last_error"`
-	FailureKind    string `json:"failure_kind"`
-	LastCheckedAt  any    `json:"last_checked_at"`
-	Acknowledged   bool   `json:"acknowledged"`
+	ID             string  `json:"id"`
+	Label          string  `json:"label"`
+	URL            string  `json:"url"`
+	Visibility     string  `json:"visibility"`
+	ArticleID      *string `json:"article_id"`
+	ArticleName    string  `json:"article_name"`
+	LastHTTPStatus *int32  `json:"last_http_status"`
+	LastError      string  `json:"last_error"`
+	FailureKind    string  `json:"failure_kind"`
+	LastCheckedAt  any     `json:"last_checked_at"`
+	Acknowledged   bool    `json:"acknowledged"`
 }

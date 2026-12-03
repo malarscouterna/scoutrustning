@@ -8,6 +8,7 @@
 		picture?: string | null;
 		contextBookingId?: string;
 		contextIssueId?: string;
+		contactEmail?: string;
 		size?: number;
 	}
 
@@ -17,6 +18,7 @@
 		picture = null,
 		contextBookingId,
 		contextIssueId,
+		contactEmail,
 		size = 24
 	}: Props = $props();
 
@@ -32,4 +34,4 @@
 	<span class="text-sm">{name}</span>
 </button>
 
-<UserInfoCard bind:open {userId} {contextBookingId} {contextIssueId} />
+<UserInfoCard bind:open {userId} {contextBookingId} {contextIssueId} {contactEmail} />

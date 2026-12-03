@@ -102,10 +102,24 @@ acknowledgement.
 - `ArticleForm` has a repeatable link editor (label with datalist suggestions, URL,
   visibility) in all three form branches; it always submits the full `links` array
   and shows the per-product limit hint.
-- Settings → Kårinställningar shows the failure table plus "Check now". Active
-  failures put the section at the top; when everything is fine (or only
-  acknowledged failures remain) it moves to the bottom. Acknowledged rows are
-  muted and can be undone.
+- Settings → Kårinställningar shows the failures as responsive cards plus "Check
+  now". Each card shows the article name, the link label and URL, the error (with
+  HTTP status) and when it was last checked. The article name deep-links to
+  `/articles/{article_id}/edit`; when `article_id` is null it falls back to a
+  browse search for the product name. Active failures put the section at the top;
+  when everything is fine (or only acknowledged failures remain) it moves to the
+  bottom. Acknowledged cards are muted and can be undone.
+
+## Indexes
+
+Migration `00028_article_link_indexes.sql` adds:
+
+- `idx_article_links_group_status` on `article_links (group_id, last_status)` -
+  serves the broken-links list.
+- `idx_articles_group_scope_created` on
+  `articles (group_id, (COALESCE(NULLIF(commercial_name, ''), common_name)), created_at)`
+  - serves the representative-article lateral join and the scope-based link
+  queries.
 
 ## Seeding and tests
 

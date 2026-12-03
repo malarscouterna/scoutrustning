@@ -148,7 +148,11 @@ Update label/URL/visibility. **Response** `200` | `400` | `403` | `404` | `409`
 
 ### 🔒 `GET /api/v1/group-settings/broken-links`
 Links whose latest check failed, active failures first, then acknowledged ones.
-Manager only. Includes `article_name` and `acknowledged` for display.
+Manager only. Each row includes `article_name`, `acknowledged` and `article_id`
+for display and deep-linking. `article_id` is the oldest article whose product
+type matches the link's scope, so the UI can open its editor directly; it is
+`null` when every copy has been removed but the link row has not been cleaned up
+yet. `article_name` falls back to the link's `scope_key` in that case.
 
 ### 🔒 `POST /api/v1/group-settings/broken-links/{id}/ack`
 Mark the current failure as expected ("working for members"). It becomes
@@ -599,7 +603,13 @@ Get the event history for a booking. Returns all booking events ordered chronolo
 ]
 ```
 
-Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`.
+Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`, `auto_archived`, `swap`, `reopened`, `pickup_finished`, `shares_changed`.
+
+`items_changed` and `shares_changed` collapse a burst of actions by the same
+actor into a single row when they stay within 10 minutes of each other and no
+other event intervenes. Each merge bumps the row's `created_at` so it sorts as
+the latest activity. `shares_changed` `metadata` holds the change list:
+`{"changes": [{"action": "added"|"removed", "target_type": "user"|"team", "name": "...", "permission": "edit"|"view"}]}` - `permission` is only present on additions. Its `message` is the rendered summary, e.g. `Delade bokningen med Anna (kan ändra)` or `Tog bort delningen med Erik`. Within the merge window, opposite actions for the same target collapse to their net effect: add then remove drops the entry, remove then add keeps one addition with the latest permission, and an event left with no changes is deleted. Anyone who can view the booking sees the entry in the comment thread.
 
 ### `POST /api/v1/bookings/{id}/events`
 Add a note to a booking. Any user with view access to the booking - including a share with `view` permission - can add notes regardless of booking status.
@@ -630,7 +640,7 @@ Create a new draft booking with the same team, title, and items as the source. D
 ```
 
 ### `POST /api/v1/bookings/{id}/shares`
-Share a booking with a user or team. The target is exactly one of `user_id` or `team_id`; `permission` is `edit` (may change booking contents) or `view` (read + comment only). Access: creator, primary-team member, or equipment manager - a share cannot manage shares. Sharing is silent (no notification is sent) and works in every booking status.
+Share a booking with a user or team. The target is exactly one of `user_id` or `team_id`; `permission` is `edit` (may change booking contents) or `view` (read + comment only). Access: creator, primary-team member, or equipment manager - a share cannot manage shares. No notification is sent, but the change is recorded in the booking thread as a `shares_changed` event (see the events endpoint), and sharing works in every booking status.
 
 The target must exist in the caller's group. Sharing with the booking's creator or its primary team is rejected as redundant, and sharing with the same target twice returns `409`.
 
@@ -654,7 +664,9 @@ Returns the updated share list:
 Error keys: `booking_share_invalid_permission`, `booking_share_invalid_target`, `booking_share_redundant_target`, `booking_share_duplicate`.
 
 ### `DELETE /api/v1/bookings/{id}/shares/{shareId}`
-Remove a share. Access: creator, primary-team member, or equipment manager. Returns `404` when the share is not part of this booking in the caller's group.
+Remove a share. Access: creator, primary-team member, or equipment manager. Logs a
+`shares_changed` event in the booking thread (no notification is sent). Returns
+`404` when the share is not part of this booking in the caller's group.
 
 **Response** `200` | `403` | `404`
 Returns the updated share list in the same shape as above.
@@ -1214,26 +1226,35 @@ Full replacement of group notification defaults. Manager only.
 Unless marked otherwise, endpoints in this section require `manager` access level.
 
 ### `GET /api/v1/group-settings/contacts`
-Any authenticated group member. Lists the group's equipment managers (users in at
-least one team with `manager` access level) and the manager team(s) that have a
-shared email address, so a member can contact a specific person directly. Users
-with no usable address are omitted. The platform/system contact (`admin_email`)
-is deliberately not included - it is only returned by the manager-only
+Any authenticated group member. Lists every team with `manager` access level,
+each with its members nested, so a member can contact a specific team or person
+directly. Every manager-level team is included even when it has no shared
+address or no members. The platform/system contact (`admin_email`) is
+deliberately not included - it is only returned by the manager-only
 `GET /group-settings` and by `GET /join/contact` for the public signup page.
 
 **Response** `200`
 ```json
 {
-  "people": [
-    {"id": "3000002", "name": "Gillis Utrustning", "picture": "https://.../gillis.png", "email": "gillis@example.com"}
-  ],
   "teams": [
-    {"id": "uuid", "name": "Utrustningsgruppen", "type": "role", "notification_email": "utrustning@example.com"}
+    {
+      "id": "uuid",
+      "name": "Utrustningsgruppen",
+      "type": "role",
+      "notification_email": "utrustning@example.com",
+      "members": [
+        {"id": "3000002", "name": "Gillis Utrustning", "picture": "https://.../gillis.png", "email": "gillis@example.com"}
+      ]
+    }
   ]
 }
 ```
-`email` is the user's `notification_email` when set, otherwise their login email.
-`picture` is `null` when the user has no profile picture.
+`notification_email` is `""` when the team has no shared address. `members` is
+`[]` for a team with no members. A member's `email` is their
+`notification_email` when set, otherwise their login email; `picture` is `null`
+when they have no profile picture. A user who belongs to several manager teams
+appears under each one. In demo mode, members are filtered to the seeded
+personas; the teams themselves are not filtered.
 
 ### 🔒 `GET /api/v1/group-settings`
 Returns group settings. SMTP key is returned masked.
