@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.18.0](https://github.com/malarscouterna/scoutrustning/compare/v0.17.0...v0.18.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api,web:** PUT /group-settings ignores SMTP fields and POST /me/test-email is removed.
+* **api,web:** the booking participants API is replaced by booking shares (/bookings/{id}/shares, permission edit/view).
+* the API base path is now /api/v1; /api/v0 no longer exists.
+
+### Features
+
+* **api,web:** add per-group custom notification domains ([d4c00be](https://github.com/malarscouterna/scoutrustning/commit/d4c00be26ad5f5ef940431bff4426ae0eed7fb84))
+* **api,web:** group contacts, trace shares, and speed up settings ([708b837](https://github.com/malarscouterna/scoutrustning/commit/708b837c5b1b0e101756c652d1df27391ddf7a02))
+* **api:** collaborative bookings - participants and scoped access ([523321c](https://github.com/malarscouterna/scoutrustning/commit/523321c2ed42df81c29dc03e7bc32dee17cf1621))
+* **api:** CSV round-trip export and guided import ([73bacd3](https://github.com/malarscouterna/scoutrustning/commit/73bacd3bc35bd32f9932e75a57e671a145b2e7fe))
+* **api:** group manager contacts and admin-email scoping ([0f1bc8c](https://github.com/malarscouterna/scoutrustning/commit/0f1bc8c5c1f37afac8b92dcbbc793436d6657f06))
+* move the API from /api/v0 to /api/v1 ([dd547b0](https://github.com/malarscouterna/scoutrustning/commit/dd547b06fb67bb67f7a38e217926750c714dba06))
+* **web:** collaborative booking participants UI ([7969702](https://github.com/malarscouterna/scoutrustning/commit/796970289f0f0146205ac11a0065509a84f0edbc))
+* **web:** contact equipment managers and system admin surfaces ([dc7c7bb](https://github.com/malarscouterna/scoutrustning/commit/dc7c7bba4c74260033e394615b74eb9a00c24ab2))
+* **web:** CSV export and guided import in settings ([7257c58](https://github.com/malarscouterna/scoutrustning/commit/7257c58ba7fcd5bd79485ad8bd98a1102bb6396b))
+* **web:** logged-out language switcher on public pages ([468aad4](https://github.com/malarscouterna/scoutrustning/commit/468aad451c0c7cb047b83e119b5cbc8ce428aa59))
+* **web:** print-friendly booking pickup list ([9300645](https://github.com/malarscouterna/scoutrustning/commit/93006455802984d6868b9ac0db29a687ac62a4f1))
+
+
+### Bug Fixes
+
+* **api,web:** address pre-release access and round-trip review ([08e1be1](https://github.com/malarscouterna/scoutrustning/commit/08e1be1495410b8be897a77d6fa40721f221460f))
+* **api,web:** close remaining pre-release review gaps ([b503e69](https://github.com/malarscouterna/scoutrustning/commit/b503e69d0540cd88da7d7a47010390f0419c5073))
+* **api,web:** stop reusing SMTP password for changed host and trim notification settings ([9b4e09a](https://github.com/malarscouterna/scoutrustning/commit/9b4e09aa651f3c86158c507722426e25d379228e))
+* **api,web:** support IP-authenticated SMTP relays and sender names ([f845f80](https://github.com/malarscouterna/scoutrustning/commit/f845f8030743a0a2210fb5aa6cfec6e944ad960a))
+* **api:** hold rejected booking items against availability ([5499544](https://github.com/malarscouterna/scoutrustning/commit/5499544d69c079f968306c34fea4e513fe0e9de9))
+* **web:** guide anchors, issue profile badges and event labels ([139f980](https://github.com/malarscouterna/scoutrustning/commit/139f9808307f6e9c316b06269f36530c75f901e1))
+* **web:** move manage mode into the view toggle and show-archived into filters ([5a4a0f4](https://github.com/malarscouterna/scoutrustning/commit/5a4a0f4af4606450b8357c30ec453e4a0680e8a7))
+
+
+### Refactoring
+
+* **api,web:** reframe booking participants as booking shares ([9e1cd2c](https://github.com/malarscouterna/scoutrustning/commit/9e1cd2c15b78ad5e24cc94555cf7e54df229db3d))
+* **api:** remove legacy one-shot CSV import ([004da41](https://github.com/malarscouterna/scoutrustning/commit/004da41f627727097940fd4e73b1e7f4359157d8))
+
+
+### Documentation
+
+* add individually_tracked to the CSV example ([94a9eaf](https://github.com/malarscouterna/scoutrustning/commit/94a9eaf582968efa77b91d9e9118a6ce286eef17))
+* align access docs with the review fixes ([7868819](https://github.com/malarscouterna/scoutrustning/commit/78688199f0338f24f1aa9890b0d3746329037928))
+* bring the user guide up to date ([01cb988](https://github.com/malarscouterna/scoutrustning/commit/01cb988431848abacec3406aea209a97fc790ad3))
+* close out the pre-release checklist ([3ab3029](https://github.com/malarscouterna/scoutrustning/commit/3ab302960aac755b7ffb5e06e652c5a6d1e3ec91))
+* reconcile post-review documentation drift ([d0edcb5](https://github.com/malarscouterna/scoutrustning/commit/d0edcb5b9e035e35ab3ded5e9f00fd9319cd001d))
+* reconcile pre-release checklist and backlog with shipped work ([0b5524e](https://github.com/malarscouterna/scoutrustning/commit/0b5524e2ae89e6b28b48af5d212547290a20aaac))
+* record the clean-stack release verification ([f2310f0](https://github.com/malarscouterna/scoutrustning/commit/f2310f086c04ca2bad8665d493b53981651d2d31))
+
 ## [0.17.0](https://github.com/malarscouterna/scoutrustning/compare/v0.16.0...v0.17.0) (2026-12-01)
 
 
