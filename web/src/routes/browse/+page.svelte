@@ -228,7 +228,9 @@
 
 	let availabilityDate = $derived(data.availabilityDate);
 
-	let managerMode = $state(false);
+	// Manage mode is the 'manage' view (URL ?view=manage), list-based, managers only.
+	let activeView = $derived<EquipmentView>(view === 'manage' && !isManager ? 'list' : view);
+	let managerMode = $derived(activeView === 'manage');
 	let selectedArticles = $state<Set<string>>(new Set());
 	/** Grid details are rendered inline as a full-width grid item. */
 	let expandedGridKey = $state<string | null>(null);
@@ -416,15 +418,6 @@
 			)
 		];
 		downloadTextFile(`${exportFileBase}.csv`, toCsv(rows), 'text/csv;charset=utf-8');
-	}
-
-	function toggleArchived() {
-		// Decide from the URL that the update will be applied to, not from the
-		// last committed server data, so rapid toggles cannot both set the flag.
-		void updateEquipmentUrl((params) => {
-			if (params.get('archived') === 'true') params.delete('archived');
-			else params.set('archived', 'true');
-		});
 	}
 
 	onMount(() => {
@@ -705,6 +698,8 @@
 		{sort}
 		approval={approvalFilter}
 		available={availableFilter}
+		canShowArchived={isManager}
+		showArchived={urlFilters.showArchived}
 		onGroupingChange={setGrouping}
 		onSortChange={setSort}
 		onApprovalChange={setApproval}
@@ -720,7 +715,8 @@
 			{m.page_browse_groups()}
 		</p>
 		<EquipmentViewToggle
-			{view}
+			view={activeView}
+			allowManage={isManager}
 			{grouping}
 			{sort}
 			approval={approvalFilter}
@@ -731,26 +727,16 @@
 		/>
 	</div>
 
-	{#if isManager}
+	{#if managerMode}
 		<div class="flex flex-wrap items-center gap-3 mb-4">
-			<label class="flex items-center gap-2 text-sm">
-				<input type="checkbox" checked={urlFilters.showArchived} onchange={toggleArchived} />
-				{m.page_browse_show_archived()}
-			</label>
-			<label class="flex items-center gap-2 text-sm">
-				<input type="checkbox" bind:checked={managerMode} />
-				{m.page_browse_manage_mode()}
-			</label>
-			{#if managerMode}
-				<a
-					href="/articles/new"
-					class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700"
-				>
-					{m.page_browse_btn_create()}
-				</a>
-			{/if}
+			<a
+				href="/articles/new"
+				class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700"
+			>
+				{m.page_browse_btn_create()}
+			</a>
 		</div>
-		{#if managerMode && selectedCount > 0}
+		{#if selectedCount > 0}
 			{@const activeAction = bulkStatus ? 'status' : bulkLocationId ? 'location' : bulkApproval ? 'approval' : null}
 			<div class="flex flex-wrap items-center gap-2 mb-4 p-3 bg-blue-50 border border-blue-200 rounded text-sm">
 				<span class="font-medium">{selectedCount} {m.page_browse_selected()}</span>
@@ -860,13 +846,13 @@
 				{#if section.label}
 					<h2 class="mb-2 text-sm font-medium text-neutral-500">{section.label}</h2>
 				{/if}
-				{#if view === 'grid'}
+				{#if activeView === 'grid'}
 					<div class="grid grid-flow-row-dense grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
 						{#each section.groups as group (group.key)}
 							{@const detailsId = `equipment-details-${group.representativeId}`}
 							<EquipmentGroupCard
 								{group}
-								{view}
+								view={activeView}
 								{grouping}
 								cartActive={cart.active}
 								cartAvailable={availabilityMap.get(group.key) ?? 0}
@@ -928,7 +914,7 @@
 						{#each section.groups as group (group.key)}
 							<EquipmentGroupCard
 								{group}
-								{view}
+								view={activeView}
 								{grouping}
 								cartActive={cart.active}
 								cartAvailable={availabilityMap.get(group.key) ?? 0}

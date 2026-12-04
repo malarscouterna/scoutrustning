@@ -27,6 +27,9 @@
 		sort: EquipmentSort;
 		approval: EquipmentApprovalFilter;
 		available: boolean;
+		/** Manager-only: offers the show-archived toggle. */
+		canShowArchived?: boolean;
+		showArchived?: boolean;
 		onGroupingChange: (value: EquipmentGrouping) => void;
 		onSortChange: (value: EquipmentSort) => void;
 		onApprovalChange: (value: EquipmentApprovalFilter) => void;
@@ -44,6 +47,8 @@
 		sort,
 		approval,
 		available,
+		canShowArchived = false,
+		showArchived = false,
 		onGroupingChange,
 		onSortChange,
 		onApprovalChange,
@@ -103,6 +108,15 @@
 		updateEquipmentUrl((params) => {
 			if (!value || value === today) params.delete('date');
 			else params.set('date', value);
+		});
+	}
+
+	function toggleArchived() {
+		// Decide from the URL that the update will be applied to, not from the
+		// last committed server data, so rapid toggles cannot both set the flag.
+		void updateEquipmentUrl((params) => {
+			if (params.get('archived') === 'true') params.delete('archived');
+			else params.set('archived', 'true');
 		});
 	}
 
@@ -491,6 +505,17 @@
 								</button>
 							{/if}
 						</div>
+					{/if}
+					{#if canShowArchived}
+						<label class="{chipBase} {showArchived ? chipSelected : chipIdle}">
+							<input
+								type="checkbox"
+								class="h-3 w-3 accent-blue-700"
+								checked={showArchived}
+								onchange={toggleArchived}
+							/>
+							<span>{m.page_browse_show_archived()}</span>
+						</label>
 					{/if}
 				</div>
 			</fieldset>

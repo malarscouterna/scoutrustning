@@ -18,10 +18,12 @@
 		available: boolean;
 		cartActive: boolean;
 		personal: boolean;
+		/** Offers the manager-only manage mode as a third option. */
+		allowManage?: boolean;
 		onViewChange: (value: EquipmentView) => void;
 	}
 
-	let { view, grouping, sort, approval, available, cartActive, personal, onViewChange }: Props =
+	let { view, grouping, sort, approval, available, cartActive, personal, allowManage = false, onViewChange }: Props =
 		$props();
 
 	const chipBase =
@@ -84,4 +86,15 @@
 	>
 		{m.page_browse_view_grid()}
 	</a>
+	{#if allowManage}
+		<a
+			href={viewHref('manage')}
+			onclick={(event) => handleViewClick(event, 'manage')}
+			data-sveltekit-preload-data="off"
+			aria-current={view === 'manage' ? 'page' : undefined}
+			class="{chipBase} {view === 'manage' ? chipSelected : chipIdle}"
+		>
+			{m.page_browse_manage_mode()}
+		</a>
+	{/if}
 </div>

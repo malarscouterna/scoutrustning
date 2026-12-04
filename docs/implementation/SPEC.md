@@ -849,6 +849,7 @@ CSV column mapping:
 #### Step 2: Equipment manager - inventory management ✅ (mostly done)
 See [inventory-management.md](docs/implementation/inventory-management.md) for full design doc.
 - Browse page "Hanteringsläge" toggle (session state) for inline manager controls: bulk actions, edit links, checkboxes per group/article ✅
+  - **UPDATE (2026-12):** "Hanteringsläge" is now a third view option beside list/grid (`?view=manage`, list-based, managers only) instead of session state, and "Visa arkiverade" lives in the collapsible filter panel.
 - Bulk actions toolbar: status change, location move, archive with conflict detection + auto-replacement in active bookings, comment input for events ✅
 - Article create/edit forms at `/articles/*` (manager-guarded), article detail page at `/articles/[id]` (all users) ✅
 - `manager_notes` field on articles - private notes only visible to equipment managers, amber-highlighted in UI ✅

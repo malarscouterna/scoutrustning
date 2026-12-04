@@ -6,6 +6,8 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-04
 
+- Browse page: "Hanteringsläge" is now a manager-only third view (`?view=manage`) in the Lista/Rutnät toggle and "Visa arkiverade" moved into the filter panel; the leftover manager row is gone.
+
 ### SMTP sender name, IP-relay support, and test-applies-config
 
 See [notifications.md](notifications.md) for the SMTP design.
