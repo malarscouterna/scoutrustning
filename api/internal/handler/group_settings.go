@@ -3,14 +3,18 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
+	netmail "net/mail"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
@@ -37,6 +41,10 @@ type GroupSettingsHandler struct {
 	// ListSpacesFn is called to validate a service account key and list spaces.
 	// Defaults to notifications.ListGChatSpaces when nil.
 	ListSpacesFn func(ctx context.Context, saJSON []byte, adminEmail string) ([]notifications.GChatSpace, error)
+	// BaseURL is the canonical app base URL, used when rendering test emails.
+	BaseURL string
+	// SendTestSMTP is injectable for tests. Nil uses the real SMTP sender.
+	SendTestSMTP func(ctx context.Context, cfg notifications.SMTPConfig, msg notifications.Message) error
 }
 
 func (h *GroupSettingsHandler) Routes() chi.Router {
@@ -53,12 +61,14 @@ func (h *GroupSettingsHandler) Routes() chi.Router {
 		r.Post("/broken-links/{id}/ack", h.AcknowledgeBrokenLink)
 		r.Delete("/broken-links/{id}/ack", h.UnacknowledgeBrokenLink)
 		r.Post("/check-links", h.CheckLinks)
+		r.Post("/smtp-test", h.TestSMTP)
 	})
 	return r
 }
 
 type groupSettingsResponse struct {
 	NotificationEmailFrom string   `json:"notification_email_from"`
+	NotificationFromName  string   `json:"notification_from_name"`
 	SmtpHost              string   `json:"smtp_host"`
 	SmtpPort              int32    `json:"smtp_port"`
 	SmtpTls               string   `json:"smtp_tls"`
@@ -67,6 +77,10 @@ type groupSettingsResponse struct {
 	SmtpKeyMasked         string   `json:"smtp_key_masked"`
 	SystemSmtpConfigured  bool     `json:"system_smtp_configured"`
 	SystemSmtpFrom        string   `json:"system_smtp_from"`
+	SystemSmtpFromName    string   `json:"system_smtp_from_name"`
+	SmtpEffectiveSource   string   `json:"smtp_effective_source"` // system | custom | none
+	SmtpEffectiveFrom     string   `json:"smtp_effective_from"`
+	SmtpEffectiveFromName string   `json:"smtp_effective_from_name"`
 	GchatConfigured       bool     `json:"gchat_configured"`
 	GchatAdminEmail       string   `json:"gchat_admin_email"`
 	DefaultApprovalLevel  string   `json:"default_approval_level"`
@@ -103,27 +117,34 @@ func (h *GroupSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.Q.GetGroupSettings(r.Context(), claims.GroupID)
 	if err != nil {
 		// No settings yet — return defaults
+		source, from, fromName := effectiveSMTP(db.GroupSetting{})
 		WriteJSON(w, http.StatusOK, groupSettingsResponse{
-			DefaultApprovalLevel: "none",
-			DefaultAccessUnknown: "view",
-			DefaultAccessTroop:   "book",
-			DefaultAccessRole:    "book",
-			ImageUploadRole:      "book",
-			BookingRole:          "book",
-			ArticleEditRole:      "manager",
-			IssueResolveRole:     "manager",
-			ManagerNotesRole:     "manager",
-			PersonalBookingRole:  "book",
-			DefaultLanguage:      "sv",
-			DraftArchiveDays:     3,
-			RejectedArchiveDays:  7,
-			NotificationChannels: []string{"email"},
-			SystemSmtpConfigured: os.Getenv("SMTP_DEFAULT_HOST") != "",
-			SystemSmtpFrom:       os.Getenv("SMTP_DEFAULT_FROM"),
-			AdminEmail:           h.AdminTo,
-			DemoMode:             h.DemoMode,
-			BaseURLStatus:        "unset",
-			BaseURLEffective:     canonicalBaseURL(),
+			SmtpPort:              587,
+			SmtpTls:               "starttls",
+			DefaultApprovalLevel:  "none",
+			DefaultAccessUnknown:  "view",
+			DefaultAccessTroop:    "book",
+			DefaultAccessRole:     "book",
+			ImageUploadRole:       "book",
+			BookingRole:           "book",
+			ArticleEditRole:       "manager",
+			IssueResolveRole:      "manager",
+			ManagerNotesRole:      "manager",
+			PersonalBookingRole:   "book",
+			DefaultLanguage:       "sv",
+			DraftArchiveDays:      3,
+			RejectedArchiveDays:   7,
+			NotificationChannels:  []string{"email"},
+			SystemSmtpConfigured:  os.Getenv("SMTP_DEFAULT_HOST") != "",
+			SystemSmtpFrom:        os.Getenv("SMTP_DEFAULT_FROM"),
+			SystemSmtpFromName:    notifications.SystemFromName(),
+			SmtpEffectiveSource:   source,
+			SmtpEffectiveFrom:     from,
+			SmtpEffectiveFromName: fromName,
+			AdminEmail:            h.AdminTo,
+			DemoMode:              h.DemoMode,
+			BaseURLStatus:         "unset",
+			BaseURLEffective:      canonicalBaseURL(),
 		})
 		return
 	}
@@ -209,29 +230,29 @@ func (h *GroupSettingsHandler) Contacts(w http.ResponseWriter, r *http.Request) 
 }
 
 type groupSettingsRequest struct {
-	NotificationEmailFrom string  `json:"notification_email_from"`
-	SmtpHost              string  `json:"smtp_host"`
-	SmtpPort              int32   `json:"smtp_port"`
-	SmtpTls               string  `json:"smtp_tls"`
-	SmtpUser              string  `json:"smtp_user"`
+	// Pointers: the settings page saves one section at a time, so a field
+	// that is absent must keep its stored value instead of being reset to
+	// its zero value.
+	NotificationEmailFrom *string `json:"notification_email_from"`
+	NotificationFromName  *string `json:"notification_from_name"`
+	SmtpHost              *string `json:"smtp_host"`
+	SmtpPort              *int32  `json:"smtp_port"`
+	SmtpTls               *string `json:"smtp_tls"`
+	SmtpUser              *string `json:"smtp_user"`
 	SmtpKey               *string `json:"smtp_key"`
-	DefaultApprovalLevel  string  `json:"default_approval_level"`
-	DefaultAccessUnknown  string  `json:"default_access_unknown"`
-	DefaultAccessTroop    string  `json:"default_access_troop"`
-	DefaultAccessRole     string  `json:"default_access_role"`
-	ImageUploadRole       string  `json:"image_upload_role"`
-	BookingRole           string  `json:"booking_role"`
-	ArticleEditRole       string  `json:"article_edit_role"`
-	IssueResolveRole      string  `json:"issue_resolve_role"`
-	ManagerNotesRole      string  `json:"manager_notes_role"`
-	PersonalBookingRole   string  `json:"personal_booking_role"`
-	DefaultLanguage       string  `json:"default_language"`
-	// Pointers, unlike the other fields here: each save on the settings page only sends its
-	// own section, and 0 is a meaningful value (disables auto-archiving for that stage) rather
-	// than "unset" - so a section that doesn't mention these must leave them untouched, not
-	// silently reset them to 0. Same nil-means-"don't change" pattern as SmtpKey above.
-	DraftArchiveDays    *int32 `json:"draft_archive_days"`
-	RejectedArchiveDays *int32 `json:"rejected_archive_days"`
+	DefaultApprovalLevel  *string `json:"default_approval_level"`
+	DefaultAccessUnknown  *string `json:"default_access_unknown"`
+	DefaultAccessTroop    *string `json:"default_access_troop"`
+	DefaultAccessRole     *string `json:"default_access_role"`
+	ImageUploadRole       *string `json:"image_upload_role"`
+	BookingRole           *string `json:"booking_role"`
+	ArticleEditRole       *string `json:"article_edit_role"`
+	IssueResolveRole      *string `json:"issue_resolve_role"`
+	ManagerNotesRole      *string `json:"manager_notes_role"`
+	PersonalBookingRole   *string `json:"personal_booking_role"`
+	DefaultLanguage       *string `json:"default_language"`
+	DraftArchiveDays      *int32  `json:"draft_archive_days"`
+	RejectedArchiveDays   *int32  `json:"rejected_archive_days"`
 }
 
 func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -243,12 +264,38 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.DemoMode && (req.SmtpHost != "" || req.SmtpUser != "" || req.SmtpKey != nil || req.NotificationEmailFrom != "") {
+	if h.DemoMode && (req.SmtpHost != nil || req.SmtpPort != nil || req.SmtpTls != nil ||
+		req.SmtpUser != nil || req.SmtpKey != nil ||
+		req.NotificationEmailFrom != nil || req.NotificationFromName != nil) {
 		WriteError(w, http.StatusForbidden, "smtp_not_allowed_in_demo")
 		return
 	}
 
-	approvalLevel := req.DefaultApprovalLevel
+	tx, err := h.Pool.Begin(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to start transaction")
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+
+	txQ := db.New(tx)
+
+	// Lock the row for the whole read-modify-write so a concurrent save in
+	// another settings section cannot overwrite this one with a stale snapshot.
+	existing, existingErr := txQ.GetGroupSettingsForUpdate(r.Context(), claims.GroupID)
+	if existingErr != nil && !errors.Is(existingErr, pgx.ErrNoRows) {
+		WriteError(w, http.StatusInternalServerError, "failed to load settings")
+		return
+	}
+
+	valueOr := func(field *string, current string) string {
+		if field != nil {
+			return *field
+		}
+		return current
+	}
+
+	approvalLevel := valueOr(req.DefaultApprovalLevel, existing.DefaultApprovalLevel)
 	if approvalLevel == "" {
 		approvalLevel = "none"
 	}
@@ -258,7 +305,7 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	imageUploadRole := req.ImageUploadRole
+	imageUploadRole := valueOr(req.ImageUploadRole, existing.ImageUploadRole)
 	if imageUploadRole == "" {
 		imageUploadRole = "book"
 	}
@@ -268,15 +315,15 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate access defaults
-	defaultAccessUnknown := req.DefaultAccessUnknown
+	defaultAccessUnknown := valueOr(req.DefaultAccessUnknown, existing.DefaultAccessUnknown)
 	if defaultAccessUnknown == "" {
 		defaultAccessUnknown = "view"
 	}
-	defaultAccessTroop := req.DefaultAccessTroop
+	defaultAccessTroop := valueOr(req.DefaultAccessTroop, existing.DefaultAccessTroop)
 	if defaultAccessTroop == "" {
 		defaultAccessTroop = "book"
 	}
-	defaultAccessRole := req.DefaultAccessRole
+	defaultAccessRole := valueOr(req.DefaultAccessRole, existing.DefaultAccessRole)
 	if defaultAccessRole == "" {
 		defaultAccessRole = "book"
 	}
@@ -286,29 +333,30 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate configurable permission levels with minimum bounds
-	permFields := map[string]*string{
-		"booking_role":          &req.BookingRole,
-		"article_edit_role":     &req.ArticleEditRole,
-		"issue_resolve_role":    &req.IssueResolveRole,
-		"manager_notes_role":    &req.ManagerNotesRole,
-		"personal_booking_role": &req.PersonalBookingRole,
+	permValues := map[string]string{
+		"booking_role":          valueOr(req.BookingRole, existing.BookingRole),
+		"article_edit_role":     valueOr(req.ArticleEditRole, existing.ArticleEditRole),
+		"issue_resolve_role":    valueOr(req.IssueResolveRole, existing.IssueResolveRole),
+		"manager_notes_role":    valueOr(req.ManagerNotesRole, existing.ManagerNotesRole),
+		"personal_booking_role": valueOr(req.PersonalBookingRole, existing.PersonalBookingRole),
 	}
 	permDefaults := map[string]string{
 		"booking_role": "book", "article_edit_role": "manager",
 		"issue_resolve_role": "manager", "manager_notes_role": "manager",
 		"personal_booking_role": "book",
 	}
-	for key, val := range permFields {
-		if *val == "" {
-			*val = permDefaults[key]
+	for key, value := range permValues {
+		if value == "" {
+			value = permDefaults[key]
 		}
-		if !ValidatePermissionLevel(key, *val) {
+		if !ValidatePermissionLevel(key, value) {
 			WriteErrorWithParams(w, http.StatusBadRequest, "invalid_setting", map[string]string{"field": key})
 			return
 		}
+		permValues[key] = value
 	}
 
-	defaultLanguage := req.DefaultLanguage
+	defaultLanguage := valueOr(req.DefaultLanguage, existing.DefaultLanguage)
 	if defaultLanguage == "" {
 		defaultLanguage = "sv"
 	}
@@ -317,8 +365,6 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "invalid default_language")
 		return
 	}
-
-	existing, existingErr := h.Q.GetGroupSettings(r.Context(), claims.GroupID)
 
 	draftArchiveDays := int32(3)
 	if existingErr == nil {
@@ -343,74 +389,118 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		rejectedArchiveDays = *req.RejectedArchiveDays
 	}
 
-	// Handle SMTP key: nil = don't change, empty string = clear, non-empty = encrypt and store
-	var smtpKeyEncrypted []byte
-	var smtpKeyMasked string
-	if req.SmtpKey != nil {
-		if *req.SmtpKey != "" {
-			encrypted, err := crypto.Encrypt([]byte(*req.SmtpKey))
-			if err != nil {
-				WriteError(w, http.StatusInternalServerError, "failed to encrypt smtp key")
-				return
-			}
-			smtpKeyEncrypted = encrypted
-			smtpKeyMasked = crypto.MaskKey(*req.SmtpKey)
-		}
-		// empty string = clear (smtpKeyEncrypted and smtpKeyMasked stay zero values)
-	} else if existingErr == nil {
-		// nil = preserve existing
-		smtpKeyEncrypted = existing.SmtpKeyEncrypted
-		smtpKeyMasked = existing.SmtpKeyMasked
-	}
+	// SMTP fields are also partial: absent means keep the stored value.
+	notificationEmailFrom := valueOr(req.NotificationEmailFrom, existing.NotificationEmailFrom)
+	notificationFromName := valueOr(req.NotificationFromName, existing.NotificationFromName)
+	smtpHost := valueOr(req.SmtpHost, existing.SmtpHost)
+	smtpUser := valueOr(req.SmtpUser, existing.SmtpUser)
 
-	smtpPort := req.SmtpPort
+	smtpPort := existing.SmtpPort
 	if smtpPort == 0 {
 		smtpPort = 587
 	}
-	smtpTls := req.SmtpTls
+	if req.SmtpPort != nil {
+		smtpPort = *req.SmtpPort
+		if smtpPort == 0 {
+			smtpPort = 587
+		}
+	}
+	smtpTls := valueOr(req.SmtpTls, existing.SmtpTls)
 	if smtpTls == "" {
 		smtpTls = "starttls"
 	}
 
-	tx, err := h.Pool.Begin(r.Context())
-	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "failed to start transaction")
+	// Validate only fields this request actually provides. Legacy invalid data
+	// must not block a save in an unrelated settings section.
+	if req.NotificationEmailFrom != nil && notificationEmailFrom != "" {
+		parsed, err := netmail.ParseAddress(notificationEmailFrom)
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, "invalid_notification_email_from")
+			return
+		}
+		notificationEmailFrom = parsed.Address
+		if notificationFromName == "" {
+			notificationFromName = parsed.Name
+		}
+	}
+	if req.SmtpPort != nil && (smtpPort < 1 || smtpPort > 65535) {
+		WriteError(w, http.StatusBadRequest, "invalid_smtp_port")
 		return
 	}
-	defer tx.Rollback(r.Context()) //nolint:errcheck
+	if req.SmtpTls != nil && smtpTls != "starttls" && smtpTls != "tls" {
+		WriteError(w, http.StatusBadRequest, "invalid_smtp_tls")
+		return
+	}
+	if req.SmtpHost != nil && strings.TrimSpace(smtpHost) != "" {
+		// Enabling custom SMTP: validate the effective connection settings.
+		if smtpPort < 1 || smtpPort > 65535 {
+			WriteError(w, http.StatusBadRequest, "invalid_smtp_port")
+			return
+		}
+		if smtpTls != "starttls" && smtpTls != "tls" {
+			WriteError(w, http.StatusBadRequest, "invalid_smtp_tls")
+			return
+		}
+	}
 
-	txQ := db.New(tx)
+	// Handle SMTP key: nil = don't change, empty string = clear, non-empty = encrypt and store.
+	// An empty username means "no authentication" and also clears any stored key.
+	var smtpKeyEncrypted []byte
+	var smtpKeyMasked string
+	switch {
+	case smtpUser == "":
+		// No auth: clear the stored password.
+	case req.SmtpKey != nil && *req.SmtpKey != "":
+		encrypted, err := crypto.Encrypt([]byte(*req.SmtpKey))
+		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "failed to encrypt smtp key")
+			return
+		}
+		smtpKeyEncrypted = encrypted
+		smtpKeyMasked = crypto.MaskKey(*req.SmtpKey)
+	case req.SmtpKey != nil:
+		// Empty string = clear.
+	default:
+		smtpKeyEncrypted = existing.SmtpKeyEncrypted
+		smtpKeyMasked = existing.SmtpKeyMasked
+	}
+
+	authTouched := req.SmtpHost != nil || req.SmtpUser != nil || req.SmtpKey != nil
+	if authTouched && smtpHost != "" && smtpUser != "" && len(smtpKeyEncrypted) == 0 {
+		WriteError(w, http.StatusBadRequest, "smtp_password_required")
+		return
+	}
 
 	if _, err := txQ.UpsertGroupSettings(r.Context(), db.UpsertGroupSettingsParams{
-		GroupID:               claims.GroupID,
-		NotificationEmailFrom: req.NotificationEmailFrom,
-		SmtpKeyEncrypted:      smtpKeyEncrypted,
-		SmtpKeyMasked:         smtpKeyMasked,
-		DefaultApprovalLevel:  approvalLevel,
-		DefaultAccessUnknown:  defaultAccessUnknown,
-		DefaultAccessTroop:    defaultAccessTroop,
-		DefaultAccessRole:     defaultAccessRole,
-		ImageUploadRole:       imageUploadRole,
-		BookingRole:           req.BookingRole,
-		ArticleEditRole:       req.ArticleEditRole,
-		IssueResolveRole:      req.IssueResolveRole,
-		ManagerNotesRole:      req.ManagerNotesRole,
-		PersonalBookingRole:   req.PersonalBookingRole,
-		DefaultLanguage:       defaultLanguage,
-		DraftArchiveDays:      draftArchiveDays,
-		RejectedArchiveDays:   rejectedArchiveDays,
+		GroupID:              claims.GroupID,
+		DefaultApprovalLevel: approvalLevel,
+		DefaultAccessUnknown: defaultAccessUnknown,
+		DefaultAccessTroop:   defaultAccessTroop,
+		DefaultAccessRole:    defaultAccessRole,
+		ImageUploadRole:      imageUploadRole,
+		BookingRole:          permValues["booking_role"],
+		ArticleEditRole:      permValues["article_edit_role"],
+		IssueResolveRole:     permValues["issue_resolve_role"],
+		ManagerNotesRole:     permValues["manager_notes_role"],
+		PersonalBookingRole:  permValues["personal_booking_role"],
+		DefaultLanguage:      defaultLanguage,
+		DraftArchiveDays:     draftArchiveDays,
+		RejectedArchiveDays:  rejectedArchiveDays,
 	}); err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to save settings")
 		return
 	}
 
-	settings, err := txQ.UpdateSmtpSettings(r.Context(), db.UpdateSmtpSettingsParams{
+	settings, err := txQ.UpsertGroupSMTPConfig(r.Context(), db.UpsertGroupSMTPConfigParams{
 		GroupID:               claims.GroupID,
-		NotificationEmailFrom: req.NotificationEmailFrom,
-		SmtpHost:              req.SmtpHost,
+		NotificationEmailFrom: notificationEmailFrom,
+		NotificationFromName:  notificationFromName,
+		SmtpHost:              smtpHost,
 		SmtpPort:              smtpPort,
 		SmtpTls:               smtpTls,
-		SmtpUser:              req.SmtpUser,
+		SmtpUser:              smtpUser,
+		SmtpKeyEncrypted:      smtpKeyEncrypted,
+		SmtpKeyMasked:         smtpKeyMasked,
 	})
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to save smtp settings")
@@ -427,6 +517,211 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	resp := settingsToResponse(settings)
 	resp.AdminEmail = h.AdminTo
 	WriteJSON(w, http.StatusOK, resp)
+}
+
+type smtpTestRequest struct {
+	UseCustomSMTP         bool    `json:"use_custom_smtp"`
+	NotificationEmailFrom string  `json:"notification_email_from"`
+	NotificationFromName  string  `json:"notification_from_name"`
+	SmtpHost              string  `json:"smtp_host"`
+	SmtpPort              int32   `json:"smtp_port"`
+	SmtpTls               string  `json:"smtp_tls"`
+	SmtpUser              string  `json:"smtp_user"`
+	SmtpKey               *string `json:"smtp_key"`
+}
+
+// TestSMTP tries the submitted SMTP settings and only persists them when the
+// test email is sent successfully. A failed test therefore leaves the previous
+// configuration (and the UI's "currently using" text) untouched.
+func (h *GroupSettingsHandler) TestSMTP(w http.ResponseWriter, r *http.Request) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+	if h.DemoMode {
+		WriteError(w, http.StatusForbidden, "smtp_not_allowed_in_demo")
+		return
+	}
+
+	var req smtpTestRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	existing, err := h.Q.GetGroupSettings(r.Context(), claims.GroupID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		WriteError(w, http.StatusInternalServerError, "failed to load settings")
+		return
+	}
+
+	params := db.UpsertGroupSMTPConfigParams{GroupID: claims.GroupID}
+	var cfg notifications.SMTPConfig
+
+	if req.UseCustomSMTP {
+		host := strings.TrimSpace(req.SmtpHost)
+		if host == "" {
+			WriteError(w, http.StatusBadRequest, "smtp_host_required")
+			return
+		}
+		port := req.SmtpPort
+		if port == 0 {
+			port = 587
+		}
+		if port < 1 || port > 65535 {
+			WriteError(w, http.StatusBadRequest, "invalid_smtp_port")
+			return
+		}
+		tls := req.SmtpTls
+		if tls == "" {
+			tls = "starttls"
+		}
+		if tls != "starttls" && tls != "tls" {
+			WriteError(w, http.StatusBadRequest, "invalid_smtp_tls")
+			return
+		}
+		fromRaw := strings.TrimSpace(req.NotificationEmailFrom)
+		if fromRaw == "" {
+			WriteError(w, http.StatusBadRequest, "smtp_from_required")
+			return
+		}
+		parsed, err := netmail.ParseAddress(fromRaw)
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, "invalid_notification_email_from")
+			return
+		}
+		fromName := strings.TrimSpace(req.NotificationFromName)
+		if fromName == "" {
+			fromName = parsed.Name
+		}
+		// The test must use the same effective display name as later sends.
+		testFromName := fromName
+		if testFromName == "" {
+			testFromName = notifications.SystemFromName()
+		}
+
+		keyEncrypted, keyMasked, password, status, errKey := resolveSMTPTestKey(req, existing)
+		if status != 0 {
+			WriteError(w, status, errKey)
+			return
+		}
+		if req.SmtpUser != "" && password == "" {
+			WriteError(w, http.StatusBadRequest, "smtp_password_required")
+			return
+		}
+
+		cfg = notifications.SMTPConfig{
+			From:     parsed.Address,
+			FromName: testFromName,
+			Host:     host,
+			Port:     int(port),
+			TLS:      tls,
+			User:     req.SmtpUser,
+			Password: password,
+		}
+		if err := cfg.Validate(); err != nil {
+			WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		params.NotificationEmailFrom = parsed.Address
+		params.NotificationFromName = fromName
+		params.SmtpHost = host
+		params.SmtpPort = port
+		params.SmtpTls = tls
+		params.SmtpUser = req.SmtpUser
+		params.SmtpKeyEncrypted = keyEncrypted
+		params.SmtpKeyMasked = keyMasked
+	} else {
+		systemCfg, err := notifications.SystemSMTPConfig()
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, "system_smtp_not_configured")
+			return
+		}
+		if err := systemCfg.Validate(); err != nil {
+			WriteError(w, http.StatusBadRequest, "system_smtp_not_configured")
+			return
+		}
+		cfg = systemCfg
+		// Defaults are cleared only after a successful test.
+		params.NotificationEmailFrom = ""
+		params.NotificationFromName = ""
+		params.SmtpHost = ""
+		params.SmtpPort = 587
+		params.SmtpTls = "starttls"
+		params.SmtpUser = ""
+	}
+
+	msg, err := buildTestEmailMessage(r.Context(), h.Q, claims, h.BaseURL)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Send before opening the write transaction: a 10-second SMTP timeout
+	// must not hold the group_settings row lock.
+	if err := h.sendTestSMTP(r.Context(), cfg, msg); err != nil {
+		slog.Error("smtp test failed", "group", claims.GroupID, "host", cfg.Host, "err", err)
+		WriteError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+
+	tx, err := h.Pool.Begin(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to start transaction")
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+
+	settings, err := db.New(tx).UpsertGroupSMTPConfig(r.Context(), params)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to save smtp settings")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to commit smtp settings")
+		return
+	}
+
+	resp := settingsToResponse(settings)
+	resp.AdminEmail = h.AdminTo
+	WriteJSON(w, http.StatusOK, resp)
+}
+
+// resolveSMTPTestKey returns the key to persist and the plaintext password to
+// use for the test. An empty username means no authentication and clears any
+// stored key. A blank key with a username preserves the existing key.
+func resolveSMTPTestKey(
+	req smtpTestRequest,
+	existing db.GroupSetting,
+) (keyEncrypted []byte, keyMasked, password string, status int, errKey string) {
+	if req.SmtpUser == "" {
+		return nil, "", "", 0, ""
+	}
+	switch {
+	case req.SmtpKey != nil && *req.SmtpKey != "":
+		encrypted, err := crypto.Encrypt([]byte(*req.SmtpKey))
+		if err != nil {
+			return nil, "", "", http.StatusInternalServerError, "failed_to_encrypt_smtp_key"
+		}
+		return encrypted, crypto.MaskKey(*req.SmtpKey), *req.SmtpKey, 0, ""
+	case req.SmtpKey != nil:
+		return nil, "", "", 0, ""
+	case len(existing.SmtpKeyEncrypted) == 0:
+		return nil, "", "", http.StatusBadRequest, "smtp_password_required"
+	default:
+		key, err := crypto.Decrypt(existing.SmtpKeyEncrypted)
+		if err != nil {
+			// Actionable by the manager: re-enter the password.
+			return nil, "", "", http.StatusBadRequest, "failed_to_decrypt_smtp_key"
+		}
+		return existing.SmtpKeyEncrypted, existing.SmtpKeyMasked, string(key), 0, ""
+	}
+}
+
+func (h *GroupSettingsHandler) sendTestSMTP(ctx context.Context, cfg notifications.SMTPConfig, msg notifications.Message) error {
+	if h.SendTestSMTP != nil {
+		return h.SendTestSMTP(ctx, cfg, msg)
+	}
+	return notifications.SendWithConfig(ctx, cfg, msg)
 }
 
 // UploadGChatKey accepts the service account JSON as the request body, validates it by
@@ -584,10 +879,39 @@ func canonicalBaseURL() string {
 	return "http://localhost:5173"
 }
 
+// effectiveSMTP mirrors notifications.ResolveConfig without decrypting the key:
+// it is display metadata for the settings page, not a send path.
+func effectiveSMTP(s db.GroupSetting) (source, from, name string) {
+	if strings.TrimSpace(s.SmtpHost) != "" {
+		from, name = notifications.SplitFrom(s.NotificationEmailFrom, s.NotificationFromName)
+		if from == "" {
+			sysFrom, sysName := notifications.SplitFrom(os.Getenv("SMTP_DEFAULT_FROM"), os.Getenv("SMTP_DEFAULT_FROM_NAME"))
+			from = sysFrom
+			if name == "" {
+				name = sysName
+			}
+		}
+		if name == "" {
+			name = notifications.SystemFromName()
+		}
+		return "custom", from, name
+	}
+	if os.Getenv("SMTP_DEFAULT_HOST") != "" {
+		from, name = notifications.SplitFrom(os.Getenv("SMTP_DEFAULT_FROM"), os.Getenv("SMTP_DEFAULT_FROM_NAME"))
+		if name == "" {
+			name = notifications.SystemFromName()
+		}
+		return "system", from, name
+	}
+	return "none", "", ""
+}
+
 func settingsToResponse(s db.GroupSetting) groupSettingsResponse {
 	cfg := domains.FromGroupSetting(s)
+	effectiveSource, effectiveFrom, effectiveFromName := effectiveSMTP(s)
 	resp := groupSettingsResponse{
 		NotificationEmailFrom: s.NotificationEmailFrom,
+		NotificationFromName:  s.NotificationFromName,
 		SmtpHost:              s.SmtpHost,
 		SmtpPort:              s.SmtpPort,
 		SmtpTls:               s.SmtpTls,
@@ -595,6 +919,10 @@ func settingsToResponse(s db.GroupSetting) groupSettingsResponse {
 		SmtpKeySet:            len(s.SmtpKeyEncrypted) > 0,
 		SystemSmtpConfigured:  os.Getenv("SMTP_DEFAULT_HOST") != "",
 		SystemSmtpFrom:        os.Getenv("SMTP_DEFAULT_FROM"),
+		SystemSmtpFromName:    notifications.SystemFromName(),
+		SmtpEffectiveSource:   effectiveSource,
+		SmtpEffectiveFrom:     effectiveFrom,
+		SmtpEffectiveFromName: effectiveFromName,
 		GchatConfigured:       len(s.GchatServiceAccountJsonEncrypted) > 0,
 		GchatAdminEmail:       s.GchatAdminEmail,
 		DefaultApprovalLevel:  s.DefaultApprovalLevel,

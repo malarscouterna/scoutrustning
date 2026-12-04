@@ -506,6 +506,7 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 |---|---|---|
 | group_id | text | PK, FK → groups |
 | notification_email_from | text | Email from-address for this group |
+| notification_from_name | text | Optional sender display name; empty falls back to `SMTP_DEFAULT_FROM_NAME` (default `Scoutrustning Notis`) |
 | smtp_host | text | SMTP server hostname |
 | smtp_port | integer | SMTP port (default 587) |
 | smtp_tls | text | `starttls` or `tls` (implicit) |
@@ -526,7 +527,7 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 | base_url_updated_by / base_url_updated_at | text / timestamptz | Who changed the URL and when |
 | created_at / updated_at | timestamptz | |
 
-**Note**: A system-wide SMTP fallback can be configured via `SMTP_DEFAULT_*` environment variables. Per-group settings override the system fallback. See [notifications.md](notifications.md).
+**Note**: A system-wide SMTP fallback can be configured via `SMTP_DEFAULT_*` environment variables, including `SMTP_DEFAULT_FROM_NAME` (default `Scoutrustning Notis`). A group `smtp_host` overrides the system fallback even when no password is stored (IP-authenticated relays); username/password are optional. See [notifications.md](notifications.md).
 
 **Custom domains**: `base_url` is managed by platform admins and used for notification links only after periodic verification. See [custom-domains.md](custom-domains.md).
 
@@ -914,7 +915,7 @@ See [notifications.md](docs/implementation/notifications.md) for the full design
 - Assignee picker UI on issue detail page (manager: searchable dropdown + remove chips; non-manager: read-only) ✅
 - Notification preference data layer + API: `GET/PUT/DELETE /me/notification-prefs`, `GET/PUT /group-settings/notification-defaults`, `ResolvePrefs` with user → group → system fallback ✅
 - Notification preferences UI on profile page: semantic table with Bokningar/Ärenden groups, inheritance hints, "Återställ" button ✅
-- `SMTPNotifier`: per-group SMTP config → `SMTP_DEFAULT_*` env fallback; `NoopNotifier` for demo mode; `CapturingNotifier` for tests ✅
+- `SMTPNotifier`: per-group SMTP config (host alone is enough; auth optional) → `SMTP_DEFAULT_*` env fallback; sender display name from `notification_from_name`/`SMTP_DEFAULT_FROM_NAME`; `NoopNotifier` for demo mode; `CapturingNotifier` for tests ✅
 - Event-triggered sends (fire-and-forget goroutines): all 9 booking + issue events ✅
 - Demo mode: `NoopNotifier` for event sends, `SMTPNotifier` for test-email endpoint; "Skicka testnotis" button in profile ✅
 - MJML email templates: branded header (blue-700), event banner (color-coded), booking card with items + notes, issue card with event history, plain-text alternative, Source Sans 3 font ✅

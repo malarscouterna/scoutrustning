@@ -482,12 +482,12 @@ Knappen **Återställ alla användares notiser till standard** skriver över all
 
 *(Kräver utrustningsansvarig)*
 
-Under **Profil → Kårinställningar → Aviseringar** väljer du om kåren ska använda egna SMTP-inställningar eller systemets standardavsändare.
+Under **Profil → Kårinställningar → Aviseringar** väljer du om kåren ska använda egna SMTP-inställningar eller systemets standardavsändare. Överst i avsnittet ser du vilken avsändare som används just nu.
 
-- **Utan eget SMTP**: systemets avsändaradress visas som informationstext. Om ingen systemstandard är konfigurerad visas en varning.
-- **Med eget SMTP**: markera kryssrutan för att visa formuläret. Fyll i från-adress, host, port, TLS-läge, användarnamn och lösenord för din e-postleverantör (t.ex. SendGrid, Gmail med applösenord, Mailgun). Lösenordet lagras krypterat. Lämna lösenordsfältet tomt för att behålla det befintliga.
+- **Utan eget SMTP**: systemets avsändaradress och avsändarnamn visas som information. Om ingen systemstandard är konfigurerad visas en varning.
+- **Med eget SMTP**: markera kryssrutan för att visa formuläret. Fyll i avsändaradress och avsändarnamn, SMTP-server, port, TLS-läge samt användarnamn och lösenord om leverantören kräver det (t.ex. SendGrid, Gmail med applösenord, Mailgun). Lösenordet lagras krypterat. En relay som autentiserar via IP behöver inget användarnamn eller lösenord - lämna båda tomma.
 
-Knappen **Skicka testnotis** skickar ett testmeddelande till din notise-postadress så att du kan kontrollera att konfigurationen fungerar.
+Det finns ingen separat spara-knapp. **Skicka testnotis** skickar ett testmeddelande till din notisadress och sparar inställningarna först när testet lyckas. Om testet misslyckas behålls den tidigare fungerande konfigurationen. Om du bockar av egna SMTP-inställningar och skickar ett lyckat test går kåren tillbaka till systemets avsändare direkt.
 
 ### Egen domän för notiser
 

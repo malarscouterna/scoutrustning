@@ -11,7 +11,6 @@ import (
 
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
-	"github.com/malarscouterna/scoutrustning/api/internal/domains"
 	"github.com/malarscouterna/scoutrustning/api/internal/i18n"
 	"github.com/malarscouterna/scoutrustning/api/internal/notifications"
 )
@@ -166,33 +165,13 @@ func (h *MeHandler) PostTestEmail(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusServiceUnavailable, "no smtp config")
 		return
 	}
-	lang := "sv"
-	to := claims.Email
-	if user, err := h.Q.GetUser(r.Context(), db.GetUserParams{ID: claims.MemberID, GroupID: claims.GroupID}); err == nil {
-		if user.Language.Valid && i18n.Supported(user.Language.String) {
-			lang = user.Language.String
-		}
-		if user.NotificationEmail.Valid {
-			to = user.NotificationEmail.String
-		}
-	}
-	baseURL := h.BaseURL
-	if baseURL == "" {
-		baseURL = "http://localhost:5173"
-	}
-	baseURL = domains.Effective(r.Context(), h.Q, claims.GroupID, baseURL)
-	group, _ := h.Q.GetGroup(r.Context(), claims.GroupID)
-	logoURL := notifications.GroupLogoURL(r.Context(), h.Q, claims.GroupID, baseURL)
-	htmlBody, textBody := notifications.RenderTestEmail(lang, claims.Name, group.Name, logoURL, baseURL)
-	msg := notifications.Message{
-		GroupID:  claims.GroupID,
-		To:       to,
-		Subject:  i18n.T(lang, "email_subject_test_email"),
-		Body:     htmlBody,
-		TextBody: textBody,
+	msg, err := buildTestEmailMessage(r.Context(), h.Q, claims, h.BaseURL)
+	if err != nil {
+		WriteError(w, http.StatusServiceUnavailable, err.Error())
+		return
 	}
 	if err := h.Notifier.Send(r.Context(), msg); err != nil {
-		slog.Error("test email failed", "to", to, "group", claims.GroupID, "err", err)
+		slog.Error("test email failed", "to", msg.To, "group", claims.GroupID, "err", err)
 		WriteError(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
@@ -248,29 +227,13 @@ func (h *MeHandler) PutNotificationEmail(w http.ResponseWriter, r *http.Request)
 
 	// Send a test email so the user can verify delivery.
 	if h.Notifier != nil {
-		lang := "sv"
-		if user, err := h.Q.GetUser(r.Context(), db.GetUserParams{ID: claims.MemberID, GroupID: claims.GroupID}); err == nil {
-			if user.Language.Valid && i18n.Supported(user.Language.String) {
-				lang = user.Language.String
-			}
-		}
-		baseURL := h.BaseURL
-		if baseURL == "" {
-			baseURL = "http://localhost:5173"
-		}
-		baseURL = domains.Effective(r.Context(), h.Q, claims.GroupID, baseURL)
-		group, _ := h.Q.GetGroup(r.Context(), claims.GroupID)
-		logoURL := notifications.GroupLogoURL(r.Context(), h.Q, claims.GroupID, baseURL)
-		htmlBody, textBody := notifications.RenderTestEmail(lang, claims.Name, group.Name, logoURL, baseURL)
-		msg := notifications.Message{
-			GroupID:  claims.GroupID,
-			To:       email,
-			Subject:  i18n.T(lang, "email_subject_test_email"),
-			Body:     htmlBody,
-			TextBody: textBody,
+		msg, buildErr := buildTestEmailMessage(r.Context(), h.Q, claims, h.BaseURL)
+		if buildErr != nil {
+			WriteError(w, http.StatusServiceUnavailable, buildErr.Error())
+			return
 		}
 		if sendErr := h.Notifier.Send(r.Context(), msg); sendErr != nil {
-			slog.Error("notification email test failed", "to", email, "group", claims.GroupID, "err", sendErr)
+			slog.Error("notification email test failed", "to", msg.To, "group", claims.GroupID, "err", sendErr)
 			WriteError(w, http.StatusServiceUnavailable, sendErr.Error())
 			return
 		}

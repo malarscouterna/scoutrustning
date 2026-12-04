@@ -4,6 +4,17 @@ A living log of completed work — what was built, when, and why. Major features
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2026-12-04
+
+### SMTP sender name, IP-relay support, and test-applies-config
+
+- **Per-group SMTP without a password**: a stored `smtp_host` now takes precedence even when no `smtp_key_encrypted` exists. Empty username means no auth, which supports IP-authenticated relays such as Gmail's relay. A stored key is only decrypted when a username is configured; decryption failures are reported instead of silently falling back to the system account.
+- **Sender display name**: migration `00031_notification_from_name.sql` adds `group_settings.notification_from_name`. `SMTPNotifier` renders `Name <address>` via `FromFormat`. Resolution falls back from the group name to `SMTP_DEFAULT_FROM_NAME`, then `Scoutrustning Notis`. `gen-env.sh` and Compose expose `SMTP_DEFAULT_FROM_NAME`.
+- **Test applies config**: new manager-only `POST /api/v1/group-settings/smtp-test` sends a test with the submitted config and persists it only on success. The settings UI has no separate SMTP Save button; a failed test leaves the saved config and the "currently using" status line untouched. Unchecking custom SMTP and passing a test clears the group override.
+- **Partial settings updates**: `PUT /api/v1/group-settings` now treats omitted fields as "keep existing", so saving permissions, language or archive settings no longer resets SMTP (or other sections). SMTP fields are written with `UpsertGroupSMTPConfig`.
+- **UI**: sender address + name side by side, server/port/TLS in one three-column row, username/password side by side, a no-auth hint for relays, an explicit "remove password" action, and a read-only effective-sender block driven by `smtp_effective_source/from/from_name`.
+- **Docs/deploy**: README now says `docker compose up -d api` after changing `.env` (a `restart` keeps the old environment). API, SPEC, notifications and user guide describe the new fields and flow.
+
 ## 2026-12-03
 
 ### Per-group custom notification domains
