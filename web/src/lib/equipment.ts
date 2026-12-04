@@ -17,7 +17,7 @@ export const DEFAULT_EQUIPMENT_STATUSES: EquipmentStatus[] = [...EQUIPMENT_STATU
 
 export const EQUIPMENT_GROUPINGS = ['category', 'location', 'none'] as const;
 export const EQUIPMENT_SORTS = ['name', 'approval', 'category', 'location'] as const;
-export const EQUIPMENT_VIEWS = ['list', 'grid'] as const;
+export const EQUIPMENT_VIEWS = ['list', 'grid', 'manage'] as const;
 export const EQUIPMENT_APPROVAL_FILTERS = ['all', 'preapproved', 'requires'] as const;
 
 export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
