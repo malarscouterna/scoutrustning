@@ -151,7 +151,7 @@ func runInitGroup(args []string) {
 	// 4c. Store an optional custom notification base URL. It is pending until
 	// the verifier confirms the domain serves this instance.
 	if *baseURL != "" {
-		cfg, err := domains.Set(ctx, q, tenantID, *baseURL, "cli:init-group")
+		cfg, err := domains.Set(ctx, q, tenantID, *baseURL)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Failed to set custom base URL: %v\n", err)
 			os.Exit(1)

@@ -74,66 +74,37 @@ func TestVerifyGroup_Success(t *testing.T) {
 	}
 }
 
-func TestVerifyGroup_ProbeFailure(t *testing.T) {
+func TestVerifyGroup_ProbeFailureAndFallback(t *testing.T) {
 	oldVerified := pgtype.Timestamptz{Time: time.Now().UTC().Add(-time.Hour), Valid: true}
-	store := newFakeStore()
-	store.settings = db.GroupSetting{
-		GroupID:           "766",
-		BaseUrl:           "https://custom.example",
-		BaseUrlVerifiedAt: oldVerified,
-	}
-
 	boom := errors.New("dial tcp: connection refused")
-	cfg, err := verifyGroup(context.Background(), store, "766", "instance-1",
-		func(_ context.Context, _ string, _ string) error { return boom })
+	failProbe := func(_ context.Context, _ string, _ string) error { return boom }
+	const canon = "https://canonical.example"
 
+	store := newFakeStore()
+	store.settings = db.GroupSetting{GroupID: "766", BaseUrl: "https://custom.example", BaseUrlVerifiedAt: oldVerified}
+
+	cfg, err := verifyGroup(context.Background(), store, "766", "instance-1", failProbe)
 	var probeErr *ProbeError
-	if !errors.As(err, &probeErr) {
-		t.Fatalf("expected *ProbeError, got %T: %v", err, err)
+	if !errors.As(err, &probeErr) || !errors.Is(err, boom) {
+		t.Fatalf("expected *ProbeError wrapping probe error, got %T: %v", err, err)
 	}
-	if !errors.Is(err, boom) {
-		t.Errorf("ProbeError does not wrap the probe error")
+	if cfg.Failures != 1 || cfg.LastError != boom.Error() {
+		t.Errorf("failures/last error = %d / %q", cfg.Failures, cfg.LastError)
 	}
-	if cfg.Failures != 1 {
-		t.Errorf("failures = %d, want 1", cfg.Failures)
-	}
-	if cfg.LastError != boom.Error() {
-		t.Errorf("last error = %q, want %q", cfg.LastError, boom.Error())
-	}
-	if !cfg.VerifiedAt.Valid || !cfg.VerifiedAt.Time.Equal(oldVerified.Time) {
+	if !cfg.VerifiedAt.Time.Equal(oldVerified.Time) {
 		t.Errorf("verified_at should be preserved on failure, got %v", cfg.VerifiedAt)
 	}
-	// Still active for the first two failures.
-	if cfg.Status() != "active" {
-		t.Errorf("status = %q, want active during grace window", cfg.Status())
-	}
-	if got := cfg.Effective("https://canonical.example"); got != "https://custom.example" {
-		t.Errorf("effective = %q, want custom during grace window", got)
-	}
-}
-
-func TestVerifyGroup_FailureCapAndFallback(t *testing.T) {
-	store := newFakeStore()
-	store.settings = db.GroupSetting{
-		GroupID:           "766",
-		BaseUrl:           "https://custom.example",
-		BaseUrlVerifiedAt: pgtype.Timestamptz{Time: time.Now().UTC().Add(-time.Hour), Valid: true},
-		BaseUrlFailures:   MaxFailures - 1,
+	if cfg.Status() != "active" || cfg.Effective(canon) != "https://custom.example" {
+		t.Errorf("expected custom domain to stay active during grace window, status %q", cfg.Status())
 	}
 
-	cfg, err := verifyGroup(context.Background(), store, "766", "instance-1",
-		func(_ context.Context, _ string, _ string) error { return errors.New("boom") })
+	store.settings.BaseUrlFailures = MaxFailures - 1
+	cfg, err = verifyGroup(context.Background(), store, "766", "instance-1", failProbe)
 	if err == nil {
 		t.Fatal("expected probe error")
 	}
-	if cfg.Failures != MaxFailures {
-		t.Errorf("failures = %d, want %d", cfg.Failures, MaxFailures)
-	}
-	if cfg.Status() != "failing" {
-		t.Errorf("status = %q, want failing", cfg.Status())
-	}
-	if got := cfg.Effective("https://canonical.example"); got != "https://canonical.example" {
-		t.Errorf("effective = %q, want fallback", got)
+	if cfg.Failures != MaxFailures || cfg.Status() != "failing" || cfg.Effective(canon) != canon {
+		t.Errorf("failures %d, status %q, effective %q: want failing fallback", cfg.Failures, cfg.Status(), cfg.Effective(canon))
 	}
 }
 
@@ -165,18 +136,6 @@ func TestVerifyGroup_RequiresInstanceID(t *testing.T) {
 	}
 }
 
-func TestVerifyGroup_NoBaseURL(t *testing.T) {
-	store := newFakeStore()
-	store.settings = db.GroupSetting{GroupID: "766"}
-
-	if _, err := verifyGroup(context.Background(), store, "766", "instance-1", noProbe); !errors.Is(err, ErrNoBaseURL) {
-		t.Fatalf("expected ErrNoBaseURL, got %v", err)
-	}
-	if store.updateParams != nil {
-		t.Error("state was updated with no base URL")
-	}
-}
-
 func TestVerifyGroup_ChangedDuringProbe(t *testing.T) {
 	store := newFakeStore()
 	store.updateRows = 0
@@ -196,40 +155,34 @@ func TestVerifyGroup_ChangedDuringProbe(t *testing.T) {
 	}
 }
 
-func TestVerifyGroup_StateUpdateError(t *testing.T) {
+func TestVerifyGroup_ErrorsPassThrough(t *testing.T) {
 	dbErr := errors.New("database unavailable")
-	store := newFakeStore()
-	store.updateErr = dbErr
-	store.settings = db.GroupSetting{
-		GroupID: "766",
-		BaseUrl: "https://custom.example",
+	withURL := db.GroupSetting{GroupID: "766", BaseUrl: "https://custom.example"}
+	tests := []struct {
+		name    string
+		setup   func(*fakeStore)
+		want    error
+		noWrite bool
+		notWrap bool
+	}{
+		{"no base url", func(s *fakeStore) { s.settings = db.GroupSetting{GroupID: "766"} }, ErrNoBaseURL, true, false},
+		{"get error", func(s *fakeStore) { s.getErr = dbErr }, dbErr, true, false},
+		{"group not found", func(s *fakeStore) { s.getErr = pgx.ErrNoRows }, ErrGroupNotFound, true, false},
+		{"state update error", func(s *fakeStore) { s.settings = withURL; s.updateErr = dbErr }, dbErr, false, true},
 	}
-
-	_, err := verifyGroup(context.Background(), store, "766", "instance-1", noProbe)
-	if !errors.Is(err, dbErr) {
-		t.Fatalf("expected state update error, got %v", err)
-	}
-	var probeErr *ProbeError
-	if errors.As(err, &probeErr) {
-		t.Error("state update error must not be reported as a probe failure")
-	}
-}
-
-func TestVerifyGroup_GetError(t *testing.T) {
-	dbErr := errors.New("database unavailable")
-	store := newFakeStore()
-	store.getErr = dbErr
-
-	if _, err := verifyGroup(context.Background(), store, "766", "instance-1", noProbe); !errors.Is(err, dbErr) {
-		t.Fatalf("expected get error, got %v", err)
-	}
-}
-
-func TestVerifyGroup_GroupNotFound(t *testing.T) {
-	store := newFakeStore()
-	store.getErr = pgx.ErrNoRows
-
-	if _, err := verifyGroup(context.Background(), store, "766", "instance-1", noProbe); !errors.Is(err, ErrGroupNotFound) {
-		t.Fatalf("expected ErrGroupNotFound, got %v", err)
+	for _, tt := range tests {
+		store := newFakeStore()
+		tt.setup(store)
+		_, err := verifyGroup(context.Background(), store, "766", "instance-1", noProbe)
+		if !errors.Is(err, tt.want) {
+			t.Errorf("%s: got %v, want %v", tt.name, err, tt.want)
+		}
+		if tt.noWrite && store.updateParams != nil {
+			t.Errorf("%s: state was updated", tt.name)
+		}
+		var probeErr *ProbeError
+		if tt.notWrap && errors.As(err, &probeErr) {
+			t.Errorf("%s: must not be reported as a probe failure", tt.name)
+		}
 	}
 }

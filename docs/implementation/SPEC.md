@@ -492,7 +492,7 @@ Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booki
 | file_id | uuid | UUID of the image files on disk (`{file_id}.webp`, `{file_id}_thumb.webp`, `{file_id}_square.webp`). Multiple rows can reference the same file_id (shared images). |
 | title | text | |
 | description | text | |
-| format | text | `landscape`, `portrait`, `square` — determines pixel dimensions |
+| format | text | `landscape`, `portrait`, `square` - determines pixel dimensions |
 | shared | boolean | Whether the image is visible in the shared browser for other groups to reuse |
 | attribution_mode | text | `first_name`, `full_name`, `custom` |
 | attribution_name | text | Nullable, used when attribution_mode is `custom` |
@@ -524,7 +524,6 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 | base_url | text | Optional custom notification base URL; empty means use `APP_BASE_URL` |
 | base_url_verified_at / base_url_checked_at | timestamptz | Verification state |
 | base_url_last_error / base_url_failures | text / integer | Last error and consecutive failures |
-| base_url_updated_by / base_url_updated_at | text / timestamptz | Who changed the URL and when |
 | created_at / updated_at | timestamptz | |
 
 **Note**: A system-wide SMTP fallback can be configured via `SMTP_DEFAULT_*` environment variables, including `SMTP_DEFAULT_FROM_NAME` (default `Scoutrustning Notis`). A group `smtp_host` overrides the system fallback even when no password is stored (IP-authenticated relays); username/password are optional. See [notifications.md](notifications.md).
@@ -546,7 +545,7 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 | error | text | Nullable, error message if failed |
 | created_at | timestamptz | |
 
-Deduplication table for scheduled notification jobs — prevents sending the same notification twice (e.g. overdue reminders).
+Deduplication table for scheduled notification jobs - prevents sending the same notification twice (e.g. overdue reminders).
 
 ### issue_reports
 | Column | Type | Notes |
@@ -918,9 +917,11 @@ See [notifications.md](docs/implementation/notifications.md) for the full design
 - `SMTPNotifier`: per-group SMTP config (host alone is enough; auth optional) → `SMTP_DEFAULT_*` env fallback; sender display name from `notification_from_name`/`SMTP_DEFAULT_FROM_NAME`; `NoopNotifier` for demo mode; `CapturingNotifier` for tests ✅
 - Event-triggered sends (fire-and-forget goroutines): all 9 booking + issue events ✅
 - Demo mode: `NoopNotifier` for event sends, `SMTPNotifier` for test-email endpoint; "Skicka testnotis" button in profile ✅
+  - **UPDATE (2026-12):** `POST /me/test-email` and the profile button were removed. The manager-only `POST /group-settings/smtp-test` (button in `/settings`) is the only test path; it is blocked in demo mode (`smtp_not_allowed_in_demo`).
 - MJML email templates: branded header (blue-700), event banner (color-coded), booking card with items + notes, issue card with event history, plain-text alternative, Source Sans 3 font ✅
 - Scheduled jobs: daily reminders (`start_date = tomorrow`) and overdue alerts (`end_date < today`), deduplicated via `notification_log`, fired at `NOTIFICATION_REMINDER_TIME` (default `08:00`) ✅
 - Group notification defaults UI + SMTP settings UI in group settings (manager only) ✅
+  - **UPDATE (2026-12):** the SMTP section has no Save button. `POST /group-settings/smtp-test` sends a test with the submitted config and persists it only on success; a stored password is reused only if host and username are unchanged. `PUT /group-settings` is a partial update for non-SMTP sections and no longer accepts SMTP fields; `smtp-test` is the only SMTP write path. See [notifications.md](notifications.md).
 - Group logo upload: `POST/DELETE /api/v1/group-settings/logo`; public serve at `/api/v1/public/groups/{id}/logo` (WebP) and `/logo.png` (email); shown in email header ✅
 - Per-group custom notification domain: `group_settings.base_url` + verification state, `set-group-base-url` CLI, periodic reachability check against `INSTANCE_ID`, automatic `APP_BASE_URL` fallback, read-only status in group settings, and admin failure alerts (including primary `APP_BASE_URL`) through the system SMTP path at most once per day per URL. See [custom-domains.md](custom-domains.md) ✅
 
@@ -1008,5 +1009,5 @@ A more visual browse and booking experience: user first picks a category (e.g. "
 
 - Overdue reminder schedule: daily at `NOTIFICATION_REMINDER_TIME` (env var, default `08:00`). Whether to make this configurable per group is TBD.
 - Whether booking date granularity needs to go below day level in the future.
-- Token refresh — currently the access token from initial login is used until expiry, then the user is redirected to re-authenticate. Auth.js token rotation could be added to refresh tokens silently.
-- `SETTINGS_ENCRYPTION_KEY` in `.env` for encrypting per-group SMTP keys — migrate to Docker secret in a future phase.
+- Token refresh - currently the access token from initial login is used until expiry, then the user is redirected to re-authenticate. Auth.js token rotation could be added to refresh tokens silently.
+- `SETTINGS_ENCRYPTION_KEY` in `.env` for encrypting per-group SMTP keys - migrate to Docker secret in a future phase.

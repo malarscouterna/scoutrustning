@@ -38,8 +38,6 @@ overdue swaps.
 | `base_url_checked_at` | Last attempt |
 | `base_url_last_error` | Last failure reason |
 | `base_url_failures` | Consecutive failures, reset on success |
-| `base_url_updated_by` | `cli:...` today, token name later |
-| `base_url_updated_at` | When the URL itself last changed |
 
 Status is derived, not stored:
 
@@ -97,8 +95,9 @@ the reverse proxy.
   the reverse proxy and Keycloak are set up.
 - If `ADMIN_EMAIL` is unset, alerting is disabled and logged once at startup.
 - A failed send is retried after one hour rather than on every check.
-- The cooldown is in memory; a restart during a continuing outage may send one
-  additional alert.
+- Known limitation: the cooldown is in memory. An API restart while a previously
+  verified domain (or the primary domain) is still failing sends a new alert after
+  the 30 s startup delay.
 
 Validation and SSRF guards:
 
@@ -142,10 +141,8 @@ docker compose exec api /bin/server set-group-base-url --org-id=766 --clear
 Without it the command reports `instance_id_not_configured` and does not change
 the verification state.
 
-The service functions in `api/internal/domains` are the single write path. A
-future token-authenticated self-service API can call the same `Set`, `Clear`,
-`Get` and `VerifyGroup` functions with the token name as `actor`; no CLI logic
-needs to be duplicated.
+The service functions in `api/internal/domains` are the single write path used by
+the CLI. They take no actor and the schema stores no "updated by" columns.
 
 Managers see the configured URL, status, last check and last error read-only in
 Kårinställningar. They cannot change it through the settings endpoint.
@@ -189,14 +186,8 @@ Notes:
 
 ## Future external API
 
-The planned token-authenticated self-service API should reuse
-`api/internal/domains`:
-
-- `Set(ctx, q, groupID, rawURL, actor)`
-- `Clear(ctx, q, groupID, actor)`
-- `Get(ctx, q, groupID)`
-- `VerifyGroup(ctx, q, groupID, instanceID)`
-
-`base_url_updated_by` already records who changed it. Self-service will also need
-ownership proof (DNS TXT or an HTTP token) and rate limiting before a group admin
+Not built; backlog only (see BACKLOG.md). A token-authenticated self-service API
+would need token issuance, an actor/audit trail (the `base_url_updated_by/at`
+columns were dropped) and
+ownership proof (DNS TXT or an HTTP token) plus rate limiting before a group admin
 can claim a URL; those are deliberately not part of the current CLI-only path.

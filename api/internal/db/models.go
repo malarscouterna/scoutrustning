@@ -175,8 +175,6 @@ type GroupSetting struct {
 	BaseUrlCheckedAt                 pgtype.Timestamptz `json:"base_url_checked_at"`
 	BaseUrlLastError                 string             `json:"base_url_last_error"`
 	BaseUrlFailures                  int32              `json:"base_url_failures"`
-	BaseUrlUpdatedBy                 string             `json:"base_url_updated_by"`
-	BaseUrlUpdatedAt                 pgtype.Timestamptz `json:"base_url_updated_at"`
 	NotificationFromName             string             `json:"notification_from_name"`
 }
 

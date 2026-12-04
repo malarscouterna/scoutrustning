@@ -22,15 +22,6 @@ import (
 // when a relay only provides a bare sender address.
 const DefaultFromName = "Scoutrustning Notis"
 
-// SMTPSource says where the effective SMTP configuration came from.
-type SMTPSource string
-
-const (
-	SMTPSourceNone   SMTPSource = "none"
-	SMTPSourceSystem SMTPSource = "system"
-	SMTPSourceCustom SMTPSource = "custom"
-)
-
 // SMTPConfig holds resolved SMTP settings for a single send. From is a bare
 // address; FromName is optional and rendered as the display name.
 type SMTPConfig struct {
@@ -80,7 +71,7 @@ type SMTPNotifier struct {
 }
 
 func (s *SMTPNotifier) Send(ctx context.Context, msg Message) error {
-	cfg, _, err := s.ResolveConfig(ctx, msg.GroupID)
+	cfg, err := s.ResolveConfig(ctx, msg.GroupID)
 	if err != nil {
 		return fmt.Errorf("smtp: no config available: %w", err)
 	}
@@ -91,7 +82,7 @@ func (s *SMTPNotifier) Send(ctx context.Context, msg Message) error {
 // custom host always uses that host, even when no password/key is stored
 // (IP-authenticated relays). A decryption failure is reported instead of
 // silently falling back to the system account.
-func (s *SMTPNotifier) ResolveConfig(ctx context.Context, groupID string) (SMTPConfig, SMTPSource, error) {
+func (s *SMTPNotifier) ResolveConfig(ctx context.Context, groupID string) (SMTPConfig, error) {
 	if groupID != "" && s.Q != nil {
 		gs, err := s.Q.GetGroupSettings(ctx, groupID)
 		switch {
@@ -100,23 +91,31 @@ func (s *SMTPNotifier) ResolveConfig(ctx context.Context, groupID string) (SMTPC
 			if len(gs.SmtpKeyEncrypted) > 0 && cfg.User != "" {
 				key, err := crypto.Decrypt(gs.SmtpKeyEncrypted)
 				if err != nil {
-					return SMTPConfig{}, SMTPSourceCustom,
-						fmt.Errorf("decrypt group SMTP password: %w", err)
+					return SMTPConfig{}, fmt.Errorf("decrypt group SMTP password: %w", err)
 				}
 				cfg.Password = string(key)
 			}
-			return cfg, SMTPSourceCustom, nil
+			return cfg, nil
 		case err != nil && !errors.Is(err, pgx.ErrNoRows):
-			return SMTPConfig{}, SMTPSourceNone,
-				fmt.Errorf("load group SMTP settings: %w", err)
+			return SMTPConfig{}, fmt.Errorf("load group SMTP settings: %w", err)
 		}
 	}
 
-	cfg, err := SystemSMTPConfig()
-	if err != nil {
-		return SMTPConfig{}, SMTPSourceNone, err
+	return SystemSMTPConfig()
+}
+
+// EffectiveSender reports which SMTP config a group sends with ("custom",
+// "system" or "none") and its sender, without decrypting any key. Display
+// metadata for the settings page; sends go through ResolveConfig.
+func EffectiveSender(gs db.GroupSetting) (source, from, name string) {
+	if strings.TrimSpace(gs.SmtpHost) != "" {
+		cfg := groupSMTPConfig(gs)
+		return "custom", cfg.From, cfg.FromName
 	}
-	return cfg, SMTPSourceSystem, nil
+	if cfg, err := SystemSMTPConfig(); err == nil {
+		return "system", cfg.From, cfg.FromName
+	}
+	return "none", "", ""
 }
 
 // SystemSMTPConfig reads the deployment-wide fallback from SMTP_DEFAULT_*.

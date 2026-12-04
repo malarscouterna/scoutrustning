@@ -12,7 +12,7 @@ import (
 )
 
 // buildTestEmailMessage renders the standard test notification for a user.
-// Shared by POST /me/test-email and the group-settings SMTP test endpoint so
+// Shared by the notification-email change and the group-settings SMTP test so
 // both show the same branding and links.
 func buildTestEmailMessage(
 	ctx context.Context,
@@ -34,10 +34,9 @@ func buildTestEmailMessage(
 		return notifications.Message{}, errors.New("no recipient email")
 	}
 
-	if baseURL == "" {
-		baseURL = "http://localhost:5173"
+	if cfg, err := domains.Get(ctx, q, claims.GroupID); err == nil {
+		baseURL = cfg.Effective(baseURL)
 	}
-	baseURL = domains.Effective(ctx, q, claims.GroupID, baseURL)
 	group, _ := q.GetGroup(ctx, claims.GroupID)
 	logoURL := notifications.GroupLogoURL(ctx, q, claims.GroupID, baseURL)
 	htmlBody, textBody := notifications.RenderTestEmail(lang, claims.Name, group.Name, logoURL, baseURL)

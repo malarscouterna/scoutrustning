@@ -18,7 +18,7 @@ Design and implementation document for the HTML email template system introduced
 | `gen-env.sh` - `APP_BASE_URL` for dev and demo/prod | ✅ done |
 | i18n keys (`email_banner_*`, `email_intro_*`, `email_cta_*`, etc.) | ✅ done |
 | `docker-compose.yml` - `APP_BASE_URL` env block | ✅ done |
-| `MeHandler` test-email - pass `BaseURL` | ✅ done |
+| `MeHandler` test-email - pass `BaseURL` (endpoint since removed) | ✅ done |
 | `TestNotifications_EventTriggered` - body assertions | ✅ done |
 | Bug fix: issue severity/status empty in `SendIssueResolved`/`Commented` | ✅ done |
 | Bug fix: `{title}` not substituted in issue email subjects | ✅ done |
@@ -131,7 +131,7 @@ Driven by `EMAIL_CTA_BG` placeholder.
 
 ### booking.mjml detail section
 
-Mirrors the `BookingCard` visual identity: date range prominent, team badge, status badge, notes. All items in the booking are listed — this is the primary content the recipient needs to act on.
+Mirrors the `BookingCard` visual identity: date range prominent, team badge, status badge, notes. All items in the booking are listed - this is the primary content the recipient needs to act on.
 
 ```
 +--------------------------------+

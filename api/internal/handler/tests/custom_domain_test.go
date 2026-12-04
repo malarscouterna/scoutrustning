@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -24,9 +23,10 @@ func TestGroupSettings_BaseURLExposedReadOnly(t *testing.T) {
 	t.Setenv("APP_BASE_URL", "https://canonical.example")
 	env.V1(func(r chi.Router) {
 		r.Mount("/group-settings", (&handler.GroupSettingsHandler{
-			Q:     env.Queries,
-			Pool:  env.Pool,
-			Perms: handler.NewPermissionCache(env.Queries),
+			Q:       env.Queries,
+			Pool:    env.Pool,
+			Perms:   handler.NewPermissionCache(env.Queries),
+			BaseURL: "https://canonical.example",
 		}).Routes())
 	})
 
@@ -46,15 +46,7 @@ func TestGroupSettings_BaseURLExposedReadOnly(t *testing.T) {
 		t.Errorf("expected canonical effective URL, got %v", settings["base_url_effective"])
 	}
 
-	if _, err := env.Pool.Exec(context.Background(), `
-		UPDATE group_settings
-		SET base_url = 'https://custom.example',
-		    base_url_verified_at = now(),
-		    base_url_checked_at = now(),
-		    base_url_failures = 0
-		WHERE group_id = '766'`); err != nil {
-		t.Fatalf("set active base url: %v", err)
-	}
+	setBaseURL(t, env, "766", "https://custom.example", 0)
 
 	resp, _ = manager.Get("/api/v1/group-settings")
 	json.NewDecoder(resp.Body).Decode(&settings)
@@ -89,129 +81,72 @@ func TestGroupSettings_BaseURLExposedReadOnly(t *testing.T) {
 	}
 }
 
+// setBaseURL stores a custom base URL for a group; verified=false leaves it pending.
+func setBaseURL(t *testing.T, env *testutil.TestEnv, groupID, url string, failures int32) {
+	t.Helper()
+	if _, err := env.Pool.Exec(context.Background(), `
+		UPDATE group_settings
+		SET base_url = $1,
+		    base_url_verified_at = now(),
+		    base_url_checked_at = now(),
+		    base_url_failures = $2
+		WHERE group_id = $3`, url, failures, groupID); err != nil {
+		t.Fatalf("set base url: %v", err)
+	}
+}
+
 func TestNotificationDispatch_CustomBaseURL(t *testing.T) {
 	d := setupDispatchEnv(t)
 	const canonical = "https://canonical.example"
 	const custom = "https://custom.example"
 
-	setBaseURL := func(t *testing.T, failures int32) {
+	bookingLinkBase := func(t *testing.T) string {
 		t.Helper()
-		if _, err := d.env.Pool.Exec(context.Background(), `
-			UPDATE group_settings
-			SET base_url = $1,
-			    base_url_verified_at = now(),
-			    base_url_checked_at = now(),
-			    base_url_failures = $2
-			WHERE group_id = $3`, custom, failures, d.groupID); err != nil {
-			t.Fatalf("set base url: %v", err)
+		b := d.newBooking(t)
+		n := &notifications.CapturingNotifier{}
+		notifications.SendBookingItemBlocked(context.Background(), d.q, n, &notifications.NoopNotifier{}, b, pgtypeUUID(t), "Sibley 1", canonical)
+		path := "/bookings/" + uuid.UUID(b.ID.Bytes).String()
+		switch {
+		case containsBody(n.Messages(), custom+path):
+			return custom
+		case containsBody(n.Messages(), canonical+path):
+			return canonical
 		}
+		t.Fatalf("booking email contained neither base URL: %+v", n.Messages())
+		return ""
 	}
 
-	t.Run("active custom URL is used for issue links", func(t *testing.T) {
-		setBaseURL(t, 0)
+	t.Run("active custom URL is used for links", func(t *testing.T) {
+		setBaseURL(t, d.env, d.groupID, custom, 0)
+		if got := bookingLinkBase(t); got != custom {
+			t.Errorf("base = %s, want custom", got)
+		}
 		issue := d.newIssue(t)
 		n := &notifications.CapturingNotifier{}
 		notifications.SendIssueCreated(context.Background(), d.q, n, &notifications.NoopNotifier{}, issue, canonical)
-
-		issueURL := custom + "/issues/" + uuid.UUID(issue.ID.Bytes).String()
-		wantUnsubscribe := custom + "/settings"
-		for _, msg := range n.Messages() {
-			if !strings.Contains(msg.Body, issueURL) {
-				t.Errorf("expected body to contain %s, got %s", issueURL, msg.Body)
-			}
-			if !strings.Contains(msg.Body, wantUnsubscribe) {
-				t.Errorf("expected body to contain %s", wantUnsubscribe)
-			}
-			if strings.Contains(msg.Body, canonical+"/issues/") {
-				t.Errorf("expected canonical issue URL not to be used")
-			}
-		}
-	})
-
-	t.Run("active custom URL is used for booking links", func(t *testing.T) {
-		setBaseURL(t, 0)
-		b := d.newBooking(t)
-		blockedItemID := pgtypeUUID(t)
-		n := &notifications.CapturingNotifier{}
-		notifications.SendBookingItemBlocked(context.Background(), d.q, n, &notifications.NoopNotifier{}, b, blockedItemID, "Sibley 1", canonical)
-
-		bookingURL := custom + "/bookings/" + uuid.UUID(b.ID.Bytes).String()
-		if !containsBody(n.Messages(), bookingURL) {
-			t.Errorf("expected booking email to contain %s", bookingURL)
+		if !containsBody(n.Messages(), custom+"/issues/"+uuid.UUID(issue.ID.Bytes).String()) ||
+			!containsBody(n.Messages(), custom+"/settings") {
+			t.Error("expected issue email to use the custom domain for issue and settings links")
 		}
 	})
 
 	t.Run("pending URL falls back to canonical", func(t *testing.T) {
-		setBaseURL(t, 0)
+		setBaseURL(t, d.env, d.groupID, custom, 0)
 		if _, err := d.env.Pool.Exec(context.Background(),
 			`UPDATE group_settings SET base_url_verified_at = NULL WHERE group_id = $1`, d.groupID); err != nil {
 			t.Fatalf("clear verification: %v", err)
 		}
-		b := d.newBooking(t)
-		blockedItemID := pgtypeUUID(t)
-		n := &notifications.CapturingNotifier{}
-		notifications.SendBookingItemBlocked(context.Background(), d.q, n, &notifications.NoopNotifier{}, b, blockedItemID, "Sibley 1", canonical)
-
-		bookingURL := canonical + "/bookings/" + uuid.UUID(b.ID.Bytes).String()
-		if !containsBody(n.Messages(), bookingURL) {
-			t.Errorf("expected booking email to contain %s", bookingURL)
+		if got := bookingLinkBase(t); got != canonical {
+			t.Errorf("base = %s, want canonical", got)
 		}
 	})
 
 	t.Run("failing URL falls back to canonical", func(t *testing.T) {
-		setBaseURL(t, domains.MaxFailures)
-		b := d.newBooking(t)
-		blockedItemID := pgtypeUUID(t)
-		n := &notifications.CapturingNotifier{}
-		notifications.SendBookingItemBlocked(context.Background(), d.q, n, &notifications.NoopNotifier{}, b, blockedItemID, "Sibley 1", canonical)
-
-		bookingURL := canonical + "/bookings/" + uuid.UUID(b.ID.Bytes).String()
-		if !containsBody(n.Messages(), bookingURL) {
-			t.Errorf("expected booking email to contain %s", bookingURL)
-		}
-		if containsBody(n.Messages(), custom+"/bookings/") {
-			t.Errorf("expected failing custom URL not to be used")
+		setBaseURL(t, d.env, d.groupID, custom, domains.MaxFailures)
+		if got := bookingLinkBase(t); got != canonical {
+			t.Errorf("base = %s, want canonical", got)
 		}
 	})
-}
-
-func TestTestEmail_CustomBaseURL(t *testing.T) {
-	env := testutil.SetupTestEnv(t)
-	t.Setenv("APP_BASE_URL", "https://canonical.example")
-	notifier := &notifications.CapturingNotifier{}
-	me := &handler.MeHandler{
-		Q:          env.Queries,
-		Perms:      handler.NewPermissionCache(env.Queries),
-		NotifPrefs: &handler.NotificationPrefsHandler{Q: env.Queries},
-		Notifier:   notifier,
-		BaseURL:    "https://canonical.example",
-	}
-	env.V1(func(r chi.Router) {
-		r.Mount("/me", me.Routes())
-	})
-
-	if _, err := env.Pool.Exec(context.Background(), `
-		UPDATE group_settings
-		SET base_url = 'https://custom.example',
-		    base_url_verified_at = now(),
-		    base_url_checked_at = now(),
-		    base_url_failures = 0
-		WHERE group_id = '766'`); err != nil {
-		t.Fatalf("set active base url: %v", err)
-	}
-
-	resp, _ := env.ClientAs("leader-yggdrasil").Post("/api/v1/me/test-email", nil)
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200, got %d", resp.StatusCode)
-	}
-	msgs := notifier.Messages()
-	if len(msgs) == 0 {
-		t.Fatal("expected one captured message, got none")
-	}
-	if !strings.Contains(msgs[0].Body, "https://custom.example/settings") {
-		t.Errorf("expected custom domain in test email body, got %s", msgs[0].Body)
-	}
 }
 
 func containsBody(msgs []notifications.Message, needle string) bool {
@@ -233,51 +168,11 @@ func pgtypeUUID(t *testing.T) pgtype.UUID {
 	return pgtype.UUID{Bytes: id, Valid: true}
 }
 
-func TestVerifyGroupRequiresInstanceID(t *testing.T) {
-	env := testutil.SetupTestEnv(t)
-	if _, err := env.Pool.Exec(context.Background(), `
-		UPDATE group_settings
-		SET base_url = 'https://custom.example',
-		    base_url_verified_at = now(),
-		    base_url_checked_at = now(),
-		    base_url_failures = 0
-		WHERE group_id = '766'`); err != nil {
-		t.Fatalf("set active base url: %v", err)
-	}
-
-	cfg, err := domains.VerifyGroup(context.Background(), env.Queries, "766", "")
-	if !errors.Is(err, domains.ErrInstanceIDNotSet) {
-		t.Fatalf("expected ErrInstanceIDNotSet, got %v", err)
-	}
-	if cfg.Failures != 0 {
-		t.Errorf("missing instance id must not count as a failure, got %d", cfg.Failures)
-	}
-
-	var failures int32
-	var lastError string
-	if err := env.Pool.QueryRow(context.Background(),
-		`SELECT base_url_failures, base_url_last_error FROM group_settings WHERE group_id = '766'`).
-		Scan(&failures, &lastError); err != nil {
-		t.Fatalf("read state: %v", err)
-	}
-	if failures != 0 || lastError != "" {
-		t.Errorf("verification state changed: failures=%d last_error=%q", failures, lastError)
-	}
-}
-
 func TestSetSameURLKeepsVerification(t *testing.T) {
 	env := testutil.SetupTestEnv(t)
-	if _, err := env.Pool.Exec(context.Background(), `
-		UPDATE group_settings
-		SET base_url = 'https://custom.example',
-		    base_url_verified_at = now(),
-		    base_url_checked_at = now(),
-		    base_url_failures = 0
-		WHERE group_id = '766'`); err != nil {
-		t.Fatalf("set active base url: %v", err)
-	}
+	setBaseURL(t, env, "766", "https://custom.example", 0)
 
-	cfg, err := domains.Set(context.Background(), env.Queries, "766", "https://custom.example/", "test")
+	cfg, err := domains.Set(context.Background(), env.Queries, "766", "https://custom.example/")
 	if err != nil {
 		t.Fatalf("set same URL: %v", err)
 	}

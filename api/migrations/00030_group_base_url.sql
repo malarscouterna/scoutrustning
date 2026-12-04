@@ -9,15 +9,11 @@ ALTER TABLE group_settings
     ADD COLUMN base_url_verified_at timestamptz,
     ADD COLUMN base_url_checked_at timestamptz,
     ADD COLUMN base_url_last_error text NOT NULL DEFAULT '',
-    ADD COLUMN base_url_failures integer NOT NULL DEFAULT 0,
-    ADD COLUMN base_url_updated_by text NOT NULL DEFAULT '',
-    ADD COLUMN base_url_updated_at timestamptz;
+    ADD COLUMN base_url_failures integer NOT NULL DEFAULT 0;
 
 -- +goose Down
 
 ALTER TABLE group_settings
-    DROP COLUMN IF EXISTS base_url_updated_at,
-    DROP COLUMN IF EXISTS base_url_updated_by,
     DROP COLUMN IF EXISTS base_url_failures,
     DROP COLUMN IF EXISTS base_url_last_error,
     DROP COLUMN IF EXISTS base_url_checked_at,

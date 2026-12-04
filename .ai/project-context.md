@@ -32,8 +32,10 @@ ms-utrustning/
 │   │   ├── handler/        # HTTP handlers per resource
 │   │   ├── db/             # sqlc generated code + queries
 │   │   ├── i18n/           # i18n package: T(), Supported(), //go:embed messages/*.json
+│   │   ├── domains/        # Custom notification domains: verification + alerts
 │   │   ├── images/         # Image upload, processing (govips), serving
-│   │   └── notify/         # Email + Google Chat notifications
+│   │   ├── linkcheck/      # Daily article link checker
+│   │   └── notifications/  # Email + Google Chat notifications
 │   ├── migrations/         # goose SQL migration files
 │   ├── sqlc.yaml
 │   ├── go.mod
@@ -61,14 +63,16 @@ ms-utrustning/
 │   ├── patches/            # pnpm patches for dependencies
 │   └── Dockerfile
 ├── docs/
-│   ├── SPEC.md             # Full specification (living document)
 │   ├── API.md              # API reference (keep updated)
-│   ├── BACKLOG.md          # Open work items
-│   ├── accomplished.md     # Completed work log
-│   ├── i18n.md             # i18n architecture and implementation plan
-│   ├── issues-and-events.md
-│   ├── article-status-refactor.md
-│   └── guide.md            # User-facing guide (shown in UI)
+│   ├── guide.md            # User-facing guide (shown in UI)
+│   └── implementation/
+│       ├── SPEC.md         # Full specification (living document)
+│       ├── BACKLOG.md      # Open work items
+│       ├── accomplished.md # Completed work log
+│       ├── i18n.md         # i18n architecture and implementation plan
+│       ├── custom-domains.md, notifications.md, ...  # Per-feature design docs
+│       ├── issues-and-events.md
+│       └── article-status-refactor.md
 ├── .amazonq/rules/
 │   ├── project-context.md  # This file - reference
 │   ├── coding-conventions.md # How to write code
@@ -120,7 +124,7 @@ ms-utrustning/
 - Each organisation may have one optional `group_settings.base_url`. It is stored pending, verified periodically against `https://<host>/api/health` (`instance_id` = `INSTANCE_ID`), and used only while active. Three consecutive failed checks fall back to `APP_BASE_URL`.
 - The primary `APP_BASE_URL` is checked on the same daily schedule outside dev/demo. A previously active custom domain or the primary domain failing sends an admin alert through the system SMTP fallback (`ADMIN_EMAIL`, same path as the signup email), at most once per 24 hours per URL. Pending domains do not alert.
 - The custom URL only affects links. It never feeds OAuth, CSRF, `ORIGIN`, cookies or tenant resolution. Tenant identity still comes from ScoutID claims.
-- Managed by platform admins through `set-group-base-url` / `init-group --base-url`; managers see status read-only in group settings. The same `api/internal/domains` service is intended for a future token-authenticated self-service API.
+- Managed by platform admins through `set-group-base-url` / `init-group --base-url`; managers see status read-only in group settings.
 - See `docs/implementation/custom-domains.md`.
 
 ## Notification email settings
@@ -128,7 +132,7 @@ ms-utrustning/
 - A group uses its own SMTP config whenever `group_settings.smtp_host` is set. Username/password are optional: IP-authenticated relays have neither. A stored key is only decrypted when a username is configured.
 - Without a group host, `SMTP_DEFAULT_*` is the deployment fallback. The sender display name resolves as `notification_from_name` → `SMTP_DEFAULT_FROM_NAME` → `Scoutrustning Notis`.
 - SMTP settings have no separate Save button. `POST /group-settings/smtp-test` sends a test with the submitted config and persists it only on success; a failed test leaves the saved config untouched. Unchecking custom SMTP and passing a test clears the group override.
-- `PUT /group-settings` is a partial update: omitted fields keep their stored values, so saving one settings section never resets another. `PUT` is no longer used for SMTP settings by the UI.
+- `PUT /group-settings` is a partial update for non-SMTP sections (omitted fields keep their stored values) and does not accept SMTP fields; SMTP is written only via `POST /group-settings/smtp-test`.
 
 ## Identity & auth architecture
 
