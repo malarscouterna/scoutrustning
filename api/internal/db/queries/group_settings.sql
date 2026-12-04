@@ -130,8 +130,6 @@ UPDATE group_settings SET
     base_url_checked_at = NULL,
     base_url_last_error = '',
     base_url_failures = 0,
-    base_url_updated_by = @updated_by,
-    base_url_updated_at = now(),
     updated_at = now()
 WHERE group_id = @group_id
 RETURNING *;
@@ -143,8 +141,6 @@ UPDATE group_settings SET
     base_url_checked_at = NULL,
     base_url_last_error = '',
     base_url_failures = 0,
-    base_url_updated_by = @updated_by,
-    base_url_updated_at = now(),
     updated_at = now()
 WHERE group_id = @group_id;
 
@@ -158,8 +154,9 @@ UPDATE group_settings SET
 WHERE group_id = @group_id AND base_url = @base_url;
 
 -- name: ListGroupsWithBaseURL :many
-SELECT group_id, base_url, base_url_verified_at, base_url_failures
-FROM group_settings
+-- Deliberately cross-tenant: the background verifier scans every group with a
+-- custom domain. Each follow-up read/write is scoped by group_id.
+SELECT group_id FROM group_settings
 WHERE base_url <> '';
 
 -- name: ClearAllGchatSpacesForGroup :exec

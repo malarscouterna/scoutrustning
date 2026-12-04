@@ -1179,7 +1179,7 @@ Returns the effective (merged) notification preferences for the active group. Re
 `default_policy`: the non-user effective default (what the user would get if their override were removed).
 
 ### `PUT /api/v1/me/notification-prefs`
-Partial update — only keys present in the body are changed. A `null` value removes the user's override for that event (reverts to team/group/system default).
+Partial update - only keys present in the body are changed. A `null` value removes the user's override for that event (reverts to team/group/system default).
 
 **Body**
 ```json
@@ -1325,13 +1325,6 @@ through `PUT /group-settings`. See
 ### 🔒 `PUT /api/v1/group-settings`
 ```json
 {
-  "notification_email_from": "utrustning@example.com",
-  "notification_from_name": "Utrustningsgruppen",
-  "smtp_host": "smtp.example.com",
-  "smtp_port": 587,
-  "smtp_tls": "starttls",
-  "smtp_user": "apikey",
-  "smtp_key": "sk-new-key",
   "default_approval_level": "none",
   "default_access_unknown": "view",
   "default_access_troop": "book",
@@ -1341,18 +1334,17 @@ through `PUT /group-settings`. See
 }
 ```
 Partial update: omitted fields keep their stored values. This is important
-because the settings page saves one section at a time.
+because the settings page saves one section at a time. Covers approval and
+access defaults, permission roles, language and archive days.
 
-`smtp_key`: omitted or `null` = keep the existing key when a username is set;
-non-empty = encrypt and store. An empty `smtp_user` means "no authentication"
-and also clears any stored key, which is the correct setup for an
-IP-authenticated relay. To remove a stored password, clear the username as
-well; an empty `smtp_key` with a non-empty username is rejected
-(`smtp_password_required`).
+SMTP fields (`notification_email_from`, `notification_from_name`, `smtp_host`,
+`smtp_port`, `smtp_tls`, `smtp_user`, `smtp_key`) are not accepted here and are
+ignored like any unknown field. SMTP is configured only through
+`POST /group-settings/smtp-test`.
 
-`base_url` is intentionally not accepted here. Custom notification domains are
-managed by platform admins through the CLI/token API so DNS and Keycloak setup
-stay under operator control; group managers only read the status.
+`base_url` is intentionally not accepted either. Custom notification domains are
+managed by platform admins through the CLI so DNS and Keycloak setup stay under
+operator control; group managers only read the status.
 
 **Response** `200` | `400` | `403`
 
@@ -1374,9 +1366,15 @@ the saved configuration untouched.
 }
 ```
 `use_custom_smtp: false` tests and then applies the system default, clearing
-the group override. `smtp_key` follows the same rules as `PUT`: omit it to keep
-an existing key, send a non-empty value to replace it. A custom host with an
-empty username and no key is a valid IP-authenticated relay.
+the group override. `smtp_key`: omit it to keep an existing key, send a
+non-empty value to replace it. The stored key is reused only if the host and
+username are unchanged; otherwise the request fails with `400`
+`smtp_password_required` and the password must be sent again. An empty
+`smtp_user` means "no authentication" and clears any stored key; a non-empty
+`smtp_user` with no key available is rejected the same way. A custom host with
+an empty username and no key is a valid IP-authenticated relay. In demo mode the
+endpoint returns `403` `smtp_not_allowed_in_demo`. This is the only endpoint
+that writes SMTP settings.
 
 **Response** `200` (updated settings, same shape as `GET`) | `400` | `403` |
 `502` when the SMTP server rejects the send. On `502` the error message contains

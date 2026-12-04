@@ -237,14 +237,7 @@
 		categories = data.categories;
 		groupSettings = data.groupSettings;
 		if (data.groupSettings) {
-			const gs = data.groupSettings;
-			settingsForm.notification_email_from = gs.notification_email_from ?? '';
-			settingsForm.notification_from_name = gs.notification_from_name ?? '';
-			settingsForm.smtp_host = gs.smtp_host ?? '';
-			settingsForm.smtp_port = gs.smtp_port ?? 587;
-			settingsForm.smtp_tls = gs.smtp_tls ?? 'starttls';
-			settingsForm.smtp_user = gs.smtp_user ?? '';
-			useGroupSmtp = !!gs.smtp_host;
+			syncSmtpForm(data.groupSettings);
 		}
 	});
 
@@ -291,6 +284,18 @@
 		smtp_key: ''
 	});
 	let smtpTesting = $state(false);
+
+	// Reset the SMTP form fields from stored group settings.
+	function syncSmtpForm(gs: GroupSettings) {
+		settingsForm.notification_email_from = gs.notification_email_from ?? '';
+		settingsForm.notification_from_name = gs.notification_from_name ?? '';
+		settingsForm.smtp_host = gs.smtp_host ?? '';
+		settingsForm.smtp_port = gs.smtp_port ?? 587;
+		settingsForm.smtp_tls = gs.smtp_tls ?? 'starttls';
+		settingsForm.smtp_user = gs.smtp_user ?? '';
+		settingsForm.smtp_key = '';
+		useGroupSmtp = !!gs.smtp_host;
+	}
 
 	let settingsMessage = $state('');
 	let settingsError = $state('');
@@ -1056,17 +1061,8 @@
 			const updated = await api.testSmtpSettings(payload);
 			groupSettings = updated;
 			// Reset the form to the saved config (the test endpoint persists it on success).
-			settingsForm.notification_email_from = updated.notification_email_from ?? '';
-			settingsForm.notification_from_name = updated.notification_from_name ?? '';
-			settingsForm.smtp_host = updated.smtp_host ?? '';
-			settingsForm.smtp_port = updated.smtp_port ?? 587;
-			settingsForm.smtp_tls = updated.smtp_tls ?? 'starttls';
-			settingsForm.smtp_user = updated.smtp_user ?? '';
-			settingsForm.smtp_key = '';
-			useGroupSmtp = !!updated.smtp_host;
-			const savedMessage = m.page_profile_smtp_test_saved();
-			settingsMessage = savedMessage;
-			setTimeout(() => { if (settingsMessage === savedMessage) settingsMessage = ''; }, 5000);
+			syncSmtpForm(updated);
+			flash((v) => settingsMessage = v, m.page_profile_smtp_test_saved());
 		} catch (e) {
 			if (e instanceof ApiError && e.statusCode === 502) {
 				settingsError = m.page_profile_smtp_test_failed({ error: e.message });
@@ -2445,7 +2441,7 @@
 							</label>
 							<label class="block min-w-0">
 								<span class="text-sm text-neutral-600 block mb-1">{m.page_profile_smtp_from_name()}</span>
-								<input type="text" bind:value={settingsForm.notification_from_name} placeholder={groupSettings?.system_smtp_from_name ?? 'Scoutrustning Notis'} class="border rounded px-2 py-1 text-sm w-full" />
+								<input type="text" bind:value={settingsForm.notification_from_name} placeholder={groupSettings?.system_smtp_from_name ?? ''} class="border rounded px-2 py-1 text-sm w-full" />
 							</label>
 						</div>
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -117,9 +116,8 @@ func main() {
 		smtpNotifier := &notifications.SMTPNotifier{Q: queries}
 		gchatNotifier := &notifications.GChatNotifier{Q: queries, LabelTeam: personasEnabled}
 
-		// In demo mode, event sends from handlers are suppressed via NoopNotifier.
-		// The legacy /me test-email endpoint returns "skipped" in demo mode, and the
-		// manager-only group-settings SMTP test is blocked there too.
+		// In demo mode, event sends from handlers are suppressed via NoopNotifier,
+		// and the manager-only group-settings SMTP test is blocked.
 		var eventNotifier notifications.Notifier = smtpNotifier
 		var eventGChatNotifier notifications.Notifier = gchatNotifier
 		if demoMode {
@@ -129,7 +127,7 @@ func main() {
 
 		notifPrefsHandler := &handler.NotificationPrefsHandler{Q: queries}
 		appBaseURL := getenv("APP_BASE_URL", "http://localhost:5173")
-		meHandler := &handler.MeHandler{Q: queries, Perms: permCache, NotifPrefs: notifPrefsHandler, Notifier: smtpNotifier, PersonaIDs: personaIDs, DemoMode: demoMode, BaseURL: appBaseURL}
+		meHandler := &handler.MeHandler{Q: queries, Perms: permCache, NotifPrefs: notifPrefsHandler, Notifier: smtpNotifier, DemoMode: demoMode, BaseURL: appBaseURL}
 
 		articles := &handler.ArticleHandler{Q: queries, Pool: pool, Perms: permCache}
 		locations := &handler.LocationHandler{Q: queries}
@@ -290,36 +288,12 @@ func main() {
 				slog.Warn("domain alerting disabled: ADMIN_EMAIL is not set")
 			} else {
 				alertNotifier := &notifications.SMTPNotifier{Q: queries}
+				serverBinary := "/bin/server"
+				if devMode {
+					serverBinary = "./tmp/server"
+				}
 				alertFn = func(ctx context.Context, a domains.Alert) error {
-					scope := "Primary domain (APP_BASE_URL)"
-					checkCmd := ""
-					if !a.Primary {
-						scope = fmt.Sprintf("Organisation %s", a.GroupID)
-						if a.GroupName != "" {
-							scope = fmt.Sprintf("%s (%s)", a.GroupName, a.GroupID)
-						}
-						if a.OrgType != "" && a.OrgID != "" {
-							binary := "/bin/server"
-							if devMode {
-								binary = "./tmp/server"
-							}
-							checkCmd = fmt.Sprintf(
-								"docker compose exec api %s set-group-base-url --org-type=%s --org-id=%s --check",
-								binary, a.OrgType, a.OrgID,
-							)
-						}
-					}
-
-					htmlBody, textBody := notifications.RenderDomainAlertEmail(notifications.DomainAlertEmailData{
-						BaseURL:        a.BaseURL,
-						Scope:          scope,
-						Status:         a.Status,
-						Error:          a.Error,
-						CheckedAt:      a.CheckedAt,
-						LastVerifiedAt: a.LastVerifiedAt,
-						CheckCommand:   checkCmd,
-						Primary:        a.Primary,
-					})
+					htmlBody, textBody := notifications.RenderDomainAlertEmail(a, serverBinary)
 					return alertNotifier.Send(ctx, notifications.Message{
 						To:       adminTo,
 						Subject:  notifications.DomainAlertSubject(a.BaseURL),

@@ -28,7 +28,7 @@ Withheld from the dependency freshness audit (`docs/implementation/pre-release.m
 
 ## English user guide
 
-`docs/guide.md` is the source for the in-app guide page and is currently written in Swedish only. An English version is needed once the English UI is fully rolled out. Deferred — low priority until there are actual English-speaking users.
+`docs/guide.md` is the source for the in-app guide page and is currently written in Swedish only. An English version is needed once the English UI is fully rolled out. Deferred - low priority until there are actual English-speaking users.
 
 ## Auth redirect loop - remove debug logging
 
@@ -249,32 +249,32 @@ When a user wants to consolidate two active pickups into one, there is no merge 
 
 `TestPersonalEmailPolicy_BroadcastEmailConfigured` and `TestPersonalEmailPolicy_GchatSpaceConfigured` fail intermittently on repeated full-suite runs, including on a clean `HEAD` without local changes (observed 2026-12-02). The final run is green, so it looks like timing/ordering in the shared test environment rather than a product bug. Investigate and stabilise.
 
-## Notifications — blocking gaps (feat/notifications branch)
+## Notifications - blocking gaps (feat/notifications branch)
 
 These must be resolved before the `feat/notifications` branch can merge.
 
-**GChat broadcast for issue events** — Partially fixed (IssueHandler gained `GChatNotifier`; `SendIssueCreated/Resolved/Commented` call `sendBroadcastGChat`). Full resolution tracked in Phase 3.7: `issue_resolved` and `issue_commented` need Gruppkanal system defaults, `sendBroadcastEmail` for all issue events, and teamID plumbing for personal email policy. See `docs/implementation/notifications-phase35.md` Phase 3.7.
+**GChat broadcast for issue events** - Partially fixed (IssueHandler gained `GChatNotifier`; `SendIssueCreated/Resolved/Commented` call `sendBroadcastGChat`). Full resolution tracked in Phase 3.7: `issue_resolved` and `issue_commented` need Gruppkanal system defaults, `sendBroadcastEmail` for all issue events, and teamID plumbing for personal email policy. See `docs/implementation/notifications-phase35.md` Phase 3.7.
 
-**Integration tests for team notification settings** — `GET /teams/{id}/notification-settings` and `PUT /teams/{id}/notification-settings` (team email, prefs, gruppkanal_channels) have zero test coverage. No external dependencies — same pattern as `notification_prefs_test.go`. Should cover: team member can read/write, non-member is rejected, gruppkanal_channels NULL/empty/explicit values resolve correctly.
+**Integration tests for team notification settings** - `GET /teams/{id}/notification-settings` and `PUT /teams/{id}/notification-settings` (team email, prefs, gruppkanal_channels) have zero test coverage. No external dependencies - same pattern as `notification_prefs_test.go`. Should cover: team member can read/write, non-member is rejected, gruppkanal_channels NULL/empty/explicit values resolve correctly.
 
-**Integration tests for force-notification-defaults** — `POST /group-settings/force-notification-defaults` has zero test coverage. Should verify: all users in the group have `notification_prefs` reset to `{}`, all teams have `gruppkanal_channels` reset to NULL, response contains correct reset counts.
+**Integration tests for force-notification-defaults** - `POST /group-settings/force-notification-defaults` has zero test coverage. Should verify: all users in the group have `notification_prefs` reset to `{}`, all teams have `gruppkanal_channels` reset to NULL, response contains correct reset counts.
 
-**Integration test for PUT /teams/{id}/name** — trivial, no external dependencies.
+**Integration test for PUT /teams/{id}/name** - trivial, no external dependencies.
 
-## Notifications — deferred items
+## Notifications - deferred items
 
-**GChat card richness (Cards v2)** — `GChatNotifier.Send` currently posts plain text. Upgrade to `cardsV2` with a colour-coded header band (matching email event colours), key-value field widgets (dates, team, status, item count), and a CTA button row. All data is available from `BookingEmailData` / `IssueEmailData`. Phase 3.7 already adds the two-message thread structure (opener + detail) — card formatting is a pure visual upgrade on top of that and can be dropped in without structural changes.
+**GChat card richness (Cards v2)** - `GChatNotifier.Send` currently posts plain text. Upgrade to `cardsV2` with a colour-coded header band (matching email event colours), key-value field widgets (dates, team, status, item count), and a CTA button row. All data is available from `BookingEmailData` / `IssueEmailData`. Phase 3.7 already adds the two-message thread structure (opener + detail) - card formatting is a pure visual upgrade on top of that and can be dropped in without structural changes.
 
-**Personal GChat DMs** — Broadcast-only for now. Personal DMs require storing the user's Google identity at login (only feasible if the OIDC provider is Google Workspace).
+**Personal GChat DMs** - Broadcast-only for now. Personal DMs require storing the user's Google identity at login (only feasible if the OIDC provider is Google Workspace).
 
-**Slack / Teams** — Follow the same additive pattern as GChat: new `Notifier`, append channel id to `enabled_channels`, setup UI section in Integrationer. No other changes needed.
+**Slack / Teams** - Follow the same additive pattern as GChat: new `Notifier`, append channel id to `enabled_channels`, setup UI section in Integrationer. No other changes needed.
 
-**Push notifications** — Requires service worker registration, push subscription storage per user/device, and a Web Push API sender. Channel taxonomy already documented in Phase 3.6 to keep the data model extensible.
+**Push notifications** - Requires service worker registration, push subscription storage per user/device, and a Web Push API sender. Channel taxonomy already documented in Phase 3.6 to keep the data model extensible.
 
-**Email MJML logo cleanup** — The logo `<img>` is currently injected into a `<mj-text>` wrapper. A future pass should use a proper `<mj-image>` section with a conditional raw block for the text fallback.
+**Email MJML logo cleanup** - The logo `<img>` is currently injected into a `<mj-text>` wrapper. A future pass should use a proper `<mj-image>` section with a conditional raw block for the text fallback.
 
 ## Custom domains - deferred items
 
-**Token-authenticated self-service API** - Group admins should eventually set their own custom domain through an external API using scoped tokens, instead of the platform admin running `set-group-base-url`. The `api/internal/domains` service already exposes `Set`, `Clear`, `Get` and `VerifyGroup` with an `actor` argument, and `base_url_updated_by` records the caller. Remaining work: token issuance/scopes, ownership proof (DNS TXT or HTTP token), rate limiting, and audit surfacing. See [custom-domains.md](custom-domains.md).
+**Token-authenticated self-service API** - Group admins should eventually set their own custom domain through an external API using scoped tokens, instead of the platform admin running `set-group-base-url`. The `api/internal/domains` service has `Set`, `Clear`, `Get` and `VerifyGroup`, but no actor and no audit columns (`base_url_updated_by/at` were dropped). Remaining work: an actor/audit trail, token issuance/scopes, ownership proof (DNS TXT or HTTP token), rate limiting, and audit surfacing. See [custom-domains.md](custom-domains.md).
 
 **Caddy on-demand TLS ask endpoint** - A deployment using Caddy `on_demand_tls` could authorise certificate issuance by consulting `group_settings.base_url`. No endpoint exists yet; current deployments add custom hosts to the Caddy site block explicitly. Would remove the manual proxy step from the custom-domain checklist.

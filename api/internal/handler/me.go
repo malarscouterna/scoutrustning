@@ -20,12 +20,10 @@ type MeHandler struct {
 	Perms *PermissionCache
 	// NotifPrefs handles /me/notification-prefs sub-routes.
 	NotifPrefs *NotificationPrefsHandler
-	// Notifier is used exclusively by the test-email endpoint.
+	// Notifier sends the confirmation email after a notification address change.
 	Notifier notifications.Notifier
-	// PersonaIDs is non-nil in demo mode. Persona users are skipped by test-email.
-	PersonaIDs map[string]bool
-	DemoMode   bool
-	BaseURL    string
+	DemoMode bool
+	BaseURL  string
 }
 
 func (h *MeHandler) Routes() chi.Router {
@@ -33,7 +31,6 @@ func (h *MeHandler) Routes() chi.Router {
 	r.Get("/", h.Get)
 	r.Put("/language", h.PutLanguage)
 	r.Put("/notification-email", h.PutNotificationEmail)
-	r.Post("/test-email", h.PostTestEmail)
 	r.Delete("/", h.Remove)
 	r.Mount("/notification-prefs", h.NotifPrefs.MeRoutes())
 	return r
@@ -149,33 +146,6 @@ func (h *MeHandler) Get(w http.ResponseWriter, r *http.Request) {
 			"personal_booking": perms.PersonalBooking,
 		},
 	})
-}
-
-func (h *MeHandler) PostTestEmail(w http.ResponseWriter, r *http.Request) {
-	claims, ok := auth.ClaimsFromContext(r.Context())
-	if !ok {
-		WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	if h.DemoMode || (h.PersonaIDs != nil && h.PersonaIDs[claims.MemberID]) {
-		WriteJSON(w, http.StatusOK, map[string]any{"skipped": true})
-		return
-	}
-	if h.Notifier == nil {
-		WriteError(w, http.StatusServiceUnavailable, "no smtp config")
-		return
-	}
-	msg, err := buildTestEmailMessage(r.Context(), h.Q, claims, h.BaseURL)
-	if err != nil {
-		WriteError(w, http.StatusServiceUnavailable, err.Error())
-		return
-	}
-	if err := h.Notifier.Send(r.Context(), msg); err != nil {
-		slog.Error("test email failed", "to", msg.To, "group", claims.GroupID, "err", err)
-		WriteError(w, http.StatusServiceUnavailable, err.Error())
-		return
-	}
-	WriteJSON(w, http.StatusOK, map[string]any{"sent": true})
 }
 
 func (h *MeHandler) PutNotificationEmail(w http.ResponseWriter, r *http.Request) {

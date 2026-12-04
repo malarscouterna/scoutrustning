@@ -15,8 +15,7 @@ import (
 )
 
 // runSetGroupBaseURL is the platform-admin command for managing a group's
-// optional custom notification domain. The same operations are reused by a
-// future token-authenticated self-service API.
+// optional custom notification domain.
 func runSetGroupBaseURL(args []string) {
 	fs := flag.NewFlagSet("set-group-base-url", flag.ExitOnError)
 	orgType := fs.String("org-type", auth.OrgTypeGroup, "Scoutnet organisation type")
@@ -61,13 +60,13 @@ func runSetGroupBaseURL(args []string) {
 
 	actionTaken := false
 	if *clear {
-		if err := domains.Clear(ctx, q, tenantID, "cli:set-group-base-url"); err != nil {
+		if err := domains.Clear(ctx, q, tenantID); err != nil {
 			fatalDomainError("Failed to clear base URL", err)
 		}
 		fmt.Println("Cleared custom base URL - notifications use APP_BASE_URL.")
 		actionTaken = true
 	} else if *baseURL != "" {
-		cfg, err := domains.Set(ctx, q, tenantID, *baseURL, "cli:set-group-base-url")
+		cfg, err := domains.Set(ctx, q, tenantID, *baseURL)
 		if err != nil {
 			fatalDomainError("Failed to set base URL", err)
 		}
@@ -80,7 +79,7 @@ func runSetGroupBaseURL(args []string) {
 		if err != nil && errors.Is(err, domains.ErrGroupNotFound) {
 			fatalDomainError("Verification failed", err)
 		}
-		printDomainState(cfg)
+		printDomainState(tenantID, cfg)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Verification failed: %v\n", err)
 			os.Exit(1)
@@ -94,7 +93,7 @@ func runSetGroupBaseURL(args []string) {
 		if err != nil {
 			fatalDomainError("Failed to read base URL", err)
 		}
-		printDomainState(cfg)
+		printDomainState(tenantID, cfg)
 	}
 }
 
@@ -107,8 +106,8 @@ func fatalDomainError(action string, err error) {
 	os.Exit(1)
 }
 
-func printDomainState(cfg domains.Config) {
-	fmt.Printf("Organisation: %s\n", cfg.GroupID)
+func printDomainState(tenantID string, cfg domains.Config) {
+	fmt.Printf("Organisation: %s\n", tenantID)
 	fmt.Printf("Base URL:     %s\n", displayValue(cfg.BaseURL))
 	fmt.Printf("Status:       %s\n", cfg.Status())
 	if cfg.CheckedAt.Valid {
@@ -122,12 +121,6 @@ func printDomainState(cfg domains.Config) {
 	}
 	if cfg.LastError != "" {
 		fmt.Printf("Last error:   %s\n", cfg.LastError)
-	}
-	if cfg.UpdatedBy != "" {
-		fmt.Printf("Updated by:   %s\n", cfg.UpdatedBy)
-	}
-	if cfg.UpdatedAt.Valid {
-		fmt.Printf("Updated at:   %s\n", cfg.UpdatedAt.Time.UTC().Format("2006-01-02T15:04:05Z"))
 	}
 }
 

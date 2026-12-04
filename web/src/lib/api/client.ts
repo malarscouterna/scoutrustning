@@ -643,7 +643,7 @@ export function createApiClient(opts: FetchOptions = {}) {
 		// Group settings
 		getGroupSettings: () => request<GroupSettings>('/group-settings', opts),
 		getManagerContacts: () => request<ManagerContacts>('/group-settings/contacts', opts),
-		updateGroupSettings: (data: { notification_email_from?: string; notification_from_name?: string; smtp_host?: string; smtp_port?: number; smtp_tls?: string; smtp_user?: string; smtp_key?: string | null; default_approval_level?: string; default_language?: string; draft_archive_days?: number; rejected_archive_days?: number }) =>
+		updateGroupSettings: (data: { default_approval_level?: string; default_language?: string; draft_archive_days?: number; rejected_archive_days?: number }) =>
 			requestMut<GroupSettings>('/group-settings', 'PUT', data, opts),
 		testSmtpSettings: (data: {
 			use_custom_smtp: boolean;

@@ -62,19 +62,15 @@ func (e *ProbeError) Unwrap() error { return e.Err }
 
 // Config is a group's custom-domain state.
 type Config struct {
-	GroupID    string
 	BaseURL    string
 	VerifiedAt pgtype.Timestamptz
 	CheckedAt  pgtype.Timestamptz
 	LastError  string
 	Failures   int32
-	UpdatedBy  string
-	UpdatedAt  pgtype.Timestamptz
 }
 
 // Alert describes a failed domain check that should reach the platform admin.
 type Alert struct {
-	Key            string
 	BaseURL        string
 	GroupID        string
 	GroupName      string
@@ -103,14 +99,11 @@ type probeFunc func(ctx context.Context, baseURL, expectedInstanceID string) err
 // FromGroupSetting converts the DB row to the smaller domain config.
 func FromGroupSetting(s db.GroupSetting) Config {
 	return Config{
-		GroupID:    s.GroupID,
 		BaseURL:    s.BaseUrl,
 		VerifiedAt: s.BaseUrlVerifiedAt,
 		CheckedAt:  s.BaseUrlCheckedAt,
 		LastError:  s.BaseUrlLastError,
 		Failures:   s.BaseUrlFailures,
-		UpdatedBy:  s.BaseUrlUpdatedBy,
-		UpdatedAt:  s.BaseUrlUpdatedAt,
 	}
 }
 
@@ -194,9 +187,8 @@ func Normalize(raw string) (string, error) {
 	return "https://" + host, nil
 }
 
-// Set stores a group's custom URL and resets verification to pending. This is
-// the single write path shared by the CLI today and a token API later.
-func Set(ctx context.Context, q *db.Queries, groupID, rawURL, actor string) (Config, error) {
+// Set stores a group's custom URL and resets verification to pending.
+func Set(ctx context.Context, q *db.Queries, groupID, rawURL string) (Config, error) {
 	normalized, err := Normalize(rawURL)
 	if err != nil {
 		return Config{}, err
@@ -211,9 +203,8 @@ func Set(ctx context.Context, q *db.Queries, groupID, rawURL, actor string) (Con
 		return existing, nil
 	}
 	row, err := q.SetGroupBaseURL(ctx, db.SetGroupBaseURLParams{
-		BaseUrl:   normalized,
-		UpdatedBy: actor,
-		GroupID:   groupID,
+		BaseUrl: normalized,
+		GroupID: groupID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -225,11 +216,8 @@ func Set(ctx context.Context, q *db.Queries, groupID, rawURL, actor string) (Con
 }
 
 // Clear removes a group's custom URL and resets verification state.
-func Clear(ctx context.Context, q *db.Queries, groupID, actor string) error {
-	rows, err := q.ClearGroupBaseURL(ctx, db.ClearGroupBaseURLParams{
-		UpdatedBy: actor,
-		GroupID:   groupID,
-	})
+func Clear(ctx context.Context, q *db.Queries, groupID string) error {
+	rows, err := q.ClearGroupBaseURL(ctx, groupID)
 	if err != nil {
 		return err
 	}
@@ -240,11 +228,7 @@ func Clear(ctx context.Context, q *db.Queries, groupID, actor string) error {
 }
 
 // Get loads a group's custom-domain state.
-func Get(ctx context.Context, q *db.Queries, groupID string) (Config, error) {
-	return getConfig(ctx, q, groupID)
-}
-
-func getConfig(ctx context.Context, store groupSettingsStore, groupID string) (Config, error) {
+func Get(ctx context.Context, store groupSettingsStore, groupID string) (Config, error) {
 	settings, err := store.GetGroupSettings(ctx, groupID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -253,16 +237,6 @@ func getConfig(ctx context.Context, store groupSettingsStore, groupID string) (C
 		return Config{}, err
 	}
 	return FromGroupSetting(settings), nil
-}
-
-// Effective resolves the base URL for a group, falling back when no custom URL
-// is active. Convenience wrapper for callers that only need the string.
-func Effective(ctx context.Context, q *db.Queries, groupID, fallback string) string {
-	cfg, err := Get(ctx, q, groupID)
-	if err != nil {
-		return fallback
-	}
-	return cfg.Effective(fallback)
 }
 
 // VerifyGroup probes the group's configured domain and records the result.
@@ -279,7 +253,7 @@ func verifyGroup(
 	expectedInstanceID string,
 	probeFn probeFunc,
 ) (Config, error) {
-	cfg, err := getConfig(ctx, store, groupID)
+	cfg, err := Get(ctx, store, groupID)
 	if err != nil {
 		return Config{}, err
 	}
@@ -361,23 +335,23 @@ func StartVerifier(
 		lastAttempt := make(map[string]time.Time)
 
 		run := func() {
-			rows, err := q.ListGroupsWithBaseURL(ctx)
+			groupIDs, err := q.ListGroupsWithBaseURL(ctx)
 			if err != nil {
 				slog.Error("custom domain verifier: list groups failed", "error", err)
 				return
 			}
-			for _, row := range rows {
-				cfg, verifyErr := VerifyGroup(ctx, q, row.GroupID, expectedInstanceID)
+			for _, groupID := range groupIDs {
+				cfg, verifyErr := VerifyGroup(ctx, q, groupID, expectedInstanceID)
 				if verifyErr != nil {
 					var probeErr *ProbeError
 					switch {
 					case errors.As(verifyErr, &probeErr):
 						slog.Warn("custom domain verification failed",
-							"group", row.GroupID, "url", cfg.BaseURL, "error", probeErr.Err)
+							"group", groupID, "url", cfg.BaseURL, "error", probeErr.Err)
 						// A pending domain is expected to fail until DNS/proxy work
 						// is done; only alert for a domain that had been active.
 						if cfg.VerifiedAt.Valid {
-							group, _ := q.GetGroup(ctx, row.GroupID)
+							group, _ := q.GetGroup(ctx, groupID)
 							status := cfg.Status()
 							if status == "active" {
 								// The check failed but the three-failure fallback
@@ -385,9 +359,8 @@ func StartVerifier(
 								status = "degraded"
 							}
 							a := Alert{
-								Key:            cfg.BaseURL,
 								BaseURL:        cfg.BaseURL,
-								GroupID:        row.GroupID,
+								GroupID:        groupID,
 								GroupName:      group.Name,
 								OrgType:        group.OrgType,
 								OrgID:          group.ScoutnetID,
@@ -400,16 +373,16 @@ func StartVerifier(
 						}
 					case errors.Is(verifyErr, ErrChangedDuringProbe):
 						slog.Info("custom domain changed during verification; stale result ignored",
-							"group", row.GroupID)
+							"group", groupID)
 					case errors.Is(verifyErr, ErrNoBaseURL):
 						// Cleared while the scheduler was running.
 					default:
 						slog.Error("custom domain verification state update failed",
-							"group", row.GroupID, "url", cfg.BaseURL, "error", verifyErr)
+							"group", groupID, "url", cfg.BaseURL, "error", verifyErr)
 					}
 					continue
 				}
-				slog.Info("custom domain verified", "group", row.GroupID, "url", cfg.BaseURL)
+				slog.Info("custom domain verified", "group", groupID, "url", cfg.BaseURL)
 			}
 
 			if !checkPrimary {
@@ -419,7 +392,6 @@ func StartVerifier(
 				slog.Warn("primary domain verification failed",
 					"url", primaryURL, "error", verifyErr)
 				sendAlert(ctx, alert, lastAlert, lastAttempt, Alert{
-					Key:       "primary:" + primaryURL,
 					BaseURL:   primaryURL,
 					Primary:   true,
 					Status:    "failed",
@@ -464,19 +436,23 @@ func sendAlert(
 	if alert == nil {
 		return
 	}
+	key := a.BaseURL
+	if a.Primary {
+		key = "primary:" + key
+	}
 	now := time.Now().UTC()
-	if prev, ok := lastAlert[a.Key]; ok && now.Sub(prev) < AlertCooldown {
+	if prev, ok := lastAlert[key]; ok && now.Sub(prev) < AlertCooldown {
 		return
 	}
-	if prev, ok := lastAttempt[a.Key]; ok && now.Sub(prev) < AlertRetryCooldown {
+	if prev, ok := lastAttempt[key]; ok && now.Sub(prev) < AlertRetryCooldown {
 		return
 	}
-	lastAttempt[a.Key] = now
+	lastAttempt[key] = now
 	if err := alert(ctx, a); err != nil {
 		slog.Error("domain alert email failed", "url", a.BaseURL, "error", err)
 		return
 	}
-	lastAlert[a.Key] = now
+	lastAlert[key] = now
 }
 
 // probe fetches the public health marker over the custom domain and confirms
