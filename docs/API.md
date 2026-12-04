@@ -1266,9 +1266,19 @@ Returns group settings. SMTP key is returned masked.
 ```json
 {
   "notification_email_from": "utrustning@example.com",
+  "notification_from_name": "Utrustningsgruppen",
+  "smtp_host": "smtp.example.com",
+  "smtp_port": 587,
+  "smtp_tls": "starttls",
+  "smtp_user": "apikey",
   "smtp_key_set": true,
   "smtp_key_masked": "sk-...7f2a",
-  "gchat_webhook_url": "https://chat.googleapis.com/...",
+  "system_smtp_configured": true,
+  "system_smtp_from": "noreply@example.com",
+  "system_smtp_from_name": "Scoutrustning Notis",
+  "smtp_effective_source": "custom",
+  "smtp_effective_from": "utrustning@example.com",
+  "smtp_effective_from_name": "Utrustningsgruppen",
   "default_approval_level": "none",
   "default_access_unknown": "view",
   "default_access_troop": "book",
@@ -1284,6 +1294,18 @@ Returns group settings. SMTP key is returned masked.
   "base_url_last_error": ""
 }
 ```
+`notification_from_name`: optional sender display name for the group. Empty
+means "use the system default" (`SMTP_DEFAULT_FROM_NAME`, default
+`Scoutrustning Notis`).
+
+`system_smtp_from_name`: the deployment-level sender display name.
+
+`smtp_effective_source`, `smtp_effective_from` and `smtp_effective_from_name`
+are read-only. They describe the SMTP configuration notification emails
+currently use: `custom` when the group has `smtp_host`, `system` when only
+`SMTP_DEFAULT_HOST` is configured, otherwise `none`. A custom host does not
+require a password: IP-authenticated relays are supported.
+
 `notification_channels`: ordered list of active channel identifiers for this group. Currently always `["email"]`. Used by the frontend to determine which columns to render in the notification prefs table.
 
 `admin_email`: the deployment's platform/system contact (`ADMIN_EMAIL`), not a
@@ -1304,8 +1326,12 @@ through `PUT /group-settings`. See
 ```json
 {
   "notification_email_from": "utrustning@example.com",
+  "notification_from_name": "Utrustningsgruppen",
+  "smtp_host": "smtp.example.com",
+  "smtp_port": 587,
+  "smtp_tls": "starttls",
+  "smtp_user": "apikey",
   "smtp_key": "sk-new-key",
-  "gchat_webhook_url": "https://chat.googleapis.com/...",
   "default_approval_level": "none",
   "default_access_unknown": "view",
   "default_access_troop": "book",
@@ -1314,13 +1340,49 @@ through `PUT /group-settings`. See
   "default_language": "sv"
 }
 ```
-`smtp_key`: `null` = keep existing, `""` = clear, non-empty = encrypt and store.
+Partial update: omitted fields keep their stored values. This is important
+because the settings page saves one section at a time.
+
+`smtp_key`: omitted or `null` = keep the existing key when a username is set;
+non-empty = encrypt and store. An empty `smtp_user` means "no authentication"
+and also clears any stored key, which is the correct setup for an
+IP-authenticated relay. To remove a stored password, clear the username as
+well; an empty `smtp_key` with a non-empty username is rejected
+(`smtp_password_required`).
 
 `base_url` is intentionally not accepted here. Custom notification domains are
 managed by platform admins through the CLI/token API so DNS and Keycloak setup
 stay under operator control; group managers only read the status.
 
 **Response** `200` | `400` | `403`
+
+### 🔒 `POST /api/v1/group-settings/smtp-test`
+Tries the submitted SMTP configuration by sending a test email to the manager,
+and persists the configuration only if the send succeeds. A failed test leaves
+the saved configuration untouched.
+
+**Body**
+```json
+{
+  "use_custom_smtp": true,
+  "notification_email_from": "utrustning@example.com",
+  "notification_from_name": "Utrustningsgruppen",
+  "smtp_host": "smtp.example.com",
+  "smtp_port": 587,
+  "smtp_tls": "starttls",
+  "smtp_user": ""
+}
+```
+`use_custom_smtp: false` tests and then applies the system default, clearing
+the group override. `smtp_key` follows the same rules as `PUT`: omit it to keep
+an existing key, send a non-empty value to replace it. A custom host with an
+empty username and no key is a valid IP-authenticated relay.
+
+**Response** `200` (updated settings, same shape as `GET`) | `400` | `403` |
+`502` when the SMTP server rejects the send. On `502` the error message contains
+the SMTP error and nothing is saved. Managers are trusted to configure outbound
+SMTP, so the endpoint connects to the submitted host; platform operators who
+need to restrict destinations should do so at the network layer.
 
 ---
 

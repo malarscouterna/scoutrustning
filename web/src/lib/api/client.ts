@@ -228,6 +228,7 @@ export interface AvailabilityGroup {
 
 export interface GroupSettings {
 	notification_email_from: string;
+	notification_from_name: string;
 	smtp_host: string;
 	smtp_port: number;
 	smtp_tls: string;
@@ -236,6 +237,10 @@ export interface GroupSettings {
 	smtp_key_masked: string;
 	system_smtp_configured: boolean;
 	system_smtp_from: string;
+	system_smtp_from_name: string;
+	smtp_effective_source: 'system' | 'custom' | 'none';
+	smtp_effective_from: string;
+	smtp_effective_from_name: string;
 	gchat_configured: boolean;
 	gchat_admin_email: string;
 	default_approval_level: string;
@@ -638,8 +643,19 @@ export function createApiClient(opts: FetchOptions = {}) {
 		// Group settings
 		getGroupSettings: () => request<GroupSettings>('/group-settings', opts),
 		getManagerContacts: () => request<ManagerContacts>('/group-settings/contacts', opts),
-		updateGroupSettings: (data: { notification_email_from?: string; smtp_host?: string; smtp_port?: number; smtp_tls?: string; smtp_user?: string; smtp_key?: string | null; default_approval_level?: string; default_language?: string; draft_archive_days?: number; rejected_archive_days?: number }) =>
+		updateGroupSettings: (data: { notification_email_from?: string; notification_from_name?: string; smtp_host?: string; smtp_port?: number; smtp_tls?: string; smtp_user?: string; smtp_key?: string | null; default_approval_level?: string; default_language?: string; draft_archive_days?: number; rejected_archive_days?: number }) =>
 			requestMut<GroupSettings>('/group-settings', 'PUT', data, opts),
+		testSmtpSettings: (data: {
+			use_custom_smtp: boolean;
+			notification_email_from: string;
+			notification_from_name: string;
+			smtp_host: string;
+			smtp_port: number;
+			smtp_tls: string;
+			smtp_user: string;
+			smtp_key?: string;
+		}) =>
+			requestMut<GroupSettings>('/group-settings/smtp-test', 'POST', data, opts),
 		uploadGchatKey: (keyJson: string, adminEmail: string) =>
 			requestMut<{ gchat_configured: boolean; gchat_admin_email: string; spaces: GChatSpace[] }>('/group-settings/gchat-key', 'POST', { key_json: JSON.parse(keyJson), admin_email: adminEmail }, opts),
 		deleteGchatKey: () =>
@@ -662,8 +678,6 @@ updateLanguage: (language: string | null) =>
 			requestMut<void>('/me/notification-prefs', 'DELETE', undefined, opts),
 		setNotificationEmail: (email: string | null) =>
 			requestMut<{ sent?: boolean; cleared?: boolean; skipped?: boolean }>('/me/notification-email', 'PUT', { email: email ?? '' }, opts),
-		sendTestEmail: () =>
-			requestMut<{ sent?: boolean; skipped?: boolean }>('/me/test-email', 'POST', undefined, opts),
 		getGroupNotificationDefaults: () =>
 			request<{
 				defaults: Record<string, PerEventPrefs>;

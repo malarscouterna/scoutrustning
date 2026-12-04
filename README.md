@@ -89,9 +89,9 @@ In dev mode, no login is required. Use the persona switcher (floating panel) to 
 
 [Mailpit](https://mailpit.axllent.org/) is included in the dev Compose stack — it starts automatically with `docker compose up`. It catches all outgoing email and shows it in a web UI at `http://localhost:8025`. No configuration needed; the generated `.env` already points at it (`SMTP_DEFAULT_HOST=mailpit`).
 
-To test against a real provider instead, set `SMTP_DEFAULT_*` in `.env` to your mail provider credentials (SendGrid, Mailgun, a Gmail app password, etc.) and restart the API container.
+To test against a real provider instead, set `SMTP_DEFAULT_*` in `.env` to your mail provider credentials (SendGrid, Mailgun, a Gmail app password, etc.), then recreate the API container with `docker compose up -d api`. A plain `docker compose restart` keeps the old environment. `SMTP_DEFAULT_FROM_NAME` controls the sender display name and defaults to `Scoutrustning Notis`. A group with its own SMTP host uses that host; if the group has no sender address, it falls back to `SMTP_DEFAULT_FROM`/`SMTP_DEFAULT_FROM_NAME`. The settings page shows which sender is active.
 
-Use the **Skicka testnotis** button on your profile page (group settings tab) to send a test email without triggering a booking event.
+Use the **Skicka testnotis** button under **Kårinställningar → Aviseringar** to send a test email. The button applies the SMTP settings only when the test succeeds; a failed test leaves the previous configuration active.
 
 Booking events (confirmed, rejected, etc.) trigger emails automatically during `./dev-seed.sh`. Check Mailpit at `http://localhost:8025` after seeding.
 

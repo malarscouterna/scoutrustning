@@ -14,6 +14,7 @@ A fallback SMTP configuration for groups that have not set their own. Stored as 
 
 ```
 SMTP_DEFAULT_FROM=noreply@example.com
+SMTP_DEFAULT_FROM_NAME=Scoutrustning Notis   # display name; default if unset
 SMTP_DEFAULT_HOST=smtp.example.com
 SMTP_DEFAULT_PORT=587
 SMTP_DEFAULT_TLS=starttls          # starttls | tls (implicit). Default: starttls
@@ -21,9 +22,9 @@ SMTP_DEFAULT_USER=apikey
 SMTP_DEFAULT_KEY=<plaintext, never logged>
 ```
 
-Auth method: PLAIN (covers Gmail app passwords, SendGrid, Mailgun, Brevo, and similar providers). Not configurable — no realistic use case for alternatives.
+Auth method: PLAIN (covers Gmail app passwords, SendGrid, Mailgun, Brevo, and similar providers) when a username is configured. Not configurable — no realistic use case for alternatives. A relay that authenticates by IP needs no username or password; leave both empty.
 
-`SETTINGS_ENCRYPTION_KEY` (already required for other encrypted fields) is also used here. **`gen-env.sh` must be updated to include both `SETTINGS_ENCRYPTION_KEY` and the `SMTP_DEFAULT_*` vars** (with `CHANGEME` placeholders for demo/prod modes; omitted in dev mode since SMTP is a no-op there).
+`SETTINGS_ENCRYPTION_KEY` (already required for other encrypted fields) is also used here. `gen-env.sh` includes `SETTINGS_ENCRYPTION_KEY` and the `SMTP_DEFAULT_*` vars (with `CHANGEME` placeholders for demo/prod, and Mailpit for dev).
 
 The system-wide default is managed by the server operator, not by any scout group.
 
@@ -34,13 +35,14 @@ Each group can configure their own SMTP sender in group settings. All fields exc
 | Field | Stored as | Notes |
 |---|---|---|
 | `notification_email_from` | plain text | e.g. `utrustning@malarscouterna.se` |
+| `notification_from_name` | plain text | optional display name; falls back to `SMTP_DEFAULT_FROM_NAME` (default `Scoutrustning Notis`) |
 | `smtp_host` | plain text | e.g. `smtp.gmail.com` |
 | `smtp_port` | integer | e.g. `587` |
 | `smtp_tls` | plain text | `starttls` \| `tls`. Defaults to `starttls` if unset |
 | `smtp_user` | plain text | e.g. `apikey` (SendGrid) or a Gmail address |
 | `smtp_key_encrypted` | AES-256-GCM encrypted bytes | Same `crypto.Encrypt`/`crypto.Decrypt` pattern, keyed by `SETTINGS_ENCRYPTION_KEY` |
 
-When sending, the API checks for a per-group SMTP key first. If none is set, it falls back to the system-wide env config. If neither is configured, notification sending fails gracefully (logged, not returned as an error to the caller).
+When sending, the API uses the per-group config whenever `smtp_host` is set, **even if no password/key is stored** (IP-authenticated relays). A stored key is decrypted only when a username is configured. If decryption fails, the send fails with a clear error instead of silently falling back to the system account. If the group has no host, the system-wide env config is used. If neither is configured, notification sending fails gracefully (logged, not returned as an error to the caller).
 
 The `smtp_key_encrypted` field is never returned in API responses. The group settings endpoint returns `smtp_key_set: bool` and `smtp_key_masked: string` (first 3 + last 4 chars), exactly as today. All other per-group SMTP fields are returned as-is.
 
@@ -321,7 +323,7 @@ type Message struct {
 
 `GroupID` is set by `send.go` before calling `Notifier.Send` so the notifier can look up per-group SMTP config without needing a separate constructor argument.
 
-`SMTPNotifier` resolves config per-send: per-group fields (`smtp_host`, `smtp_port`, `smtp_tls`, `smtp_user`, `crypto.Decrypt(smtp_key_encrypted)`) → system env vars (`SMTP_DEFAULT_*`). TLS mode maps to go-mail's `mail.TLSOpportunistic` (STARTTLS) or `mail.TLSMandatory` (implicit TLS). Auth is always PLAIN. `NoopNotifier` discards silently; `CapturingNotifier` (mutex-safe) records messages for tests.
+`SMTPNotifier` resolves config per-send: per-group fields (`smtp_host`, `smtp_port`, `smtp_tls`, `smtp_user`, optional `crypto.Decrypt(smtp_key_encrypted)`) → system env vars (`SMTP_DEFAULT_*`). A group host is enough; the key is optional for IP-authenticated relays. The sender display name comes from `notification_from_name`, then `SMTP_DEFAULT_FROM_NAME`, then `Scoutrustning Notis`. TLS mode maps to go-mail's `mail.TLSOpportunistic` (STARTTLS) or `mail.WithSSL()` (implicit TLS). Auth is PLAIN when a username is set, otherwise none. `NoopNotifier` discards silently; `CapturingNotifier` (mutex-safe) records messages for tests.
 
 ### Fire and forget
 
@@ -496,19 +498,20 @@ Email bodies are minimal stub HTML built inline with i18n keys. Visual polish de
 
 **Demo mode protection:**
 
-In `DEMO_MODE=true`, `main.go` wires `NoopNotifier` for all handler event sends. The test-email endpoint always uses `SMTPNotifier` directly regardless of mode, so demo visitors can verify SMTP config.
+In `DEMO_MODE=true`, `main.go` wires `NoopNotifier` for all handler event sends. The legacy `/me/test-email` endpoint returns `{"skipped": true}` for demo mode and personas. The group-settings SMTP test is manager-only and blocked in demo mode (`smtp_not_allowed_in_demo`).
 
-**Test email endpoint:**
+**Test email endpoints:**
 
 ```
-POST /api/v0/me/test-email
+POST /api/v1/me/test-email                 # legacy, personal notification email
+POST /api/v1/group-settings/smtp-test      # manager-only, applies config on success
 ```
 
-- **Personas**: returns `{"skipped": true}` 200 — no send.
-- **Real users**: sends via `SMTPNotifier` (per-group → env fallback). Returns `{"sent": true}` or 503 if SMTP not configured.
-- **Demo mode**: sends — intentional, designated way for demo visitors to verify email.
+- **Personas (legacy endpoint)**: returns `{"skipped": true}` 200 - no send.
+- **Real users (legacy endpoint)**: sends via `SMTPNotifier` (per-group → env fallback). Returns `{"sent": true}` or 503 if SMTP not configured.
+- **Group settings test**: sends with the submitted config (custom or system) and persists it only on success. `400`/`403`/`502` on failure; the saved config is untouched.
 
-Frontend: "Skicka testnotis" button in the Aviseringar section of the group settings tab on `/profile`. Shows success/error inline. Button and endpoint both live in `MeHandler`.
+Frontend: the manager-only "Skicka testnotis" button in the Aviseringar section of `/settings` uses the group-settings endpoint. The legacy personal test button lives in `MeHandler`; both render the same branded test email through `buildTestEmailMessage`.
 
 **API response:**
 ```json
@@ -533,15 +536,23 @@ Both live in the group settings tab of `/profile` (manager only).
 
 **SMTP settings section ("Aviseringar"):**
 
-A checkbox "Använd egna SMTP-inställningar" controls whether the group overrides the system SMTP. When unchecked, the system sender address (`SMTP_DEFAULT_FROM`) is shown as informational text. When checked, a form appears with: Från-adress, SMTP-server, Port, TLS-läge (STARTTLS / Implicit TLS), Användarnamn, Lösenord. Saving with the checkbox unchecked clears all per-group SMTP fields. The password field leaves the existing key unchanged when left blank (nil vs empty string pattern already in use).
+A read-only status block shows the saved/effective configuration (`smtp_effective_source`, `smtp_effective_from`, `smtp_effective_from_name`): system SMTP, custom SMTP, or none. Changes are not saved by a separate button; **"Skicka testnotis" applies the form only after the test email is sent successfully**. A failed test sends nothing new to the database and leaves the status block unchanged. Unchecking "Använd egna SMTP-inställningar" and sending a successful test clears all per-group SMTP fields and reverts to the system sender.
 
-`GET /api/v0/group-settings` response gains two new fields:
+The form has sender address + sender name side by side, SMTP server / port / TLS in one three-column row, and username / password side by side. Leaving username and password empty is the correct setup for an IP-authenticated relay; clearing the username also removes a stored password. A blank password with a username keeps the existing key.
+
+`GET /api/v1/group-settings` returns the SMTP fields plus:
+- `notification_from_name: string` - group display name, empty when unset
 - `system_smtp_configured: bool` — whether `SMTP_DEFAULT_HOST` env var is set
 - `system_smtp_from: string` — value of `SMTP_DEFAULT_FROM`
+- `system_smtp_from_name: string` - value of `SMTP_DEFAULT_FROM_NAME` or `Scoutrustning Notis`
+- `smtp_effective_source: "system" | "custom" | "none"`
+- `smtp_effective_from` / `smtp_effective_from_name` - the sender currently used
 
-`PUT /api/v0/group-settings` now accepts and stores `smtp_host`, `smtp_port`, `smtp_tls`, `smtp_user` in addition to the existing fields. Implementation: `UpsertGroupSettings` (handles key + all non-smtp fields) followed by `UpdateSmtpSettings` (handles smtp_host/port/tls/user), using the existing generated queries.
+`PUT /api/v1/group-settings` accepts partial updates: omitted fields keep their stored values, so saving one section never resets another. SMTP fields are written with `UpsertGroupSMTPConfig`, which also accepts a new/empty key.
 
-`gen-env.sh` updated: `SETTINGS_ENCRYPTION_KEY` (auto-generated 256-bit hex) and `SMTP_DEFAULT_*` block appended for demo/prod modes; omitted for dev (SMTP is a no-op in dev).
+`POST /api/v1/group-settings/smtp-test` (manager only) tries the submitted config and persists it only after a successful send. Body: `use_custom_smtp`, `notification_email_from`, `notification_from_name`, `smtp_host`, `smtp_port`, `smtp_tls`, `smtp_user`, optional `smtp_key` (omit to keep an existing key; send a non-empty value to replace it; clear the username to remove it). Returns the updated settings on success.
+
+`gen-env.sh` includes `SETTINGS_ENCRYPTION_KEY`, `SMTP_DEFAULT_*`, and `SMTP_DEFAULT_FROM_NAME` (default `Scoutrustning Notis`).
 
 **Group notification defaults section ("Standardinställningar för notiser"):**
 

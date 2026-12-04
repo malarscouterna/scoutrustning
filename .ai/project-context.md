@@ -123,6 +123,13 @@ ms-utrustning/
 - Managed by platform admins through `set-group-base-url` / `init-group --base-url`; managers see status read-only in group settings. The same `api/internal/domains` service is intended for a future token-authenticated self-service API.
 - See `docs/implementation/custom-domains.md`.
 
+## Notification email settings
+
+- A group uses its own SMTP config whenever `group_settings.smtp_host` is set. Username/password are optional: IP-authenticated relays have neither. A stored key is only decrypted when a username is configured.
+- Without a group host, `SMTP_DEFAULT_*` is the deployment fallback. The sender display name resolves as `notification_from_name` → `SMTP_DEFAULT_FROM_NAME` → `Scoutrustning Notis`.
+- SMTP settings have no separate Save button. `POST /group-settings/smtp-test` sends a test with the submitted config and persists it only on success; a failed test leaves the saved config untouched. Unchecking custom SMTP and passing a test clears the group override.
+- `PUT /group-settings` is a partial update: omitted fields keep their stored values, so saving one settings section never resets another. `PUT` is no longer used for SMTP settings by the UI.
+
 ## Identity & auth architecture
 
 The frontend has a clean separation between "who is the user" and "where does that info come from":

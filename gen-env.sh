@@ -185,6 +185,7 @@ SETTINGS_ENCRYPTION_KEY=$SETTINGS_ENCRYPTION_KEY
 # Fill in real SMTP credentials to test against a live provider, or use a
 # local catch-all like Mailpit (see README § Testing emails in dev).
 SMTP_DEFAULT_FROM=dev@localhost
+SMTP_DEFAULT_FROM_NAME=Scoutrustning Notis
 SMTP_DEFAULT_HOST=mailpit
 SMTP_DEFAULT_PORT=1025
 SMTP_DEFAULT_TLS=starttls
@@ -210,6 +211,7 @@ SETTINGS_ENCRYPTION_KEY=$SETTINGS_ENCRYPTION_KEY
 # ── System-wide SMTP (fallback when group has no own config) ──
 # Used for all notification emails. Per-group SMTP can override this.
 SMTP_DEFAULT_FROM=CHANGEME_noreply@example.com
+SMTP_DEFAULT_FROM_NAME=Scoutrustning Notis
 SMTP_DEFAULT_HOST=CHANGEME_smtp.example.com
 SMTP_DEFAULT_PORT=587
 SMTP_DEFAULT_TLS=starttls

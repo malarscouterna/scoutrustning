@@ -2,25 +2,27 @@
 SELECT * FROM group_settings
 WHERE group_id = @group_id;
 
+-- name: GetGroupSettingsForUpdate :one
+SELECT * FROM group_settings
+WHERE group_id = @group_id
+FOR UPDATE;
+
 -- name: UpsertGroupSettings :one
 INSERT INTO group_settings (
-    group_id, notification_email_from, smtp_key_encrypted, smtp_key_masked,
+    group_id,
     default_approval_level, default_access_unknown, default_access_troop,
     default_access_role, image_upload_role, booking_role, article_edit_role,
     issue_resolve_role, manager_notes_role, personal_booking_role, default_language,
     draft_archive_days, rejected_archive_days
 )
 VALUES (
-    @group_id, @notification_email_from, @smtp_key_encrypted, @smtp_key_masked,
+    @group_id,
     @default_approval_level, @default_access_unknown, @default_access_troop,
     @default_access_role, @image_upload_role, @booking_role, @article_edit_role,
     @issue_resolve_role, @manager_notes_role, @personal_booking_role, @default_language,
     @draft_archive_days, @rejected_archive_days
 )
 ON CONFLICT (group_id) DO UPDATE SET
-    notification_email_from = @notification_email_from,
-    smtp_key_encrypted = @smtp_key_encrypted,
-    smtp_key_masked = @smtp_key_masked,
     default_approval_level = @default_approval_level,
     default_access_unknown = @default_access_unknown,
     default_access_troop = @default_access_troop,
@@ -37,15 +39,27 @@ ON CONFLICT (group_id) DO UPDATE SET
     updated_at = now()
 RETURNING *;
 
--- name: UpdateSmtpSettings :one
-UPDATE group_settings SET
+-- name: UpsertGroupSMTPConfig :one
+INSERT INTO group_settings (
+    group_id, notification_email_from, notification_from_name,
+    smtp_host, smtp_port, smtp_tls, smtp_user,
+    smtp_key_encrypted, smtp_key_masked
+)
+VALUES (
+    @group_id, @notification_email_from, @notification_from_name,
+    @smtp_host, @smtp_port, @smtp_tls, @smtp_user,
+    @smtp_key_encrypted, @smtp_key_masked
+)
+ON CONFLICT (group_id) DO UPDATE SET
     notification_email_from = @notification_email_from,
+    notification_from_name = @notification_from_name,
     smtp_host = @smtp_host,
     smtp_port = @smtp_port,
     smtp_tls = @smtp_tls,
     smtp_user = @smtp_user,
+    smtp_key_encrypted = @smtp_key_encrypted,
+    smtp_key_masked = @smtp_key_masked,
     updated_at = now()
-WHERE group_id = @group_id
 RETURNING *;
 
 -- name: CreateGroupSettingsDefaults :one

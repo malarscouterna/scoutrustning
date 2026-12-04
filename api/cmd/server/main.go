@@ -105,12 +105,21 @@ func main() {
 		permCache := handler.NewPermissionCache(queries)
 
 		personaIDs := buildPersonaIDs(demoMode, getenv("DEV_PERSONAS_PATH", "dev-personas.json"))
+		if host := getenv("SMTP_DEFAULT_HOST", ""); host != "" {
+			slog.Info("system SMTP configured",
+				"host", host,
+				"from", getenv("SMTP_DEFAULT_FROM", ""),
+				"from_name", notifications.SystemFromName(),
+			)
+		} else {
+			slog.Warn("system SMTP is not configured; groups without their own SMTP cannot send email")
+		}
 		smtpNotifier := &notifications.SMTPNotifier{Q: queries}
 		gchatNotifier := &notifications.GChatNotifier{Q: queries, LabelTeam: personasEnabled}
 
 		// In demo mode, event sends from handlers are suppressed via NoopNotifier.
-		// The test-email endpoint always uses smtpNotifier directly so demo visitors
-		// can verify SMTP config is working.
+		// The legacy /me test-email endpoint returns "skipped" in demo mode, and the
+		// manager-only group-settings SMTP test is blocked there too.
 		var eventNotifier notifications.Notifier = smtpNotifier
 		var eventGChatNotifier notifications.Notifier = gchatNotifier
 		if demoMode {
@@ -128,7 +137,7 @@ func main() {
 
 		bookings := &handler.BookingHandler{Q: queries, Pool: pool, Perms: permCache, Notifier: eventNotifier, GChatNotifier: eventGChatNotifier, BaseURL: appBaseURL}
 		teams := &handler.TeamHandler{Q: queries, DemoMode: demoMode}
-		groupSettings := &handler.GroupSettingsHandler{Q: queries, Pool: pool, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs, Links: linkChecker, AdminTo: adminTo}
+		groupSettings := &handler.GroupSettingsHandler{Q: queries, Pool: pool, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs, Links: linkChecker, AdminTo: adminTo, BaseURL: appBaseURL}
 		issueHandler := &handler.IssueHandler{Q: queries, Perms: permCache, Notifier: eventNotifier, GChatNotifier: eventGChatNotifier, BaseURL: appBaseURL}
 		imageHandler := &images.Handler{Q: queries, ImageDir: imageDir}
 		userHandler := &handler.UserHandler{Q: queries, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs}
