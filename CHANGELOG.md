@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/malarscouterna/scoutrustning/compare/v0.18.0...v1.0.0) (2026-12-04)
+
+
+### Miscellaneous
+
+* prepare the v1.0.0 release ([a896d83](https://github.com/malarscouterna/scoutrustning/commit/a896d83ce49ca9da12187629c4bed12de1ed298a))
+
 ## [0.18.0](https://github.com/malarscouterna/scoutrustning/compare/v0.17.0...v0.18.0) (2026-12-04)
 
 
