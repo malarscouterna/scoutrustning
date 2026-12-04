@@ -59,7 +59,7 @@ Committed generated files must never be edited by hand - always edit the source 
 - All tables have `group_id text NOT NULL REFERENCES groups(id)`.
 - Units are a managed table with FK from bookings, not free text.
 - Timestamps are `timestamptz`, always UTC.
-- Migrations are sequential goose SQL files, never destructive in production.
+- Migrations are sequential goose SQL files, never destructive in production. Since v1.0.0, a migration that has shipped in a release is never edited in place - add a new migration instead.
 - Never create a new database table without explicit user approval. Propose the table and get confirmation first.
 
 ### Testing

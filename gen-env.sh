@@ -83,8 +83,8 @@ case "$MODE" in
     AUTH_KEYCLOAK_SECRET="CHANGEME_keycloak-client-secret"
     POSTGRES_PASSWORD="${OLD_PG_PASSWORD:-$(random_password)}"
     SETTINGS_ENCRYPTION_KEY="${OLD_VALUES[SETTINGS_ENCRYPTION_KEY]:-$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | xxd -p)}"
-    API_IMAGE="ghcr.io/malarscouterna/ms-utrustning-api:latest"
-    WEB_IMAGE="ghcr.io/malarscouterna/ms-utrustning-web:latest"
+    API_IMAGE="ghcr.io/malarscouterna/scoutrustning-api:v1"
+    WEB_IMAGE="ghcr.io/malarscouterna/scoutrustning-web:v1"
     DEMO_URL=""
     PROD_URL="https://scoutrustning.se"
     ;;
@@ -97,8 +97,8 @@ case "$MODE" in
     AUTH_KEYCLOAK_SECRET="CHANGEME_keycloak-client-secret"
     POSTGRES_PASSWORD="${OLD_PG_PASSWORD:-$(random_password)}"
     SETTINGS_ENCRYPTION_KEY="${OLD_VALUES[SETTINGS_ENCRYPTION_KEY]:-$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | xxd -p)}"
-    API_IMAGE="ghcr.io/malarscouterna/ms-utrustning-api:latest"
-    WEB_IMAGE="ghcr.io/malarscouterna/ms-utrustning-web:latest"
+    API_IMAGE="ghcr.io/malarscouterna/scoutrustning-api:v1"
+    WEB_IMAGE="ghcr.io/malarscouterna/scoutrustning-web:v1"
     DEMO_URL="https://demo.scoutrustning.se"
     PROD_URL=""
     ;;

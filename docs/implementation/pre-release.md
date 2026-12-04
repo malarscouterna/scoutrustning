@@ -1,6 +1,6 @@
 # Pre-release checklist
 
-Work to complete before moving from `/api/v0/` (pre-release) to v1.0.
+Work to complete before moving from `/api/v0/` (pre-release) to v1.0. **Closed with the v1.0.0 release** - new work goes in `BACKLOG.md`.
 
 ## Working process for this checklist
 
@@ -379,7 +379,7 @@ Deferred out of pre-release scope, moved to `docs/implementation/BACKLOG.md` (20
 
 ## Migration note: `00026` rewritten in place
 
-Migration `00026_booking_shares.sql` was rewritten in place during pre-release (the original created `booking_participants`; the shipped version creates `booking_shares` with `permission` instead of `role`). Goose records applied versions, so a local database that already ran the earlier 26 will not re-run the rewritten file and will not match the current schema. Reset such a database with `docker compose down -v` and reseed (`./dev-seed.sh`). This is deliberate: nothing has been deployed, so no in-place migration path is needed.
+Migration `00026_booking_shares.sql` was rewritten in place during pre-release (the original created `booking_participants`; the shipped version creates `booking_shares` with `permission` instead of `role`). Goose records applied versions, so a local database that already ran the earlier 26 will not re-run the rewritten file and will not match the current schema. Reset such a database with `docker compose down -v` and reseed (`./dev-seed.sh`). This was deliberate: nothing had been deployed, so no in-place migration path was needed. The same applied to `00030_group_base_url.sql` (two unused audit columns dropped in place for 0.18.0). From v1.0.0 on, shipped migrations are never edited in place - see `.ai/coding-conventions.md`.
 
 ---
 
@@ -387,6 +387,7 @@ Migration `00026_booking_shares.sql` was rewritten in place during pre-release (
 
 - [x] All items above complete
 - [x] Smoke tests pass on a clean `docker compose up` + seed (`docker compose down -v`, rebuild, `./dev-seed.sh`, 29/29 smoke checks; migration `00026` and all new endpoints verified on the fresh stack)
-- [x] API moved from `/api/v0/` to `/api/v1/`
+- [x] API moved from `/api/v0/` to `/api/v1/` (shipped as 0.18.0 because `bump-minor-pre-major` kept breaking changes on 0.x; v1.0.0 is forced with a `Release-As: 1.0.0` commit footer and that config option is removed)
+- [x] Deployment image names fixed: `gen-env.sh` pointed at the old `ms-utrustning-*` images instead of the published `scoutrustning-*` ones; it now pins the major tag `:v1`, which the build workflow publishes alongside `vX.Y.Z` and `latest`
 - [ ] `init-group` run on production VPS
 - [ ] Release Please PR merged → v1.0.0 tag + Docker images pushed
