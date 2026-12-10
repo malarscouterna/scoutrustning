@@ -1,6 +1,6 @@
 # --- Dev stage: HMR with vite dev server ---
 # Build context: ./web (from docker-compose.override.yml)
-FROM node:26.13-alpine AS dev
+FROM node:26.14-alpine AS dev
 # Node 26 no longer bundles corepack; keep this in sync with packageManager in package.json.
 RUN npm install -g pnpm@10.34.9
 WORKDIR /app
@@ -13,7 +13,7 @@ CMD ["pnpm", "dev", "--host", "--port", "3000"]
 # --- Production build ---
 # Build context: . (repo root, from docker-compose.yml)
 # Paraglide needs api/internal/i18n/messages/*.json at build time.
-FROM node:26.13-alpine AS build
+FROM node:26.14-alpine AS build
 # Node 26 no longer bundles corepack; keep this in sync with packageManager in package.json.
 RUN npm install -g pnpm@10.34.9
 WORKDIR /app
@@ -24,7 +24,7 @@ COPY web/ .
 COPY api/internal/i18n/messages/ ../api/internal/i18n/messages/
 RUN pnpm build
 
-FROM node:26.13-alpine AS production
+FROM node:26.14-alpine AS production
 # Node 26 no longer bundles corepack; keep this in sync with packageManager in package.json.
 RUN npm install -g pnpm@10.34.9
 WORKDIR /app
