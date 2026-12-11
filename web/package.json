@@ -14,29 +14,29 @@
   },
   "dependencies": {
     "@auth/sveltekit": "^1.11.3",
-    "@inlang/paraglide-js": "^2.29.3",
+    "@inlang/paraglide-js": "^3.5.0",
     "@scouterna/design-tokens": "^0.0.7",
     "@scouterna/tailwind-theme": "^0.0.6",
     "@scouterna/ui-webc": "^4.5.2",
-    "isomorphic-dompurify": "^4.8.0",
-    "marked": "^18.3.0",
+    "isomorphic-dompurify": "^4.10.0",
+    "marked": "^18.4.1",
     "photoswipe": "^5.4.4",
     "svelte-easy-crop": "^5.0.1"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "^6.0.5",
-    "@sveltejs/kit": "^3.1.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@sveltejs/adapter-node": "^6.0.7",
+    "@sveltejs/kit": "^3.5.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
     "@types/mjml": "^5.4.2",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "mjml": "^5.4.1",
-    "svelte": "^5.59.1",
-    "svelte-check": "^4.7.8",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
-    "vite": "^8.3.8"
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
