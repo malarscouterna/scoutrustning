@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { createApiClient, type Booking, type BookingItem, type BookingShare } from '#lib/api/client.ts';
+	import { createApiClient, type ApplyPackageResult, type Booking, type BookingItem, type BookingShare, type EquipmentPackage } from '#lib/api/client.ts';
 	import BookingItemsList from '#lib/components/BookingItemsList.svelte';
 	import BookingPrintList from '#lib/components/BookingPrintList.svelte';
 	import PickupChecklist from '#lib/components/PickupChecklist.svelte';
 	import ReturnChecklist from '#lib/components/ReturnChecklist.svelte';
 	import AddItemSheet from '#lib/components/AddItemSheet.svelte';
+	import PackagePicker from '#lib/components/PackagePicker.svelte';
+	import PackageApplyResult from '#lib/components/PackageApplyResult.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import UserBadge from '#lib/components/UserBadge.svelte';
 	import BookingCommentThread from '#lib/components/BookingCommentThread.svelte';
@@ -15,7 +17,7 @@
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { msg } from '#lib/msg.ts';
 	import { bookingStatusColors } from '#lib/styles.ts';
 	import { displayBookingStatus, canCopyBooking } from '#lib/bookings.ts';
@@ -98,6 +100,8 @@
 			autoApproves = result.auto_approves;
 			archiveDeadline = result.archive_deadline;
 			blockedItems = result.blocked_items;
+			// Adding items can reopen the booking, so keep its status in step.
+			if (result.booking.status !== booking.status) booking = result.booking;
 			return result.items;
 		} finally {
 			reloading = false;
@@ -160,6 +164,29 @@
 	let finishingPickup = $state(false);
 	let returnMode = $state(false);
 	let showAddItemSheet = $state(false);
+	let showPackagePicker = $state(false);
+	// Outcome of the last "fill from package"; stays visible until dismissed.
+	let packageOutcome = $state<{ result: ApplyPackageResult; packageName: string; reopened: boolean } | null>(null);
+
+	async function handlePackageApplied(result: ApplyPackageResult, pkg: EquipmentPackage) {
+		const statusBefore = booking.status;
+		showPackagePicker = false;
+		try {
+			await reload();
+		} catch (e) {
+			error = translateError(e);
+		}
+		if (booking.status === 'draft') pickupMode = false;
+		packageOutcome = {
+			result,
+			packageName: pkg.name,
+			reopened: statusBefore !== 'draft' && booking.status === 'draft'
+		};
+		eventsRefreshKey++;
+		// The pickup bar sits at the bottom of a long page; bring the outcome into view.
+		await tick();
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+	}
 
 	// Auto-resume return mode if a return was already started
 	$effect(() => {
@@ -312,13 +339,23 @@
 	let isPersonalOwner = $derived(!booking.team_name && !booking.used_by_external);
 </script>
 
-<div class="max-w-4xl mx-auto p-4 print:hidden" class:pb-24={pickupMode || returnMode}>
+<!-- The fixed pickup bar wraps to several rows on narrow screens, so reserve more room there. -->
+<div class="max-w-4xl mx-auto p-4 print:hidden {pickupMode ? 'pb-48 sm:pb-28' : returnMode ? 'pb-24' : ''}">
 	{#if message}
 		<div class="bg-green-50 border border-green-200 rounded p-3 mt-4 text-green-800 text-sm">{message}</div>
 	{/if}
 
 	{#if error}
 		<div class="bg-red-50 border border-red-200 rounded p-3 mt-4 text-red-800 text-sm">{error}</div>
+	{/if}
+
+	{#if packageOutcome}
+		<PackageApplyResult
+			result={packageOutcome.result}
+			packageName={packageOutcome.packageName}
+			reopened={packageOutcome.reopened}
+			onDismiss={() => packageOutcome = null}
+		/>
 	{/if}
 
 	{#if !pickupMode && !returnMode}
@@ -557,7 +594,7 @@
 />
 
 {#if pickupMode || returnMode}
-	<div class="fixed bottom-0 left-0 right-0 bg-white border-t px-4 py-3 flex gap-3 z-40 shadow-lg print:hidden">
+	<div class="fixed bottom-0 left-0 right-0 bg-white border-t px-4 py-3 flex flex-wrap gap-3 z-40 shadow-lg print:hidden">
 		<button
 			onclick={() => { pickupMode = false; returnMode = false; }}
 			class="border rounded px-4 py-2 text-sm text-neutral-700"
@@ -568,6 +605,10 @@
 					onclick={() => showAddItemSheet = true}
 					class="bg-blue-700 text-white rounded px-4 py-2 text-sm"
 				>+ {m.page_booking_btn_add_items()}</button>
+				<button
+					onclick={() => showPackagePicker = true}
+					class="border border-blue-700 text-blue-700 rounded px-4 py-2 text-sm"
+				>{m.package_btn_fill()}</button>
 				{#if !allPickedUp && anyPickedUp}
 					<button
 						onclick={finishPickup}
@@ -587,6 +628,14 @@
 		endDate={booking.end_date}
 		onAdded={async () => { await reload(); showAddItemSheet = false; }}
 		onClose={() => showAddItemSheet = false}
+	/>
+{/if}
+
+{#if showPackagePicker}
+	<PackagePicker
+		bookingId={booking.id}
+		onApplied={handlePackageApplied}
+		onClose={() => showPackagePicker = false}
 	/>
 {/if}
 
