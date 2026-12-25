@@ -1226,7 +1226,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 		newID := result["booking"].(map[string]any)["id"].(string)
 
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2027-01-01", "end_date": "2027-01-03", "title": "Copy - new dates",
+			"start_date": "2099-01-01", "end_date": "2099-01-03", "title": "Copy - new dates",
 		})
 		resp, err := leader.Put("/api/v1/bookings/"+newID, bytes.NewReader(b))
 		if err != nil {
