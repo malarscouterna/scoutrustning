@@ -1,19 +1,22 @@
-<script lang="ts">
+<script lang="ts" generics="R">
 	import { onMount } from 'svelte';
 	import { browser } from '$app/env';
 	import { createApiClient, type SharedImage } from '#lib/api/client.ts';
 	import { translateError } from '#lib/errors.ts';
 
 	interface Props {
-		commercialName: string;
-		locationId: string;
-		imageIndex: number;
+		/** Images whose title or description mention this name are listed first. */
+		matchName: string;
+		/** Suggested title for the added image. */
+		defaultTitle: string;
+		/** Adds the chosen shared image to whatever it belongs to. */
+		add: (sourceImageId: string, title: string, description: string) => Promise<R>;
 		existingFileIds?: string[];
-		onComplete: (result: { image_ids: string[] }) => void;
+		onComplete: (result: R) => void;
 		onCancel: () => void;
 	}
 
-	let { commercialName, locationId, imageIndex, existingFileIds = [], onComplete, onCancel }: Props = $props();
+	let { matchName, defaultTitle, add, existingFileIds = [], onComplete, onCancel }: Props = $props();
 	const api = createApiClient();
 
 	const formatDimensions: Record<string, { w: number; h: number }> = {
@@ -57,7 +60,7 @@
 	}
 
 	function isMatch(img: SharedImage): boolean {
-		const cn = commercialName.toLowerCase();
+		const cn = matchName.toLowerCase();
 		return img.title.toLowerCase().includes(cn) || img.description.toLowerCase().includes(cn);
 	}
 
@@ -73,7 +76,7 @@
 
 	function selectImage(img: SharedImage) {
 		selected = img;
-		title = `${commercialName} ${imageIndex}`;
+		title = defaultTitle;
 		description = img.description;
 		error = '';
 	}
@@ -83,7 +86,7 @@
 		adding = true;
 		error = '';
 		try {
-			const result = await api.addFromShared(selected.id, commercialName, locationId, title, description);
+			const result = await add(selected.id, title, description);
 			onComplete(result);
 		} catch (e: any) {
 			error = translateError(e);

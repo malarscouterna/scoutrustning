@@ -35,6 +35,7 @@ export interface User {
 		issue_resolve: string;
 		manager_notes: string;
 		personal_booking: string;
+		package_manage: string;
 	};
 }
 
@@ -75,6 +76,11 @@ export function canSeeManagerNotes(user: User | null): boolean {
 
 export function canBookPersonal(user: User | null): boolean {
 	const required = user?.permissions?.personal_booking ?? 'book';
+	return accessAtLeast(user?.max_access, required);
+}
+
+export function canManagePackages(user: User | null): boolean {
+	const required = user?.permissions?.package_manage ?? 'trusted';
 	return accessAtLeast(user?.max_access, required);
 }
 

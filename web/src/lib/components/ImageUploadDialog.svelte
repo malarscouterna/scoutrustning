@@ -1,21 +1,21 @@
-<script lang="ts">
+<script lang="ts" generics="R">
 	import { onMount } from 'svelte';
 	import ImageCropDialog from './ImageCropDialog.svelte';
-	import { createApiClient } from '#lib/api/client.ts';
+	import type { ImageUploadMeta } from '#lib/api/client.ts';
 	import { translateError } from '#lib/errors.ts';
 
 	interface Props {
-		commercialName: string;
-		locationId: string;
-		imageIndex: number;
+		/** Suggested title for the new image. */
+		defaultTitle: string;
+		/** Sends the cropped image to whatever it belongs to. */
+		upload: (blob: Blob, meta: ImageUploadMeta) => Promise<R>;
 		userName: string;
 		userGroup: string;
-		onComplete: (result: { image_ids: string[] }) => void;
+		onComplete: (result: R) => void;
 		onCancel: () => void;
 	}
 
-	let { commercialName, locationId, imageIndex, userName, userGroup, onComplete, onCancel }: Props = $props();
-	const api = createApiClient();
+	let { defaultTitle, upload, userName, userGroup, onComplete, onCancel }: Props = $props();
 
 	let step = $state<'pick' | 'crop' | 'meta'>('pick');
 	let imageSrc = $state('');
@@ -25,7 +25,7 @@
 	let title = $state('');
 
 	$effect(() => {
-		title = `${commercialName} ${imageIndex}`;
+		title = defaultTitle;
 	});
 	let description = $state('');
 	let shared = $state(false);
@@ -76,7 +76,7 @@
 		uploading = true;
 		error = '';
 		try {
-			const result = await api.uploadProductImage(croppedBlob, commercialName, locationId, {
+			const result = await upload(croppedBlob, {
 				title,
 				description,
 				format,
