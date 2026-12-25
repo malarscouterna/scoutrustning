@@ -109,10 +109,9 @@ func sendArchiveWarningForBooking(ctx context.Context, q *db.Queries, n, gn Noti
 		UsedByTeamID: row.UsedByTeamID, StartDate: row.StartDate, EndDate: row.EndDate,
 		Status: row.Status, Title: row.Title,
 	}
-	a := teamAudience(ctx, q, b, EventBookingArchiveWarning,
-		func(r recipient) Message { return archiveWarningMsg(ctx, q, b, row.ArchiveDeadline, baseURL, r) },
-		func() (string, string) { return bookingBroadcastTexts(ctx, q, b, EventBookingArchiveWarning, baseURL) },
-	)
+	msg, texts := bookingBuilders(ctx, q, b, EventBookingArchiveWarning, baseURL,
+		func(d *BookingEmailData) { d.ArchiveDeadline = row.ArchiveDeadline })
+	a := teamAudience(ctx, q, b, EventBookingArchiveWarning, msg, texts)
 	a.once = true
 	bookingDelivery(q, n, gn, b).send(ctx, a)
 }

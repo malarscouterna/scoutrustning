@@ -17,6 +17,9 @@ type audience struct {
 	event      string
 	teams      []pgtype.UUID
 	recipients []recipient
+	// followUp answers a thread that already exists, so it is posted whatever the
+	// event's shared-channel toggle says.
+	followUp bool
 	// once skips anything notification_log says was already sent, for events
 	// discovered by polling.
 	once bool
@@ -64,7 +67,7 @@ func (d *delivery) send(ctx context.Context, a audience) {
 		}
 		ds := loadDispatchSettings(ctx, d.q, d.groupID, formatUUID(teamID))
 		settings[teamID] = ds
-		if !isGruppkanalEnabled(ds, a.event) {
+		if !a.followUp && !isGruppkanalEnabled(ds, a.event) {
 			continue
 		}
 
@@ -142,6 +145,19 @@ func (d *delivery) send(ctx context.Context, a audience) {
 		}
 		d.personalEmail(ctx, a.event, r, a.msg(r))
 	}
+}
+
+// hasThread reports whether a team's shared channels have heard about this entity.
+func (d *delivery) hasThread(ctx context.Context, teamID pgtype.UUID) bool {
+	found, err := d.q.HasSharedThread(ctx, db.HasSharedThreadParams{
+		GroupID: d.groupID, EntityID: d.entityID,
+		EmailUserID: "broadcast:" + formatUUID(teamID), GchatUserID: "gchat:" + formatUUID(teamID),
+	})
+	if err != nil {
+		slog.Error("notification log lookup failed", "error", err)
+		return false
+	}
+	return found
 }
 
 func policyRank(p PersonalEmailPolicy) int {

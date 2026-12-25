@@ -42,6 +42,7 @@ var eventStyles = map[string]eventStyle{
 	EventBookingArchiveWarning:      {bannerBG: "#fef3c7", bannerFG: "#92400e", ctaBG: "#d97706"},
 	EventBookingItemBlocked:         {bannerBG: "#ffe2e2", bannerFG: "#c10007", ctaBG: "#374b5a"},
 	EventBookingItemsChanged:        {bannerBG: "#e6eeff", bannerFG: "#003660", ctaBG: "#003660"},
+	EventBookingCommented:           {bannerBG: "#e6eeff", bannerFG: "#003660", ctaBG: "#003660"},
 	EventIssueCreated:               {bannerBG: "#fef3c7", bannerFG: "#92400e", ctaBG: "#d97706"},
 	EventIssueAssignedToMe:          {bannerBG: "#e6eeff", bannerFG: "#003660", ctaBG: "#003660"},
 	EventIssueResolved:              {bannerBG: "#dcfce7", bannerFG: "#008236", ctaBG: "#008236"},
@@ -105,6 +106,50 @@ type BookingEmailData struct {
 	// the email intro. Deliberately does not name the late/other booker - see
 	// docs/implementation/delayed-return-swap.md decision 4.
 	BlockedItemName string
+	// OwnerName is the booker's name, shown where a booking has no team.
+	OwnerName string
+	// Note is what someone did or wrote in the action being notified.
+	Note *BookingNote
+	// CopyKey overrides the event in subject, banner, intro and button texts.
+	CopyKey string
+	// Compact leaves out items, title and history: only the Note matters.
+	Compact bool
+	// Outcome is a short follow-up in a manager thread; the chat opener carries the Note heading.
+	Outcome bool
+}
+
+// BookingNote is a person's action or message, e.g. "Godkänd av X" plus the reason.
+type BookingNote struct {
+	Key       string // i18n key taking {name}
+	ActorName string
+	Message   string
+}
+
+func (n BookingNote) heading(lang string) string {
+	return i18n.T(lang, n.Key, map[string]string{"name": n.ActorName})
+}
+
+// owner is who the booking is for: the team, otherwise the booker.
+func (d BookingEmailData) owner() string {
+	if d.TeamName != "" {
+		return d.TeamName
+	}
+	return d.OwnerName
+}
+
+func (d BookingEmailData) copyKey() string {
+	if d.CopyKey != "" {
+		return d.CopyKey
+	}
+	return d.Event
+}
+
+func (d BookingEmailData) subject() string {
+	subject := i18n.T(d.Lang, "email_subject_"+d.copyKey())
+	if owner := d.owner(); owner != "" {
+		subject = owner + ": " + subject
+	}
+	return subject
 }
 
 // IssueEmailData holds all values needed to render an issue email.
@@ -128,17 +173,23 @@ type IssueEmailData struct {
 // warning has distinct copy for a still-in-draft booking ("submit it") vs. one already
 // rejected ("resubmit it"), since those need different actions from the reader.
 func bookingIntroKey(d BookingEmailData) string {
+	if d.Outcome {
+		return "email_intro_" + d.copyKey()
+	}
 	if d.Event == EventBookingArchiveWarning {
 		return "email_intro_" + d.Event + "_" + d.Status
 	}
 	if d.Event == EventBookingRejected && d.ArchiveDeadline.Valid {
 		return "email_intro_" + d.Event + "_with_deadline"
 	}
-	return "email_intro_" + d.Event
+	return "email_intro_" + d.copyKey()
 }
 
 func renderBookingEmail(d BookingEmailData) (htmlOut, textOut string) {
 	style := eventStyles[d.Event]
+	if d.CopyKey == copyChangesNeedApproval {
+		style = eventStyles[EventBookingNeedsApproval]
+	}
 	statusBadge := bookingStatusBadge[d.Status]
 	if statusBadge.bg == "" {
 		statusBadge = badgeColors{bg: "#e5e5e6", fg: "#585a5c"}
@@ -148,7 +199,7 @@ func renderBookingEmail(d BookingEmailData) (htmlOut, textOut string) {
 	end := formatDate(d.Lang, d.EndDate)
 	bookingURL := d.BaseURL + "/bookings/" + uuidString(d.BookingID)
 
-	teamLabel, teamBG, teamFG := teamBadge(d.Lang, d.TeamName)
+	teamLabel, teamBG, teamFG := teamBadge(d.Lang, d.TeamName, d.OwnerName)
 	itemsHTML := buildItemsHTML(d.Lang, d.Items)
 	itemsHeadingKey := "email_items_heading"
 	titleBlock := buildTitleBlock(d.Lang, d.Title)
@@ -162,9 +213,17 @@ func renderBookingEmail(d BookingEmailData) (htmlOut, textOut string) {
 		eventsBlock = ""
 	}
 
-	bannerLabel := i18n.T(d.Lang, "email_banner_"+d.Event)
-	if d.TeamName != "" {
-		bannerLabel = d.TeamName + ": " + bannerLabel
+	itemsHeading := i18n.T(d.Lang, itemsHeadingKey)
+	if d.Compact {
+		itemsHTML, itemsHeading, titleBlock, eventsBlock = "", "", "", ""
+	}
+	if d.Note != nil {
+		titleBlock = buildNoteBlock(d.Lang, *d.Note) + titleBlock
+	}
+
+	bannerLabel := i18n.T(d.Lang, "email_banner_"+d.copyKey())
+	if owner := d.owner(); owner != "" {
+		bannerLabel = owner + ": " + bannerLabel
 	}
 
 	logoHdr := logoHeader(d.LogoURL, d.GroupName)
@@ -184,11 +243,11 @@ func renderBookingEmail(d BookingEmailData) (htmlOut, textOut string) {
 		"EMAIL_STATUS", html.EscapeString(i18n.T(d.Lang, "booking_status_"+d.Status)),
 		"EMAIL_STATUS_BG", statusBadge.bg,
 		"EMAIL_STATUS_FG", statusBadge.fg,
-		"EMAIL_ITEMS_HEADING", html.EscapeString(i18n.T(d.Lang, itemsHeadingKey)),
+		"EMAIL_ITEMS_HEADING", html.EscapeString(itemsHeading),
 		"EMAIL_ITEMS_HTML", itemsHTML,
 		"EMAIL_TITLE_BLOCK", titleBlock,
 		"EMAIL_BOOKING_EVENTS_BLOCK", eventsBlock,
-		"EMAIL_CTA_LABEL", html.EscapeString(i18n.T(d.Lang, "email_cta_"+d.Event)),
+		"EMAIL_CTA_LABEL", html.EscapeString(i18n.T(d.Lang, "email_cta_"+d.copyKey())),
 		"EMAIL_CTA_URL", bookingURL,
 		"EMAIL_CTA_BG", style.ctaBG,
 		"EMAIL_UNSUBSCRIBE_URL", d.BaseURL+"/settings",
@@ -288,6 +347,11 @@ func fetchBookingEmailData(ctx context.Context, q *db.Queries, b db.Booking, eve
 		}
 	}
 
+	var ownerName string
+	if u, err := q.GetUser(ctx, db.GetUserParams{ID: b.CreatedBy, GroupID: b.GroupID}); err == nil {
+		ownerName = u.Name
+	}
+
 	items, _ := q.ListBookingItems(ctx, db.ListBookingItemsParams{BookingID: b.ID, GroupID: b.GroupID})
 	events, _ := q.ListBookingEvents(ctx, db.ListBookingEventsParams{BookingID: b.ID, GroupID: b.GroupID})
 
@@ -315,6 +379,7 @@ func fetchBookingEmailData(ctx context.Context, q *db.Queries, b db.Booking, eve
 		EndDate:         b.EndDate,
 		Status:          b.Status,
 		TeamName:        teamName,
+		OwnerName:       ownerName,
 		Title:           b.Title,
 		Items:           items,
 		Events:          events,
@@ -411,11 +476,25 @@ func uuidString(u pgtype.UUID) string {
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-func teamBadge(lang, teamName string) (label, bg, fg string) {
+func teamBadge(lang, teamName, ownerName string) (label, bg, fg string) {
 	if teamName != "" {
 		return teamName, "#e6eeff", "#003660"
 	}
+	if ownerName != "" {
+		return ownerName, "#e5e5e6", "#585a5c"
+	}
 	return i18n.T(lang, "email_personal_booking"), "#e5e5e6", "#585a5c"
+}
+
+func buildNoteBlock(lang string, note BookingNote) string {
+	message := ""
+	if note.Message != "" {
+		message = `<br><span style="color:#608199">` + html.EscapeString(note.Message) + `</span>`
+	}
+	return fmt.Sprintf(
+		`<div style="padding-top:16px;border-top:1px solid #d7e4f0;margin-top:8px"><span style="font-weight:600;color:#374b5a">%s</span>%s</div>`,
+		html.EscapeString(note.heading(lang)), message,
+	)
 }
 
 // articleStatusBadge returns inline-style colors for an article status badge, matching BookingItemsList.svelte.
@@ -699,9 +778,18 @@ func buildBookingText(d BookingEmailData, bannerLabel, start, end, teamLabel, bo
 	fmt.Fprintf(&b, "%s\n\n", bannerLabel)
 	fmt.Fprintf(&b, "Hej %s,\n\n", d.RecipientName)
 	fmt.Fprintf(&b, "%s\n\n", i18n.T(d.Lang, bookingIntroKey(d), map[string]string{"deadline": formatDateTime(d.Lang, d.ArchiveDeadline), "item_name": d.BlockedItemName}))
+	if d.Note != nil {
+		fmt.Fprintf(&b, "%s\n", d.Note.heading(d.Lang))
+		if d.Note.Message != "" {
+			fmt.Fprintf(&b, "%s\n", d.Note.Message)
+		}
+		b.WriteString("\n")
+	}
 	fmt.Fprintf(&b, "%s - %s\n", start, end)
 	fmt.Fprintf(&b, "%s  |  %s\n\n", teamLabel, i18n.T(d.Lang, "booking_status_"+d.Status))
-	if d.Event == EventBookingItemsChanged {
+	if d.Compact {
+		// Only the note above.
+	} else if d.Event == EventBookingItemsChanged {
 		fmt.Fprintf(&b, "%s\n", i18n.T(d.Lang, "email_changes_heading"))
 		writeChangesTextSection(&b, d.Lang, "email_changes_added_heading", d.Changes.Added)
 		writeChangesTextSection(&b, d.Lang, "email_changes_removed_heading", d.Changes.Removed)
@@ -729,10 +817,10 @@ func buildBookingText(d BookingEmailData, bannerLabel, start, end, teamLabel, bo
 		}
 		b.WriteString("\n")
 	}
-	if d.Event != EventBookingItemsChanged && d.Title != "" {
+	if !d.Compact && d.Event != EventBookingItemsChanged && d.Title != "" {
 		fmt.Fprintf(&b, "%s\n%s\n\n", i18n.T(d.Lang, "email_booking_title_heading"), d.Title)
 	}
-	if d.Event != EventBookingItemsChanged && hasNotes(d.Events) {
+	if !d.Compact && d.Event != EventBookingItemsChanged && hasNotes(d.Events) {
 		fmt.Fprintf(&b, "%s\n", i18n.T(d.Lang, "email_booking_events_heading"))
 		for _, ev := range d.Events {
 			var ts string
@@ -752,7 +840,7 @@ func buildBookingText(d BookingEmailData, bannerLabel, start, end, teamLabel, bo
 		}
 		b.WriteString("\n")
 	}
-	fmt.Fprintf(&b, "%s: %s\n\n", i18n.T(d.Lang, "email_cta_"+d.Event), bookingURL)
+	fmt.Fprintf(&b, "%s: %s\n\n", i18n.T(d.Lang, "email_cta_"+d.copyKey()), bookingURL)
 	fmt.Fprintf(&b, "---\n%s\n%s: %s\n", d.GroupName, i18n.T(d.Lang, "email_footer_unsubscribe"), d.BaseURL+"/settings")
 	return b.String()
 }
@@ -760,23 +848,47 @@ func buildBookingText(d BookingEmailData, bannerLabel, start, end, teamLabel, bo
 // BookingOpenerText returns a compact GChat opener for a booking event.
 // Uses <URL|text> syntax so Google Chat renders the title as a clickable link.
 func BookingOpenerText(d BookingEmailData) string {
-	start := formatDate(d.Lang, d.StartDate)
-	end := formatDate(d.Lang, d.EndDate)
-	status := i18n.T(d.Lang, "booking_status_"+d.Status)
-	prefix := d.TeamName
+	prefix := d.owner()
 	if prefix == "" {
 		prefix = d.GroupName
 	}
-	itemCount := len(d.Items)
+	heading := "Bokning för"
+	if d.Event == EventBookingItemsChanged {
+		heading = "Bokning uppdaterad för"
+	}
 	bookingURL := d.BaseURL + "/bookings/" + uuidString(d.BookingID)
-	linkText := fmt.Sprintf("Bokning för %s - %s–%s", prefix, start, end)
-	return fmt.Sprintf("<%s|%s> · %d artiklar · %s", bookingURL, linkText, itemCount, status)
+	link := fmt.Sprintf("<%s|%s %s - %s–%s>", bookingURL, heading, prefix, formatDate(d.Lang, d.StartDate), formatDate(d.Lang, d.EndDate))
+	if d.Outcome && d.Note != nil {
+		return link + " · " + d.Note.heading(d.Lang)
+	}
+	return fmt.Sprintf("%s · %d artiklar · %s", link, len(d.Items), i18n.T(d.Lang, "booking_status_"+d.Status))
 }
 
-// BookingDetailText returns the GChat detail reply for a booking — items list + optional notes.
-// The link is in the opener; no need to repeat it here.
+// BookingDetailText returns the GChat detail reply for a booking: the note, then
+// the items or item changes. The link is in the opener; no need to repeat it here.
 func BookingDetailText(d BookingEmailData) string {
 	var b strings.Builder
+	if d.Outcome {
+		if d.Note != nil {
+			b.WriteString(d.Note.Message)
+		}
+		return b.String()
+	}
+	if d.Note != nil {
+		fmt.Fprintf(&b, "*%s*\n", d.Note.heading(d.Lang))
+		if d.Note.Message != "" {
+			fmt.Fprintf(&b, "%s\n", d.Note.Message)
+		}
+		b.WriteString("\n")
+	}
+	if d.Compact {
+		return strings.TrimRight(b.String(), "\n")
+	}
+	if d.Event == EventBookingItemsChanged {
+		writeGChatChangesSection(&b, d.Lang, "email_changes_added_heading", d.Changes.Added)
+		writeGChatChangesSection(&b, d.Lang, "email_changes_removed_heading", d.Changes.Removed)
+		return strings.TrimRight(b.String(), "\n")
+	}
 	if len(d.Items) > 0 {
 		curLoc := ""
 		for _, it := range d.Items {
@@ -823,30 +935,6 @@ func writeChangesTextSection(b *strings.Builder, lang, headingKey string, items 
 		}
 		fmt.Fprintf(b, "  - %s ×%d\n", it.CommercialName, it.Count)
 	}
-}
-
-// bookingChangesOpenerText returns a compact GChat opener for a submitted item diff,
-// matching the normal booking opener's link/date layout.
-func bookingChangesOpenerText(d BookingEmailData) string {
-	start := formatDate(d.Lang, d.StartDate)
-	end := formatDate(d.Lang, d.EndDate)
-	status := i18n.T(d.Lang, "booking_status_"+d.Status)
-	prefix := d.TeamName
-	if prefix == "" {
-		prefix = d.GroupName
-	}
-	bookingURL := d.BaseURL + "/bookings/" + uuidString(d.BookingID)
-	linkText := fmt.Sprintf("Bokning uppdaterad för %s - %s–%s", prefix, start, end)
-	return fmt.Sprintf("<%s|%s> · %d artiklar · %s", bookingURL, linkText, len(d.Items), status)
-}
-
-// bookingChangesDetailText returns the GChat detail reply for a submitted item diff:
-// the same location-grouped bullet layout as BookingDetailText, split into added/removed.
-func bookingChangesDetailText(d BookingEmailData) string {
-	var b strings.Builder
-	writeGChatChangesSection(&b, d.Lang, "email_changes_added_heading", d.Changes.Added)
-	writeGChatChangesSection(&b, d.Lang, "email_changes_removed_heading", d.Changes.Removed)
-	return strings.TrimRight(b.String(), "\n")
 }
 
 func writeGChatChangesSection(b *strings.Builder, lang, headingKey string, items []ItemChange) {

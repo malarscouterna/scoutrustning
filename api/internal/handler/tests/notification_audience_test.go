@@ -22,7 +22,7 @@ func TestNotificationAudience(t *testing.T) {
 
 		b := d.newBooking(t)
 		b.UsedByTeamID = pgtype.UUID{} // personal booking
-		notifications.SendBookingNeedsApproval(ctx, d.q, n, gn, b, "http://localhost")
+		notifications.SendBookingSubmitted(ctx, d.q, n, gn, b, notifications.Submission{NeedsApproval: true}, "http://localhost")
 
 		if containsEmail(n.Messages(), "manager@test.example") {
 			t.Errorf("manager should not get personal mail, got %v", recipientEmails(n.Messages()))
@@ -72,7 +72,7 @@ func TestNotificationAudience(t *testing.T) {
 		}
 		n := &notifications.CapturingNotifier{}
 
-		notifications.SendBookingConfirmed(ctx, d.q, n, notifications.NoopNotifier{}, d.newBooking(t), "http://localhost")
+		notifications.SendBookingSubmitted(ctx, d.q, n, notifications.NoopNotifier{}, d.newBooking(t), notifications.Submission{}, "http://localhost")
 
 		if !containsEmail(n.Messages(), "user@test.example") {
 			t.Errorf("expected personal mail, got %v", recipientEmails(n.Messages()))

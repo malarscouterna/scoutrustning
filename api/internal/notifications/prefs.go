@@ -24,6 +24,7 @@ const (
 	EventBookingItemBlocked         EventKey = "booking_item_blocked"
 	EventBookingItemsChanged        EventKey = "booking_items_changed"
 	EventBookingAnyCreated          EventKey = "booking_any_created"
+	EventBookingCommented           EventKey = "booking_commented"
 	EventIssueCreated               EventKey = "issue_created"
 	EventIssueAssignedToMe          EventKey = "issue_assigned_to_me"
 	EventIssueResolved              EventKey = "issue_resolved"
@@ -43,6 +44,7 @@ var AllEvents = []EventKey{
 	EventBookingItemBlocked,
 	EventBookingItemsChanged,
 	EventBookingAnyCreated,
+	EventBookingCommented,
 	EventIssueCreated,
 	EventIssueAssignedToMe,
 	EventIssueResolved,
@@ -112,6 +114,7 @@ func BroadcastSystemDefaults() NotificationPrefs {
 		EventBookingItemBlocked:         {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
 		EventBookingItemsChanged:        {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
 		EventBookingAnyCreated:          {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
+		EventBookingCommented:           {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
 		EventIssueCreated:               {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
 		EventIssueResolved:              {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
 		EventIssueCommented:             {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},

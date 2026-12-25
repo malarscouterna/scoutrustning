@@ -36,3 +36,13 @@ WHERE group_id = @group_id
   AND message_id IS NOT NULL
 ORDER BY created_at ASC
 LIMIT 1;
+
+-- name: HasSharedThread :one
+-- Whether a team's shared email or chat space has already been told about an entity.
+SELECT EXISTS (
+    SELECT 1 FROM notification_log
+    WHERE group_id = @group_id
+      AND entity_id = @entity_id
+      AND user_id IN (@email_user_id::text, @gchat_user_id::text)
+      AND status = 'sent'
+) AS found;

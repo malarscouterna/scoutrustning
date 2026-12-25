@@ -108,6 +108,36 @@ func (q *Queries) HasNotificationBeenSent(ctx context.Context, arg HasNotificati
 	return sent, err
 }
 
+const hasSharedThread = `-- name: HasSharedThread :one
+SELECT EXISTS (
+    SELECT 1 FROM notification_log
+    WHERE group_id = $1
+      AND entity_id = $2
+      AND user_id IN ($3::text, $4::text)
+      AND status = 'sent'
+) AS found
+`
+
+type HasSharedThreadParams struct {
+	GroupID     string      `json:"group_id"`
+	EntityID    pgtype.UUID `json:"entity_id"`
+	EmailUserID string      `json:"email_user_id"`
+	GchatUserID string      `json:"gchat_user_id"`
+}
+
+// Whether a team's shared email or chat space has already been told about an entity.
+func (q *Queries) HasSharedThread(ctx context.Context, arg HasSharedThreadParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasSharedThread,
+		arg.GroupID,
+		arg.EntityID,
+		arg.EmailUserID,
+		arg.GchatUserID,
+	)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const logNotification = `-- name: LogNotification :exec
 INSERT INTO notification_log (group_id, user_id, event_type, entity_id, channel, status, error, thread_key, message_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)

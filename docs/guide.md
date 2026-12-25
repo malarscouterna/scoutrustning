@@ -453,6 +453,7 @@ Rader som inte gäller din roll visas inte. Finns det flera roller med ansvarigb
 | Bokning avbokad | Bokare + avdelningsmedlemmar |
 | Påminnelse inför start | Bokare + avdelningsmedlemmar |
 | Bokning försenad | Bokare + avdelningsmedlemmar + utrustningsansvariga |
+| Kommentar på bokning | Bokare + avdelningsmedlemmar, och utrustningsansvariga medan bokningen väntar på godkännande. Aldrig den som skrev |
 | Bokningsförfrågan väntar på godkännande | Utrustningsansvariga |
 | Bokning inskickad utan godkännande | Utrustningsansvariga |
 | Ny bokning skapad | Utrustningsansvariga |
@@ -461,6 +462,8 @@ Rader som inte gäller din roll visas inte. Finns det flera roller med ansvarigb
 | Kommentar på ärende | Utrustningsansvariga |
 
 Knappen **Återställ till standard** tar bort dina personliga val och återgår till avdelningens och kårens standardvärden.
+
+När en bokning godkänns, nekas eller avbokas skrivs vem som gjorde det, även i utrustningsansvarigas tråd om de har fått bokningen där, och med e-post till de ansvariga som fick förfrågan per e-post. Skickar du in en ändrad bokning igen får mottagarna ett meddelande med vad som lagts till och tagits bort. Personliga bokningar visas med bokarens namn.
 
 ### Avdelningsinställningar
 

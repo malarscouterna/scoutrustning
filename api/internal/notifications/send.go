@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -130,96 +131,36 @@ func managerTeamIDs(ctx context.Context, q *db.Queries, groupID string) []pgtype
 	return ids
 }
 
-// bookingMsg builds a Message for a booking event for a specific recipient.
-func bookingMsg(ctx context.Context, q *db.Queries, b db.Booking, event, baseURL string, r recipient) Message {
-	data := fetchBookingEmailData(ctx, q, b, event, r.lang, r.name, baseURL)
-	htmlBody, textBody := renderBookingEmail(data)
-	subject := i18n.T(r.lang, "email_subject_"+event)
-	if data.TeamName != "" {
-		subject = data.TeamName + ": " + subject
-	}
-	return Message{
-		To:       r.deliveryEmail(),
-		Subject:  subject,
-		Body:     htmlBody,
-		TextBody: textBody,
-	}
+// bookingOption adjusts the data a booking notification is rendered from.
+type bookingOption func(*BookingEmailData)
+
+func withNote(note *BookingNote) bookingOption {
+	return func(d *BookingEmailData) { d.Note = note }
 }
 
-// archiveWarningMsg builds the booking_archive_warning email, which additionally interpolates
-// the exact archive deadline (not a live countdown - email clients can't run JS, and a number
-// like "23 hours left" goes stale the moment the recipient doesn't read it immediately).
-func archiveWarningMsg(ctx context.Context, q *db.Queries, b db.Booking, deadline pgtype.Timestamptz, baseURL string, r recipient) Message {
-	data := fetchBookingEmailData(ctx, q, b, EventBookingArchiveWarning, r.lang, r.name, baseURL)
-	data.ArchiveDeadline = deadline
-	htmlBody, textBody := renderBookingEmail(data)
-	subject := i18n.T(r.lang, "email_subject_"+EventBookingArchiveWarning)
-	if data.TeamName != "" {
-		subject = data.TeamName + ": " + subject
-	}
-	return Message{
-		To:       r.deliveryEmail(),
-		Subject:  subject,
-		Body:     htmlBody,
-		TextBody: textBody,
-	}
+func withChanges(changes BookingItemChanges) bookingOption {
+	return func(d *BookingEmailData) { d.Changes = changes }
 }
 
-// bookingBroadcastTexts returns the GChat opener and detail text for a booking broadcast.
-func bookingBroadcastTexts(ctx context.Context, q *db.Queries, b db.Booking, event, baseURL string) (opener, detail string) {
-	data := fetchBookingEmailData(ctx, q, b, event, "sv", "", baseURL)
-	return BookingOpenerText(data), BookingDetailText(data)
-}
-
-// bookingChangesMsg builds the minimal email for a submitted item diff.
-func bookingChangesMsg(ctx context.Context, q *db.Queries, b db.Booking, changes BookingItemChanges, baseURL string, r recipient) Message {
-	data := fetchBookingEmailData(ctx, q, b, EventBookingItemsChanged, r.lang, r.name, baseURL)
-	data.Changes = changes
-	data.Items = nil
-	data.Events = nil
-	htmlBody, textBody := renderBookingEmail(data)
-	subject := i18n.T(r.lang, "email_subject_"+EventBookingItemsChanged)
-	if data.TeamName != "" {
-		subject = data.TeamName + ": " + subject
+// bookingBuilders returns the email and chat builders for one booking event.
+func bookingBuilders(ctx context.Context, q *db.Queries, b db.Booking, event, baseURL string, opts ...bookingOption) (func(recipient) Message, func() (string, string)) {
+	data := func(lang, name string) BookingEmailData {
+		d := fetchBookingEmailData(ctx, q, b, event, lang, name, baseURL)
+		for _, opt := range opts {
+			opt(&d)
+		}
+		return d
 	}
-	return Message{
-		To:       r.deliveryEmail(),
-		Subject:  subject,
-		Body:     htmlBody,
-		TextBody: textBody,
+	msg := func(r recipient) Message {
+		d := data(r.lang, r.name)
+		htmlBody, textBody := renderBookingEmail(d)
+		return Message{To: r.deliveryEmail(), Subject: d.subject(), Body: htmlBody, TextBody: textBody}
 	}
-}
-
-// bookingChangesTexts returns the GChat opener and detail text for a submitted item diff.
-func bookingChangesTexts(ctx context.Context, q *db.Queries, b db.Booking, changes BookingItemChanges, baseURL string) (opener, detail string) {
-	data := fetchBookingEmailData(ctx, q, b, EventBookingItemsChanged, "sv", "", baseURL)
-	data.Changes = changes
-	return bookingChangesOpenerText(data), bookingChangesDetailText(data)
-}
-
-// bookingItemBlockedMsg builds the booking_item_blocked email, which additionally
-// interpolates the name of the item that couldn't be swapped - the affected item's
-// name only, never the other (late) booker (docs/implementation/delayed-return-swap.md decision 4).
-func bookingItemBlockedMsg(ctx context.Context, q *db.Queries, b db.Booking, itemName, baseURL string, r recipient) Message {
-	data := fetchBookingEmailData(ctx, q, b, EventBookingItemBlocked, r.lang, r.name, baseURL)
-	data.BlockedItemName = itemName
-	htmlBody, textBody := renderBookingEmail(data)
-	subject := i18n.T(r.lang, "email_subject_"+EventBookingItemBlocked)
-	if data.TeamName != "" {
-		subject = data.TeamName + ": " + subject
+	texts := func() (string, string) {
+		d := data("sv", "")
+		return BookingOpenerText(d), BookingDetailText(d)
 	}
-	return Message{
-		To:       r.deliveryEmail(),
-		Subject:  subject,
-		Body:     htmlBody,
-		TextBody: textBody,
-	}
-}
-
-func bookingItemBlockedBroadcastTexts(ctx context.Context, q *db.Queries, b db.Booking, itemName, baseURL string) (opener, detail string) {
-	data := fetchBookingEmailData(ctx, q, b, EventBookingItemBlocked, "sv", "", baseURL)
-	data.BlockedItemName = itemName
-	return BookingOpenerText(data), BookingDetailText(data)
+	return msg, texts
 }
 
 // SendBookingItemBlocked notifies a waiting booking that one of its items couldn't be
@@ -234,14 +175,16 @@ func SendBookingItemBlocked(ctx context.Context, q *db.Queries, n, gn Notifier, 
 	if r, ok := bookingCreator(ctx, q, b.GroupID, b.CreatedBy); ok {
 		creator = append(creator, r)
 	}
+	msg, texts := bookingBuilders(ctx, q, b, EventBookingItemBlocked, baseURL,
+		func(d *BookingEmailData) { d.BlockedItemName = itemName })
 	d := newDelivery(q, n, gn, b.GroupID, blockedItemID, "booking_item_"+formatUUID(blockedItemID))
 	d.send(ctx, audience{
 		event:      EventBookingItemBlocked,
 		teams:      []pgtype.UUID{b.UsedByTeamID},
 		recipients: creator,
 		once:       true,
-		msg:        func(r recipient) Message { return bookingItemBlockedMsg(ctx, q, b, itemName, baseURL, r) },
-		texts:      func() (string, string) { return bookingItemBlockedBroadcastTexts(ctx, q, b, itemName, baseURL) },
+		msg:        msg,
+		texts:      texts,
 	})
 }
 
@@ -268,6 +211,9 @@ func issueThreadKey(issue db.IssueReport) string {
 }
 
 // --- Booking events ---
+
+// copyChangesNeedApproval selects the texts for a resubmit that needs approval.
+const copyChangesNeedApproval = "booking_changes_need_approval"
 
 // bookingDelivery collects the sends for one booking action.
 func bookingDelivery(q *db.Queries, n, gn Notifier, b db.Booking) *delivery {
@@ -296,59 +242,128 @@ func teamAudience(ctx context.Context, q *db.Queries, b db.Booking, event string
 	}
 }
 
-func bookingBuilders(ctx context.Context, q *db.Queries, b db.Booking, event, baseURL string) (func(recipient) Message, func() (string, string)) {
-	return func(r recipient) Message { return bookingMsg(ctx, q, b, event, baseURL, r) },
-		func() (string, string) { return bookingBroadcastTexts(ctx, q, b, event, baseURL) }
+// Submission describes one submit of a booking.
+type Submission struct {
+	NeedsApproval bool
+	// Changes since the previous submission; empty on a first submission.
+	Changes BookingItemChanges
+	ActorID string
+	Message string
 }
 
-func changesBuilders(ctx context.Context, q *db.Queries, b db.Booking, changes BookingItemChanges, baseURL string) (func(recipient) Message, func() (string, string)) {
-	return func(r recipient) Message { return bookingChangesMsg(ctx, q, b, changes, baseURL, r) },
-		func() (string, string) { return bookingChangesTexts(ctx, q, b, changes, baseURL) }
+// SendBookingSubmitted sends one message per audience for a submit. A resubmit
+// with item changes sends the changes instead of the full booking.
+func SendBookingSubmitted(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, sub Submission, baseURL string) {
+	defer lockBooking(b.ID)()
+	var note *BookingNote
+	if sub.Message != "" {
+		note = bookingNote(ctx, q, b.GroupID, "notif_note_submitted", sub.ActorID, sub.Message)
+	}
+	opts := []bookingOption{withNote(note)}
+	d := bookingDelivery(q, n, gn, b)
+
+	switch {
+	case sub.NeedsApproval:
+		event := EventBookingNeedsApproval
+		if !sub.Changes.IsEmpty() {
+			event = EventBookingItemsChanged
+			opts = append(opts, withChanges(sub.Changes), func(d *BookingEmailData) { d.CopyKey = copyChangesNeedApproval })
+		}
+		msg, texts := bookingBuilders(ctx, q, b, event, baseURL, opts...)
+		d.send(ctx, managerAudience(ctx, q, b, EventBookingNeedsApproval, msg, texts))
+	case !sub.Changes.IsEmpty():
+		msg, texts := bookingBuilders(ctx, q, b, EventBookingItemsChanged, baseURL, append(opts, withChanges(sub.Changes))...)
+		a := teamAudience(ctx, q, b, EventBookingItemsChanged, msg, texts)
+		a.teams = append(a.teams, managerTeamIDs(ctx, q, b.GroupID)...)
+		a.recipients = dedup(append(a.recipients, groupManagers(ctx, q, b.GroupID)...))
+		d.send(ctx, a)
+	default:
+		msg, texts := bookingBuilders(ctx, q, b, EventBookingConfirmed, baseURL, opts...)
+		d.send(ctx, teamAudience(ctx, q, b, EventBookingConfirmed, msg, texts))
+		msg, texts = bookingBuilders(ctx, q, b, EventBookingSubmittedNoApproval, baseURL, opts...)
+		d.send(ctx, managerAudience(ctx, q, b, EventBookingSubmittedNoApproval, msg, texts))
+	}
 }
 
-func SendBookingNeedsApproval(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, baseURL string) {
-	msg, texts := bookingBuilders(ctx, q, b, EventBookingNeedsApproval, baseURL)
-	bookingDelivery(q, n, gn, b).send(ctx, managerAudience(ctx, q, b, EventBookingNeedsApproval, msg, texts))
+func bookingNote(ctx context.Context, q *db.Queries, groupID, key, actorID, message string) *BookingNote {
+	note := &BookingNote{Key: key, ActorName: actorID, Message: message}
+	if u, err := q.GetUser(ctx, db.GetUserParams{ID: actorID, GroupID: groupID}); err == nil {
+		note.ActorName = u.Name
+	}
+	return note
 }
 
-func SendBookingSubmittedNoApproval(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, baseURL string) {
-	msg, texts := bookingBuilders(ctx, q, b, EventBookingSubmittedNoApproval, baseURL)
-	bookingDelivery(q, n, gn, b).send(ctx, managerAudience(ctx, q, b, EventBookingSubmittedNoApproval, msg, texts))
+// sendOutcome tells the managers who heard about a booking how it ended: in the
+// thread of each manager team that has one, and by mail to the managers who were
+// mailed the request. outcome is "approved", "rejected" or "cancelled".
+func sendOutcome(ctx context.Context, q *db.Queries, d *delivery, b db.Booking, event, outcome, actorID string, note *BookingNote, baseURL string) {
+	var teams []pgtype.UUID
+	for _, id := range managerTeamIDs(ctx, q, b.GroupID) {
+		if d.hasThread(ctx, id) {
+			teams = append(teams, id)
+		}
+	}
+	var managers []recipient
+	for _, r := range groupManagers(ctx, q, b.GroupID) {
+		if r.id != actorID && d.sentBefore(ctx, EventBookingNeedsApproval, r.id, "email") {
+			managers = append(managers, r)
+		}
+	}
+	msg, texts := bookingBuilders(ctx, q, b, event, baseURL, withNote(note), func(data *BookingEmailData) {
+		data.Compact, data.Outcome = true, true
+		data.CopyKey = "booking_outcome_" + outcome
+	})
+	// Personal mail follows the preference for the request it answers.
+	d.send(ctx, audience{event: EventBookingNeedsApproval, teams: teams, recipients: managers, followUp: true, msg: msg, texts: texts})
 }
 
-func SendBookingConfirmed(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, baseURL string) {
-	msg, texts := bookingBuilders(ctx, q, b, EventBookingConfirmed, baseURL)
-	bookingDelivery(q, n, gn, b).send(ctx, teamAudience(ctx, q, b, EventBookingConfirmed, msg, texts))
+func SendBookingApproved(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, actorID, message, baseURL string) {
+	defer lockBooking(b.ID)()
+	note := bookingNote(ctx, q, b.GroupID, "notif_note_approved", actorID, message)
+	d := bookingDelivery(q, n, gn, b)
+	msg, texts := bookingBuilders(ctx, q, b, EventBookingConfirmed, baseURL, withNote(note))
+	d.send(ctx, teamAudience(ctx, q, b, EventBookingConfirmed, msg, texts))
+	sendOutcome(ctx, q, d, b, EventBookingConfirmed, "approved", actorID, note, baseURL)
 }
 
-func SendBookingRejected(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, baseURL string) {
-	msg, texts := bookingBuilders(ctx, q, b, EventBookingRejected, baseURL)
+func SendBookingRejected(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, actorID, message, baseURL string) {
+	defer lockBooking(b.ID)()
+	note := bookingNote(ctx, q, b.GroupID, "notif_note_rejected", actorID, message)
+	d := bookingDelivery(q, n, gn, b)
+	msg, texts := bookingBuilders(ctx, q, b, EventBookingRejected, baseURL, withNote(note))
 	a := teamAudience(ctx, q, b, EventBookingRejected, msg, texts)
 	// Personally, a rejection only concerns the creator.
 	a.recipients = nil
 	if r, ok := bookingCreator(ctx, q, b.GroupID, b.CreatedBy); ok {
 		a.recipients = []recipient{r}
 	}
+	d.send(ctx, a)
+	sendOutcome(ctx, q, d, b, EventBookingRejected, "rejected", actorID, note, baseURL)
+}
+
+func SendBookingCancelled(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, actorID, baseURL string) {
+	defer lockBooking(b.ID)()
+	note := bookingNote(ctx, q, b.GroupID, "notif_note_cancelled", actorID, "")
+	d := bookingDelivery(q, n, gn, b)
+	msg, texts := bookingBuilders(ctx, q, b, EventBookingCancelled, baseURL, withNote(note))
+	d.send(ctx, teamAudience(ctx, q, b, EventBookingCancelled, msg, texts))
+	sendOutcome(ctx, q, d, b, EventBookingCancelled, "cancelled", actorID, note, baseURL)
+}
+
+// SendBookingCommented passes a comment on to the booking team and, while the
+// booking awaits approval, the managers. The author gets no email.
+func SendBookingCommented(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, actorID, message, baseURL string) {
+	defer lockBooking(b.ID)()
+	note := bookingNote(ctx, q, b.GroupID, "notif_note_comment", actorID, message)
+	msg, texts := bookingBuilders(ctx, q, b, EventBookingCommented, baseURL, withNote(note),
+		func(d *BookingEmailData) { d.Compact = true })
+	a := teamAudience(ctx, q, b, EventBookingCommented, msg, texts)
+	if b.Status == "submitted" {
+		a.teams = append(a.teams, managerTeamIDs(ctx, q, b.GroupID)...)
+		a.recipients = dedup(append(a.recipients, groupManagers(ctx, q, b.GroupID)...))
+	}
+	a.recipients = slices.DeleteFunc(a.recipients, func(r recipient) bool { return r.id == actorID })
 	bookingDelivery(q, n, gn, b).send(ctx, a)
-}
-
-func SendBookingCancelled(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, baseURL string) {
-	msg, texts := bookingBuilders(ctx, q, b, EventBookingCancelled, baseURL)
-	bookingDelivery(q, n, gn, b).send(ctx, teamAudience(ctx, q, b, EventBookingCancelled, msg, texts))
-}
-
-// SendBookingItemsChangedToManagers sends the submitted item diff to the same
-// audience the submission itself notified: the manager teams and managers.
-func SendBookingItemsChangedToManagers(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, changes BookingItemChanges, baseURL string) {
-	msg, texts := changesBuilders(ctx, q, b, changes, baseURL)
-	bookingDelivery(q, n, gn, b).send(ctx, managerAudience(ctx, q, b, EventBookingItemsChanged, msg, texts))
-}
-
-// SendBookingItemsChangedToTeam sends the submitted item diff to the booking's
-// team: broadcast channels plus creator and team members.
-func SendBookingItemsChangedToTeam(ctx context.Context, q *db.Queries, n, gn Notifier, b db.Booking, changes BookingItemChanges, baseURL string) {
-	msg, texts := changesBuilders(ctx, q, b, changes, baseURL)
-	bookingDelivery(q, n, gn, b).send(ctx, teamAudience(ctx, q, b, EventBookingItemsChanged, msg, texts))
 }
 
 // --- Issue events ---
