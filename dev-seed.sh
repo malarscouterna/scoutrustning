@@ -43,6 +43,8 @@ docker compose exec -T db psql -U utrustning -d utrustning -c "
   DELETE FROM booking_events;
   DELETE FROM booking_items;
   DELETE FROM bookings;
+  DELETE FROM package_items;
+  DELETE FROM packages;
   DELETE FROM product_images;
   DELETE FROM article_links;
   DELETE FROM articles;
@@ -484,6 +486,51 @@ seed_link "Sibley 1" "Användarinstruktion" "https://example.net/" "public"
 # Deliberately unreachable so the broken-links section in Kårinställningar has something to show.
 seed_link "Tältlampa LED" "Reparationsmanual" "https://example.invalid/taltlampa-reparation" "public"
 echo "Article links added."
+
+# ─── Equipment packages ───
+# Covers reuse the article images uploaded above. The last package has none, to
+# show the placeholder. Arguments: name, description, tags (JSON), cover image
+# title (may be empty), then one "product|location|quantity" per line.
+seed_package() {
+  local NAME=$1 DESCRIPTION=$2 TAGS=$3 COVER=$4 BODY PACKAGE_ID IMAGE_ID
+  shift 4
+  BODY=$(curl -sf "$API/api/v1/packages/catalog" -H "$HEADER" | python3 -c "
+import json, sys
+catalog = {(c['commercial_name'], c['location_name']): c['location_id'] for c in json.load(sys.stdin)}
+name, description, tags, *lines = sys.argv[1:]
+items = []
+for line in lines:
+    product, location, quantity = line.split('|')
+    if (product, location) not in catalog:
+        print(f'  (not in inventory: {product}, {location})', file=sys.stderr)
+        continue
+    items.append({'commercial_name': product, 'location_id': catalog[(product, location)], 'quantity': int(quantity)})
+print(json.dumps({'name': name, 'description': description, 'tags': json.loads(tags), 'items': items}))
+" "$NAME" "$DESCRIPTION" "$TAGS" "$@")
+  PACKAGE_ID=$(curl -sf -X POST "$API/api/v1/packages" \
+    -H "$HEADER" -H "Content-Type: application/json" \
+    -d "$BODY" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+  if [ -n "$COVER" ]; then
+    IMAGE_ID=$(curl -sf "$API/api/v1/images/shared" -H "$HEADER" | python3 -c "import json,sys; print(next((i['id'] for i in json.load(sys.stdin) if i['title']==sys.argv[1]), ''))" "$COVER")
+    if [ -n "$IMAGE_ID" ]; then
+      curl -sf -X POST "$API/api/v1/packages/$PACKAGE_ID/image/from-shared" \
+        -H "$HEADER" -H "Content-Type: application/json" \
+        -d "{\"source_image_id\":\"$IMAGE_ID\",\"title\":\"$NAME\"}" > /dev/null
+    else
+      echo "  (no image titled $COVER)"
+    fi
+  fi
+  echo "  $NAME"
+}
+
+echo ""
+echo "Creating equipment packages..."
+seed_package "Spårarhajk" "Tält, kök och ljus för en patrull över en natt." '["Spårare","Hajk"]' "Sibley" \
+  "Sibley|Hajkförrådet|2" "Stormkök|Hajkförrådet|3" "Tältlampa LED|Hajkförrådet|4" "Brandfilt|Hajkförrådet|1"
+seed_package "Kanottur" "För en dag på vattnet med lunch i land." '["Äventyrare","Paddling"]' "Kanot" \
+  "Kanot|Hajkförrådet|2" "Tarp|Hajkförrådet|1" "Matkåsa|Hajkförrådet|4"
+seed_package "Lägerkök" "Matlagning för hela avdelningen på läger." '["Äventyrare","Läger","Matlagning"]' "" \
+  "Primus|Hajkförrådet|2" "Jägarpanna|Hajkförrådet|2" "Stormkök|Karsvik|2" "Brandfilt|Hajkförrådet|2"
 
 # ─── Booking 1: Active booking in picked_up state (checked out right now) ───
 echo ""
