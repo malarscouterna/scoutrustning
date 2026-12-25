@@ -43,7 +43,7 @@ func (q *Queries) ClearUserNotificationPrefs(ctx context.Context, arg ClearUserN
 }
 
 const getGroupManagers = `-- name: GetGroupManagers :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email FROM users
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
 WHERE group_id = $1 AND max_access_level = 'manager'
 ORDER BY name
 `
@@ -56,6 +56,7 @@ type GetGroupManagersRow struct {
 	MaxAccessLevel    string          `json:"max_access_level"`
 	NotificationPrefs json.RawMessage `json:"notification_prefs"`
 	NotificationEmail pgtype.Text     `json:"notification_email"`
+	TeamIds           []pgtype.UUID   `json:"team_ids"`
 }
 
 func (q *Queries) GetGroupManagers(ctx context.Context, groupID string) ([]GetGroupManagersRow, error) {
@@ -75,6 +76,7 @@ func (q *Queries) GetGroupManagers(ctx context.Context, groupID string) ([]GetGr
 			&i.MaxAccessLevel,
 			&i.NotificationPrefs,
 			&i.NotificationEmail,
+			&i.TeamIds,
 		); err != nil {
 			return nil, err
 		}
@@ -87,7 +89,7 @@ func (q *Queries) GetGroupManagers(ctx context.Context, groupID string) ([]GetGr
 }
 
 const getTeamMembersWithEmails = `-- name: GetTeamMembersWithEmails :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email FROM users
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
 WHERE group_id = $1 AND $2::uuid = ANY(team_ids)
 ORDER BY name
 `
@@ -105,6 +107,7 @@ type GetTeamMembersWithEmailsRow struct {
 	MaxAccessLevel    string          `json:"max_access_level"`
 	NotificationPrefs json.RawMessage `json:"notification_prefs"`
 	NotificationEmail pgtype.Text     `json:"notification_email"`
+	TeamIds           []pgtype.UUID   `json:"team_ids"`
 }
 
 func (q *Queries) GetTeamMembersWithEmails(ctx context.Context, arg GetTeamMembersWithEmailsParams) ([]GetTeamMembersWithEmailsRow, error) {
@@ -124,6 +127,7 @@ func (q *Queries) GetTeamMembersWithEmails(ctx context.Context, arg GetTeamMembe
 			&i.MaxAccessLevel,
 			&i.NotificationPrefs,
 			&i.NotificationEmail,
+			&i.TeamIds,
 		); err != nil {
 			return nil, err
 		}

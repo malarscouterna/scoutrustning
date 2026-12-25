@@ -15,11 +15,11 @@ import (
 
 // StartScheduler launches the daily notification scheduler in a background goroutine.
 // It fires at NOTIFICATION_REMINDER_TIME (default "08:00") in the server's local timezone.
-func StartScheduler(q *db.Queries, n Notifier, baseURL string) {
-	go runScheduler(q, n, baseURL)
+func StartScheduler(q *db.Queries, n, gn Notifier, baseURL string) {
+	go runScheduler(q, n, gn, baseURL)
 }
 
-func runScheduler(q *db.Queries, n Notifier, baseURL string) {
+func runScheduler(q *db.Queries, n, gn Notifier, baseURL string) {
 	hour, minute := parseReminderTime(os.Getenv("NOTIFICATION_REMINDER_TIME"))
 
 	for {
@@ -33,8 +33,8 @@ func runScheduler(q *db.Queries, n Notifier, baseURL string) {
 		today := pgtype.Date{Time: time.Now(), Valid: true}
 		ctx := context.Background()
 		slog.Info("running scheduled notifications", "date", today.Time.Format("2006-01-02"))
-		SendReminders(ctx, q, n, today, baseURL)
-		SendOverdueAlerts(ctx, q, n, today, baseURL)
+		SendReminders(ctx, q, n, gn, today, baseURL)
+		SendOverdueAlerts(ctx, q, n, gn, today, baseURL)
 	}
 }
 
@@ -50,9 +50,10 @@ func parseReminderTime(s string) (hour, minute int) {
 	return 8, 0
 }
 
-// SendReminders sends booking_reminder to creators and team members of bookings
-// starting on date.Time + 1 day (i.e., date is "today", bookings start "tomorrow").
-func SendReminders(ctx context.Context, q *db.Queries, n Notifier, today pgtype.Date, baseURL string) {
+// SendReminders sends booking_reminder to the shared channels, creator and team
+// members of bookings starting on date.Time + 1 day (i.e., date is "today",
+// bookings start "tomorrow").
+func SendReminders(ctx context.Context, q *db.Queries, n, gn Notifier, today pgtype.Date, baseURL string) {
 	tomorrow := pgtype.Date{Time: today.Time.AddDate(0, 0, 1), Valid: true}
 	bookings, err := q.GetAllBookingsStartingOn(ctx, tomorrow)
 	if err != nil {
@@ -60,50 +61,29 @@ func SendReminders(ctx context.Context, q *db.Queries, n Notifier, today pgtype.
 		return
 	}
 	for _, b := range bookings {
-		sendReminderForBooking(ctx, q, n, b, baseURL)
-	}
-}
-
-func sendReminderForBooking(ctx context.Context, q *db.Queries, n Notifier, b db.GetAllBookingsStartingOnRow, baseURL string) {
-	ds := loadDispatchSettings(ctx, q, b.GroupID, formatUUID(b.UsedByTeamID))
-	recipients := bookingRecipients(ctx, q, b.GroupID, b.CreatedBy, b.UsedByTeamID)
-	tk := "booking_" + formatUUID(b.ID)
-	for _, r := range recipients {
-		r := r
-		sent, err := q.HasNotificationBeenSent(ctx, db.HasNotificationBeenSentParams{
-			EntityID:  b.ID,
-			EventType: EventBookingReminder,
-			UserID:    r.id,
-			Channel:   "email",
-		})
-		if err != nil || sent {
-			continue
+		booking := db.Booking{
+			ID: b.ID, GroupID: b.GroupID, CreatedBy: b.CreatedBy,
+			UsedByTeamID: b.UsedByTeamID, StartDate: b.StartDate, EndDate: b.EndDate,
+			Status: "confirmed",
 		}
-		sendTo(ctx, q, n, ds, b.GroupID, r, EventBookingReminder, "email", b.ID, tk, func(lang string) Message {
-			booking := db.Booking{
-				ID:           b.ID,
-				GroupID:      b.GroupID,
-				CreatedBy:    b.CreatedBy,
-				UsedByTeamID: b.UsedByTeamID,
-				StartDate:    b.StartDate,
-				EndDate:      b.EndDate,
-				Status:       "confirmed",
-			}
-			return bookingMsg(ctx, q, booking, EventBookingReminder, baseURL, r)
-		})
+		msg, texts := bookingBuilders(ctx, q, booking, EventBookingReminder, baseURL)
+		a := teamAudience(ctx, q, booking, EventBookingReminder, msg, texts)
+		a.once = true
+		bookingDelivery(q, n, gn, booking).send(ctx, a)
 	}
 }
 
-// SendOverdueAlerts sends booking_overdue once per (booking, user) for picked_up
-// bookings whose end_date is before today. Uses notification_log to prevent duplicates.
-func SendOverdueAlerts(ctx context.Context, q *db.Queries, n Notifier, today pgtype.Date, baseURL string) {
+// SendOverdueAlerts sends booking_overdue once per (booking, user or shared
+// channel) for picked_up bookings whose end_date is before today, to the booking
+// team and the managers. Uses notification_log to prevent duplicates.
+func SendOverdueAlerts(ctx context.Context, q *db.Queries, n, gn Notifier, today pgtype.Date, baseURL string) {
 	bookings, err := q.GetAllOverdueBookings(ctx, today)
 	if err != nil {
 		slog.Error("scheduler: GetAllOverdueBookings failed", "error", err)
 		return
 	}
 	for _, b := range bookings {
-		sendOverdueForBooking(ctx, q, n, b, today, baseURL)
+		sendOverdueForBooking(ctx, q, n, gn, b, baseURL)
 	}
 }
 
@@ -129,69 +109,24 @@ func sendArchiveWarningForBooking(ctx context.Context, q *db.Queries, n, gn Noti
 		UsedByTeamID: row.UsedByTeamID, StartDate: row.StartDate, EndDate: row.EndDate,
 		Status: row.Status, Title: row.Title,
 	}
-	ds := loadDispatchSettings(ctx, q, b.GroupID, formatUUID(b.UsedByTeamID))
-	tk := bookingThreadKey(b)
-
-	// Broadcast to the team's shared channels first. Unlike the other broadcast events
-	// (confirmed/rejected/cancelled), which fire exactly once from a handler action, this
-	// one is discovered by hourly polling - so guard on notification_log the same way the
-	// personal loop below does, using the same sentinel user IDs sendBroadcastEmail/GChat
-	// log under, to avoid re-broadcasting if a booking is somehow caught in two ticks.
-	broadcastEmailSent, _ := q.HasNotificationBeenSent(ctx, db.HasNotificationBeenSentParams{
-		EntityID: b.ID, EventType: EventBookingArchiveWarning, UserID: "broadcast:" + formatUUID(b.UsedByTeamID), Channel: "email",
-	})
-	if !broadcastEmailSent {
-		broadcastMsg := archiveWarningMsg(ctx, q, b, row.ArchiveDeadline, baseURL, recipient{lang: "sv"})
-		sendBroadcastEmail(ctx, q, n, b.GroupID, b.UsedByTeamID, ds, EventBookingArchiveWarning, b.ID, tk, broadcastMsg)
-	}
-	gchatSent, _ := q.HasNotificationBeenSent(ctx, db.HasNotificationBeenSentParams{
-		EntityID: b.ID, EventType: EventBookingArchiveWarning, UserID: "gchat:" + formatUUID(b.UsedByTeamID), Channel: "gchat",
-	})
-	if !gchatSent {
-		opener, detail := bookingBroadcastTexts(ctx, q, b, EventBookingArchiveWarning, baseURL)
-		sendBroadcastGChat(ctx, q, gn, b.GroupID, b.UsedByTeamID, ds, EventBookingArchiveWarning, b.ID, tk, opener, detail)
-	}
-
-	for _, r := range bookingRecipients(ctx, q, b.GroupID, b.CreatedBy, b.UsedByTeamID) {
-		r := r
-		sent, err := q.HasNotificationBeenSent(ctx, db.HasNotificationBeenSentParams{
-			EntityID: b.ID, EventType: EventBookingArchiveWarning, UserID: r.id, Channel: "email",
-		})
-		if err != nil || sent {
-			continue
-		}
-		sendTo(ctx, q, n, ds, b.GroupID, r, EventBookingArchiveWarning, "email", b.ID, tk, func(lang string) Message {
-			return archiveWarningMsg(ctx, q, b, row.ArchiveDeadline, baseURL, r)
-		})
-	}
+	a := teamAudience(ctx, q, b, EventBookingArchiveWarning,
+		func(r recipient) Message { return archiveWarningMsg(ctx, q, b, row.ArchiveDeadline, baseURL, r) },
+		func() (string, string) { return bookingBroadcastTexts(ctx, q, b, EventBookingArchiveWarning, baseURL) },
+	)
+	a.once = true
+	bookingDelivery(q, n, gn, b).send(ctx, a)
 }
 
-func sendOverdueForBooking(ctx context.Context, q *db.Queries, n Notifier, b db.GetAllOverdueBookingsRow, today pgtype.Date, baseURL string) {
-	ds := loadDispatchSettings(ctx, q, b.GroupID, formatUUID(b.UsedByTeamID))
+func sendOverdueForBooking(ctx context.Context, q *db.Queries, n, gn Notifier, b db.GetAllOverdueBookingsRow, baseURL string) {
 	booking := db.Booking{
 		ID: b.ID, GroupID: b.GroupID, CreatedBy: b.CreatedBy,
 		UsedByTeamID: b.UsedByTeamID, StartDate: b.StartDate, EndDate: b.EndDate,
 		Status: "picked_up",
 	}
-	tk := "booking_" + formatUUID(b.ID)
-
-	recipients := bookingRecipients(ctx, q, b.GroupID, b.CreatedBy, b.UsedByTeamID)
-	managers, _ := q.GetGroupManagers(ctx, b.GroupID)
-	for _, m := range managers {
-		recipients = append(recipients, fromGetGroupManagersRow(m))
-	}
-
-	for _, r := range dedup(recipients) {
-		r := r
-		sent, err := q.HasNotificationBeenSent(ctx, db.HasNotificationBeenSentParams{
-			EntityID: b.ID, EventType: EventBookingOverdue, UserID: r.id, Channel: "email",
-		})
-		if err != nil || sent {
-			continue
-		}
-		sendTo(ctx, q, n, ds, b.GroupID, r, EventBookingOverdue, "email", b.ID, tk, func(lang string) Message {
-			return bookingMsg(ctx, q, booking, EventBookingOverdue, baseURL, r)
-		})
-	}
+	msg, texts := bookingBuilders(ctx, q, booking, EventBookingOverdue, baseURL)
+	a := teamAudience(ctx, q, booking, EventBookingOverdue, msg, texts)
+	a.teams = append(a.teams, managerTeamIDs(ctx, q, b.GroupID)...)
+	a.recipients = dedup(append(a.recipients, groupManagers(ctx, q, b.GroupID)...))
+	a.once = true
+	bookingDelivery(q, n, gn, booking).send(ctx, a)
 }
-

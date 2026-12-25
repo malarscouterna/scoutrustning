@@ -1077,5 +1077,6 @@
   "page_join_system_contact_text": "Questions about the service? Contact the system administrator:",
   "page_booking_event_items_changed": "changed the items",
   "page_profile_import_error_individually_tracked_mismatch": "the article has a different tracking type (individual or quantity) - change it in the article view",
-  "page_profile_import_field_individually_tracked": "tracking type"
+  "page_profile_import_field_individually_tracked": "tracking type",
+  "page_profile_notifs_following_default": "Follows the standard setting"
 }

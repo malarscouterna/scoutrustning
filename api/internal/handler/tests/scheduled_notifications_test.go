@@ -106,7 +106,7 @@ func TestNotifications_Scheduled(t *testing.T) {
 		seedBooking(t, env, creatorID, "confirmed", tomorrow, tomorrow.AddDate(0, 0, 3), yggdrasil)
 
 		notifier := &notifications.CapturingNotifier{}
-		notifications.SendReminders(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendReminders(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 
 		msgs := notifier.Messages()
 		if len(msgs) < 2 {
@@ -139,7 +139,7 @@ func TestNotifications_Scheduled(t *testing.T) {
 		seedBooking(t, env, creatorID, "confirmed", today, today.AddDate(0, 0, 3), yggdrasil)
 
 		notifier := &notifications.CapturingNotifier{}
-		notifications.SendReminders(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendReminders(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 
 		if len(notifier.Messages()) != 0 {
 			t.Errorf("expected 0 reminders for today-starting booking, got %d", len(notifier.Messages()))
@@ -159,7 +159,7 @@ func TestNotifications_Scheduled(t *testing.T) {
 		seedBooking(t, env, creatorID, "confirmed", tomorrow, tomorrow.AddDate(0, 0, 1), pgtype.UUID{})
 
 		notifier := &notifications.CapturingNotifier{}
-		notifications.SendReminders(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendReminders(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 
 		for _, m := range notifier.Messages() {
 			if m.To == "sched-creator@test.example" {
@@ -175,7 +175,7 @@ func TestNotifications_Scheduled(t *testing.T) {
 		seedBooking(t, env, creatorID, "picked_up", yesterday.AddDate(0, 0, -5), yesterday, yggdrasil)
 
 		notifier := &notifications.CapturingNotifier{}
-		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 
 		emails := map[string]bool{}
 		for _, m := range notifier.Messages() {
@@ -197,14 +197,14 @@ func TestNotifications_Scheduled(t *testing.T) {
 		seedBooking(t, env, creatorID, "picked_up", yesterday.AddDate(0, 0, -5), yesterday, yggdrasil)
 
 		notifier := &notifications.CapturingNotifier{}
-		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 		firstCount := len(notifier.Messages())
 		if firstCount == 0 {
 			t.Fatal("expected overdue messages on first run, got none")
 		}
 
 		notifier.Reset()
-		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 		if len(notifier.Messages()) != 0 {
 			t.Errorf("expected 0 messages on second run (dedup), got %d", len(notifier.Messages()))
 		}
@@ -218,7 +218,7 @@ func TestNotifications_Scheduled(t *testing.T) {
 		seedBooking(t, env, creatorID, "picked_up", today.AddDate(0, 0, -3), today, yggdrasil)
 
 		notifier := &notifications.CapturingNotifier{}
-		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 
 		if len(notifier.Messages()) != 0 {
 			t.Errorf("expected 0 overdue alerts for end_date=today, got %d", len(notifier.Messages()))
@@ -238,7 +238,7 @@ func TestNotifications_Scheduled(t *testing.T) {
 		seedBooking(t, env, creatorID, "picked_up", yesterday.AddDate(0, 0, -5), yesterday, yggdrasil)
 
 		notifier := &notifications.CapturingNotifier{}
-		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, todayPG, "http://test.example")
+		notifications.SendOverdueAlerts(context.Background(), env.Queries, notifier, notifications.NoopNotifier{}, todayPG, "http://test.example")
 
 		found := false
 		for _, m := range notifier.Messages() {

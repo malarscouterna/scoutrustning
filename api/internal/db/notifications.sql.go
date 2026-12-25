@@ -13,22 +13,30 @@ import (
 
 const getBroadcastThreadMessageID = `-- name: GetBroadcastThreadMessageID :one
 SELECT message_id FROM notification_log
-WHERE thread_key = $1
-  AND channel = $2
-  AND user_id LIKE 'broadcast:%'
+WHERE group_id = $1
+  AND thread_key = $2
+  AND channel = $3
+  AND user_id = $4
   AND message_id IS NOT NULL
 ORDER BY created_at ASC
 LIMIT 1
 `
 
 type GetBroadcastThreadMessageIDParams struct {
+	GroupID   string      `json:"group_id"`
 	ThreadKey pgtype.Text `json:"thread_key"`
 	Channel   string      `json:"channel"`
+	UserID    string      `json:"user_id"`
 }
 
-// Returns the stored Message-ID for the first broadcast to a given thread+channel.
+// Returns the stored Message-ID for the first broadcast a team got in a thread.
 func (q *Queries) GetBroadcastThreadMessageID(ctx context.Context, arg GetBroadcastThreadMessageIDParams) (pgtype.Text, error) {
-	row := q.db.QueryRow(ctx, getBroadcastThreadMessageID, arg.ThreadKey, arg.Channel)
+	row := q.db.QueryRow(ctx, getBroadcastThreadMessageID,
+		arg.GroupID,
+		arg.ThreadKey,
+		arg.Channel,
+		arg.UserID,
+	)
 	var message_id pgtype.Text
 	err := row.Scan(&message_id)
 	return message_id, err

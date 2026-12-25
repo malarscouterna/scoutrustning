@@ -46,6 +46,18 @@ When sending, the API uses the per-group config whenever `smtp_host` is set, **e
 
 The `smtp_key_encrypted` field is never returned in API responses. The group settings endpoint returns `smtp_key_set: bool` and `smtp_key_masked: string` (first 3 + last 4 chars), exactly as today. All other per-group SMTP fields are returned as-is.
 
+## Dispatch and suppression
+
+All sends go through `delivery.send` (`api/internal/notifications/dispatch.go`): an audience is a set of teams (shared channels) plus a set of people (personal email).
+
+- **`if_no_broadcast`** ("Föredra gemensam") skips the personal email only when a shared channel of a team *the person belongs to* actually got this event. A channel that is disabled for the event, not configured, or failed to send does not count.
+- Team-level policy defaults apply only to that team's members.
+- **Several teams** (e.g. a manager who is also in the booking team): the most talkative team default wins (`always` > `if_no_broadcast` > `never`). The person's own choice always wins.
+- **Rejections and assignments** concern one person: team and group personal-email policies are ignored. The booking team's shared channels hear about rejections by default (toggle `booking_rejected`).
+- A shared post counts as delivered only if both the opener and the detail got through.
+- **Managers**: every team with `access_level = 'manager'` gets the shared-channel message.
+- One action reaches a mailbox, chat space or person once, also when several teams share it.
+
 ## Notification events
 
 Each event has a recipient class (who gets it) and a trigger condition.
@@ -61,7 +73,7 @@ Each event has a recipient class (who gets it) and a trigger condition.
 | `booking_cancelled` | Booking cancelled by any party | Booking creator + used-by team members |
 | `booking_items_changed` | Booking edited and submitted again; item types added/removed since the previous submission | Same audience as that submission: managers when approval is required, otherwise team + managers |
 | `booking_reminder` | 1 day before `start_date` for `confirmed`/`picked_up` bookings | Booking creator + used-by team members |
-| `booking_overdue` | `end_date` has passed and booking is still `picked_up` | Booking creator + team members + managers (opt-in) |
+| `booking_overdue` | `end_date` has passed and booking is still `picked_up` | Booking creator + team members + managers |
 | `booking_any_created` | Any booking created (draft or submitted) | Opt-in only - managers who want full group visibility |
 
 ### Item-change diffs
@@ -209,14 +221,14 @@ Two jobs run in a single daily scheduler goroutine started at server startup.
 
 - **When**: daily at `NOTIFICATION_REMINDER_TIME` (default `08:00`, in server local time / `TZ` env var)
 - **What**: `confirmed`/`picked_up` bookings where `start_date = tomorrow`
-- **Recipients**: creator + all members of the used-by team, filtered by effective `booking_reminder` preference
+- **Recipients**: creator + all members of the used-by team, filtered by effective `booking_reminder` preference, plus the team's shared channels
 
 ### Overdue check
 
 - **When**: same daily run
 - **What**: `picked_up` bookings where `end_date < today`
-- **Recipients**: creator + team members filtered by `booking_overdue`; plus managers opted into `booking_overdue`
-- **Deduplication**: send once per `(booking_id, user_id, channel)` - tracked via `notification_log`
+- **Recipients**: creator, team members and managers filtered by `booking_overdue`; shared channels of the booking team and every manager team
+- **Deduplication**: send once per `(booking_id, user_id, channel)`, with shared channels logged as `broadcast:<teamID>` / `gchat:<teamID>` - tracked via `notification_log`
 
 ## Data model additions
 

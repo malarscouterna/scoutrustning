@@ -4,6 +4,15 @@ A living log of completed work - what was built, when, and why. Major features a
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2026-12-25
+
+### Notifications reach the right people
+
+See [notifications.md](notifications.md#dispatch-and-suppression).
+
+- Personal email is skipped only when a shared channel of the recipient's own team got the event. All manager teams are addressed, and reminders and overdue alerts now reach shared channels.
+- "Föredra gemensam" stores an explicit `if_no_broadcast` choice instead of following the default.
+
 ## 2026-12-04
 
 - Browse page: "Hanteringsläge" is now a manager-only third view (`?view=manage`) in the Lista/Rutnät toggle and "Visa arkiverade" moved into the filter panel; the leftover manager row is gone.

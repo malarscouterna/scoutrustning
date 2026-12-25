@@ -635,6 +635,7 @@
 	// Broadcast (team/role) events for the group defaults table — personal events excluded.
 	const allBookingEvents: EventRow[] = [
 		{ key: 'booking_confirmed', label: m.notif_booking_confirmed },
+		{ key: 'booking_rejected', label: m.notif_booking_rejected },
 		{ key: 'booking_cancelled', label: m.notif_booking_cancelled },
 		{ key: 'booking_reminder', label: m.notif_booking_reminder },
 		{ key: 'booking_overdue', label: m.notif_booking_overdue },
@@ -692,12 +693,11 @@
 		return (notifPrefs?.[key]?.policy ?? 'always') !== 'never';
 	}
 
-	// Three-column radio value for team/role events.
-	// 'always' = explicit user always, 'never' = explicit user never, 'follow' = no user override.
-	function teamEventRadio(key: string): 'always' | 'follow' | 'never' {
+	// Three-column radio value for team/role events: only the user's own choice. The
+	// default in effect depends on the team of each booking, so none is highlighted.
+	function teamEventRadio(key: string): 'always' | 'if_no_broadcast' | 'never' | null {
 		const pref = notifPrefs?.[key];
-		if (!pref || pref.source !== 'user') return 'follow';
-		return pref.policy === 'always' ? 'always' : 'never';
+		return pref?.source === 'user' ? pref.policy : null;
 	}
 
 	async function saveNotifEmail() {
@@ -722,16 +722,9 @@
 		} catch { /* ignore */ }
 	}
 
-	async function setTeamEventRadio(key: string, value: 'always' | 'follow' | 'never') {
+	async function setTeamEventRadio(key: string, value: 'always' | 'if_no_broadcast' | 'never') {
 		try {
-			if (value === 'always') {
-				await api.updateNotificationPrefs({ [key]: { personal_email_policy: 'always' } });
-			} else if (value === 'never') {
-				await api.updateNotificationPrefs({ [key]: { personal_email_policy: 'never' } });
-			} else {
-				// null removes the explicit user override, reverting to team/group/system default
-				await api.updateNotificationPrefs({ [key]: null });
-			}
+			await api.updateNotificationPrefs({ [key]: { personal_email_policy: value } });
 			const result = await api.getNotificationPrefs();
 			notifPrefs = result.prefs;
 		} catch { /* ignore */ }
@@ -878,6 +871,7 @@
 	function teamTabEvents(accessLevel: string): EventRow[] {
 		const base: EventRow[] = [
 			{ key: 'booking_confirmed', label: m.notif_booking_confirmed },
+			{ key: 'booking_rejected', label: m.notif_booking_rejected },
 			{ key: 'booking_cancelled', label: m.notif_booking_cancelled },
 			{ key: 'booking_reminder', label: m.notif_booking_reminder },
 			{ key: 'booking_overdue', label: m.notif_booking_overdue },
@@ -1374,15 +1368,19 @@
 						{#each teamEvents as row}
 							{#if !managerOnlyKeys.has(row.key) || mgr}
 					<div class="border-t border-neutral-100 py-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-0">
-									<span class="text-sm flex-1 pr-3">{row.label()}</span>
+									<span class="text-sm flex-1 pr-3">{row.label()}
+										{#if teamEventRadio(row.key) === null}
+											<span class="block text-xs text-neutral-400">{m.page_profile_notifs_following_default()}</span>
+										{/if}
+									</span>
 									<div class="flex gap-1">
 										{#each [
 											['always', m.page_profile_notifs_always_short()],
-											['follow', m.page_profile_notifs_follow_short()],
+											['if_no_broadcast', m.page_profile_notifs_follow_short()],
 								['never', m.page_profile_notifs_no_email_short()],
 										] as [val, label]}
 											<button
-												onclick={() => setTeamEventRadio(row.key, val as 'always' | 'follow' | 'never')}
+												onclick={() => setTeamEventRadio(row.key, val as 'always' | 'if_no_broadcast' | 'never')}
 									class="px-2 py-0.5 text-xs rounded border whitespace-nowrap {teamEventRadio(row.key) === val ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-neutral-600 border-neutral-300 hover:border-blue-400'}"
 											>{label}</button>
 										{/each}
@@ -1663,7 +1661,10 @@
 												<td class="py-2 pr-3">{row.label()}</td>
 												<!-- Personal email: off → "never"; on without Gruppkanal → omit (default sends); on with Gruppkanal → "always" -->
 												<td class="py-2 px-2 text-center">
-													<input
+													{#if row.key === 'booking_rejected'}
+														<span class="text-neutral-400">–</span>
+													{:else}
+														<input
 														type="checkbox"
 														checked={showGruppkanalCol ? policy === 'always' : policy !== 'never'}
 														onchange={(e) => {
@@ -1687,6 +1688,7 @@
 														}}
 														class="h-4 w-4 accent-blue-700"
 													/>
+													{/if}
 												</td>
 												<!-- Gruppkanal checkbox: only when channels available -->
 												{#if showGruppkanalCol}
@@ -2721,6 +2723,9 @@
 								<tr class="border-t border-neutral-100">
 									<td class="py-1.5 pr-3">{row.label()}</td>
 									<td class="py-1.5 px-2">
+										{#if row.key === 'booking_rejected'}
+											<div class="text-center text-neutral-400">–</div>
+										{:else}
 										<div class="flex gap-1 justify-center">
 									{#each [['always', m.page_profile_teams_notif_personal_always()], ['if_no_broadcast', m.page_profile_group_defaults_notif_personal_prefer_broadcast()], ['never', m.page_profile_teams_notif_personal_never()]] as [val, label]}
 												<button
@@ -2739,6 +2744,7 @@
 												>{label}</button>
 											{/each}
 										</div>
+										{/if}
 									</td>
 									<td class="py-1.5 px-3 text-center">
 										<input

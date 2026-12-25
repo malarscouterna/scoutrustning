@@ -432,27 +432,27 @@ Händelser som direkt berör dig - t.ex. att din bokning nekades - styr du med e
 
 | Händelse | Mottagare |
 |---|---|
-| Bokning nekad | Bokaren |
+| Bokning nekad | Bokaren (avdelningens gemensamma kanal får också besked, och det kan stängas av i avdelningens eller kårens inställningar) |
 | Tilldelad till ärende 🔒 | Den tilldelade - alltid aktiv, kan inte stängas av |
 | Ärende löst | Rapportören och de tilldelade |
 | Kommentar på ärende | Rapportören och de tilldelade |
 
 ### Avdelnings- och rollnotiser
 
-Händelser kopplade till din avdelning eller roll (t.ex. bokningsbekräftelser) visas i en tre-valsrad: **Alltid** · **Följ avdelning/roll** · **Aldrig**.
+Händelser kopplade till din avdelning eller roll (t.ex. bokningsbekräftelser) visas i en tre-valsrad: **Alltid** · **Föredra gemensam** · **Aldrig**. Har du inte valt något är ingen knapp markerad och raden visar **Följer standardinställningen** - då avgör avdelningens eller kårens inställning, annars gäller Föredra gemensam.
 
 - **Alltid** - du får alltid ett eget mail, oavsett vad avdelningen har ställt in.
-- **Följ avdelning/roll** - du förlitar dig på det avdelningen har bestämt. Om avdelningen har en gemensam kanal (gemensam e-post eller Google Chat) täcker den dig; annars får du ett personligt mail precis som vanligt. Det här är standardvalet.
+- **Föredra gemensam** - du får inget personligt mail när händelsen faktiskt skickas till en gemensam kanal (gemensam e-post eller Google Chat) för en avdelning eller roll som du tillhör; annars får du ett personligt mail. Klickar du på knappen gäller ditt val oavsett vad avdelningen eller kåren har satt som standard.
 - **Aldrig** - du får aldrig personlig e-post för den här händelsen, även om avdelningen saknar gemensam kanal.
 
-Rader som inte gäller din roll visas inte.
+Rader som inte gäller din roll visas inte. Finns det flera roller med ansvarigbehörighet får alla deras gemensamma kanaler utskicken.
 
 | Händelse | Standardmottagare |
 |---|---|
 | Bokning bekräftad | Bokare + avdelningsmedlemmar |
 | Bokning avbokad | Bokare + avdelningsmedlemmar |
 | Påminnelse inför start | Bokare + avdelningsmedlemmar |
-| Bokning försenad | Bokare + avdelningsmedlemmar |
+| Bokning försenad | Bokare + avdelningsmedlemmar + utrustningsansvariga |
 | Bokningsförfrågan väntar på godkännande | Utrustningsansvariga |
 | Bokning inskickad utan godkännande | Utrustningsansvariga |
 | Ny bokning skapad | Utrustningsansvariga |
