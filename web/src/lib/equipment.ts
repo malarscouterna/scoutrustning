@@ -1,5 +1,5 @@
-import type { Article } from '#lib/api/client.ts';
-import { ARTICLE_STATUS_ORDER } from '#lib/articles.ts';
+import type { Article, EquipmentPackage } from '#lib/api/client.ts';
+import { ARTICLE_STATUS_ORDER, productName } from '#lib/articles.ts';
 import { accessAtLeast } from '#lib/user.ts';
 
 // Archived is intentionally not a status chip: it is controlled by the
@@ -31,6 +31,8 @@ export interface EquipmentFilterState {
 	statuses: EquipmentStatus[];
 	categoryIds: string[];
 	locationIds: string[];
+	/** Equipment package ids; an article matches when it is in any of them. */
+	packageIds: string[];
 	showArchived: boolean;
 	/** null means "use the mode default": pre-approved while booking, all otherwise. */
 	approval: EquipmentApprovalFilter | null;
@@ -108,6 +110,7 @@ export function parseEquipmentFilters(params: URLSearchParams): EquipmentFilterS
 		statuses,
 		categoryIds: csvValues(params, 'category').filter(isUUID),
 		locationIds: csvValues(params, 'location').filter(isUUID),
+		packageIds: csvValues(params, 'package').filter(isUUID),
 		// Support old bookmarks that encoded archived in the status list.
 		showArchived: params.get('archived') === 'true' || statusValues.includes('archived'),
 		approval,
@@ -224,10 +227,42 @@ export function articleAvailableOn(article: Article, dateIso: string): boolean {
 	return articleBookableOn(article, dateIso) && !article.current_booking_id;
 }
 
+/** The selected packages that exist in the visible list; unknown ids are ignored. */
+export function selectedPackages(
+	packageIds: string[],
+	packages: EquipmentPackage[]
+): EquipmentPackage[] {
+	return packageIds
+		.map((id) => packages.find((pkg) => pkg.id === id))
+		.filter((pkg): pkg is EquipmentPackage => pkg !== undefined);
+}
+
+/**
+ * Keeps the articles that belong to any of the given packages. A package line
+ * names a product type and a location, so an article matches by product name
+ * and location id. Every matching article is kept, not just the suggested
+ * quantity. An empty selection means no package filter.
+ */
+export function filterArticlesByPackages(
+	articles: Article[],
+	selected: EquipmentPackage[]
+): Article[] {
+	if (selected.length === 0) return articles;
+	const wanted = new Set<string>();
+	for (const pkg of selected) {
+		for (const line of pkg.items) wanted.add(`${line.commercial_name}||${line.location_id}`);
+	}
+	return articles.filter((article) =>
+		wanted.has(`${productName(article)}||${article.location_id}`)
+	);
+}
+
 export function buildGroups(articles: Article[], today: string): EquipmentGroup[] {
 	const map = new Map<string, EquipmentGroup>();
 	for (const article of articles) {
-		const key = `${article.commercial_name}||${article.location_name}`;
+		// Same product name rule as availability and booking items.
+		const name = productName(article);
+		const key = `${name}||${article.location_name}`;
 		const existing = map.get(key);
 		if (existing) {
 			existing.count++;
@@ -238,7 +273,7 @@ export function buildGroups(articles: Article[], today: string): EquipmentGroup[
 		}
 		map.set(key, {
 			key,
-			commercialName: article.commercial_name,
+			commercialName: name,
 			categoryId: article.category_id,
 			categoryName: article.category_name,
 			locationId: article.location_id,

@@ -1182,6 +1182,10 @@
   "error_too_many_tags": "Ett kit kan ha högst 10 taggar.",
   "error_tag_too_long": "En tagg får vara högst 40 tecken lång.",
   "package_used_as_cover": "Omslag för kitet {name}",
+  "page_browse_filter_packages": "Kit",
+  "page_browse_filter_all_packages": "Alla kit",
+  "page_browse_package_filter_unavailable": "Kitfiltret kunde inte tillämpas eftersom kitlistan inte gick att hämta. Alla artiklar visas.",
+  "page_browse_package_filter_unknown": "Det valda kitet finns inte eller är inte tillgängligt för dig, så kitfiltret används inte. Alla artiklar visas.",
   "page_profile_image_delete_covers": "Bilden är omslag för: {names}. De förlorar sitt omslag om du tar bort bilden.",
   "page_profile_image_delete_covers_hidden": "Minst ett kit som du inte kan se använder också bilden som omslag och förlorar det.",
   "page_profile_image_delete_covers_unknown": "Det gick inte att kontrollera om bilden är omslag för något kit. Om den är det förlorar kitet sitt omslag.",
@@ -1191,5 +1195,10 @@
   "error_image_processing_failed": "Bilden kunde inte bearbetas. Prova en annan bild.",
   "error_invalid_format": "Bildformatet är ogiltigt.",
   "error_source_image_not_found": "Bilden hittades inte.",
-  "error_image_not_shared": "Bilden är inte delad och kan inte användas."
+  "error_image_not_shared": "Bilden är inte delad och kan inte användas.",
+  "package_search_name_tag_placeholder": "Sök kit eller tagg...",
+  "page_browse_package_filter_clear": "Rensa val",
+  "page_browse_package_filter_done": "Klar",
+  "page_browse_package_filter_toggle_aria": "Visa eller dölj listan med kit",
+  "page_browse_package_filter_remove_aria": "Ta bort {name} från filtret"
 }
