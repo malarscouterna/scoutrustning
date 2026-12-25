@@ -395,6 +395,8 @@ First version implemented (migration `00032`); design in [packages.md](packages.
 | description | text | Default `''` |
 | visibility | text | `view`, `book`, `trusted` or `manager` (default `book`); minimum access level that can see the package |
 | archived | boolean | Default false; only archived packages can be deleted |
+| tags | text[] | Free-text labels, default `{}`; max 10, 40 characters each, normalised (trimmed, whitespace collapsed, deduplicated case-insensitively within the package; spelling kept as typed) |
+| image_id | uuid | Nullable cover: the package's own `product_images` row, `ON DELETE SET NULL` (see [images.md](images.md)) |
 | created_by | text | Nullable; composite FK `(created_by, group_id)` → users |
 | created_at / updated_at | timestamptz | |
 

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -40,6 +39,7 @@ func (h *Handler) Routes() chi.Router {
 	r.Get("/shared", h.ListShared)
 	r.Get("/my", h.ListMyImages)
 	r.Get("/my/{imageId}/articles", h.ListArticlesUsingImage)
+	r.Get("/my/{imageId}/packages", h.ListPackagesUsingImage)
 	r.Post("/issue", h.UploadIssue)
 	r.Get("/{filename}", h.Serve)
 	return r
@@ -63,26 +63,8 @@ func (h *Handler) UploadProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, MaxUploadSize+1024)
-	if err := r.ParseMultipartForm(MaxUploadSize); err != nil {
-		writeError(w, http.StatusBadRequest, "file_too_large")
-		return
-	}
-
-	file, _, err := r.FormFile("file")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "file_required")
-		return
-	}
-	defer file.Close()
-
-	data, err := io.ReadAll(file)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "read_failed")
-		return
-	}
-	if !detectMIME(data) {
-		writeError(w, http.StatusBadRequest, "invalid_file_type")
+	data, ok := ReadUploadedFile(w, r)
+	if !ok {
 		return
 	}
 
@@ -99,21 +81,12 @@ func (h *Handler) UploadProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Read metadata fields
-	title := r.FormValue("title")
-	description := r.FormValue("description")
-	format := r.FormValue("format")
-	if format == "" {
-		format = "landscape"
-	}
-	if format != "landscape" && format != "portrait" && format != "square" {
-		writeError(w, http.StatusBadRequest, "invalid_format")
+	meta, ok := ParseProductMeta(w, r)
+	if !ok {
 		return
 	}
-	shared := r.FormValue("shared") == "true"
-	attribution := r.FormValue("attribution")
 
-	result, err := ProcessProductImage(bytes.NewReader(data), format)
+	result, err := ProcessProductImage(bytes.NewReader(data), meta.Format)
 	if err != nil {
 		slog.Error("failed to process product image", "error", err)
 		writeError(w, http.StatusBadRequest, "image_processing_failed")
@@ -127,21 +100,7 @@ func (h *Handler) UploadProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Insert product_images row with id = file_id so image_ids URLs work
-	var fileID pgtype.UUID
-	fileID.Scan(result.ID)
-
-	piRow, err := h.Q.InsertProductImage(r.Context(), db.InsertProductImageParams{
-		ID:          fileID,
-		FileID:      fileID,
-		GroupID:     claims.GroupID,
-		UploadedBy:  claims.MemberID,
-		Title:       title,
-		Description: description,
-		Format:      format,
-		Shared:      shared,
-		Attribution: attribution,
-		IsReference: false,
-	})
+	piRow, err := InsertUpload(r.Context(), h.Q, result, meta, claims.GroupID, claims.MemberID)
 	if err != nil {
 		slog.Error("failed to insert product_images row", "error", err)
 		h.deleteFiles(result.ID)
@@ -150,7 +109,7 @@ func (h *Handler) UploadProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Append the file_id to article image_ids (used for thumbnail URLs)
-	fileIDStr := uuidToString(fileID)
+	fileIDStr := uuidToString(piRow.FileID)
 	ids := h.getImageIds(r, claims.GroupID, commercialName, locID)
 	ids = append(ids, fileIDStr)
 
@@ -195,6 +154,12 @@ func (h *Handler) DeleteProductImage(w http.ResponseWriter, r *http.Request) {
 	piID.Scan(imageId)
 	piRow, err := h.Q.GetProductImage(r.Context(), piID)
 	if err != nil {
+		writeError(w, http.StatusNotFound, "image_not_found")
+		return
+	}
+
+	// A package cover is not an article image: it is removed through the package.
+	if isCover, err := h.Q.ProductImageIsPackageCover(r.Context(), piID); err != nil || isCover {
 		writeError(w, http.StatusNotFound, "image_not_found")
 		return
 	}
@@ -319,36 +284,13 @@ func (h *Handler) AddFromShared(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Look up the source image
-	var sourceID pgtype.UUID
-	sourceID.Scan(req.SourceImageID)
-	source, err := h.Q.GetProductImage(r.Context(), sourceID)
-	if err != nil {
-		writeError(w, http.StatusNotFound, "source_image_not_found")
-		return
-	}
-
-	// Source must be shared or from the same group
-	if !source.Shared && source.GroupID != claims.GroupID {
-		writeError(w, http.StatusForbidden, "image_not_shared")
+	source, ok := SharedSource(w, r, h.Q, claims.GroupID, req.SourceImageID)
+	if !ok {
 		return
 	}
 
 	// Create a new row in the current group referencing the same file_id
-	var newID pgtype.UUID
-	newID.Scan(uuid.New().String())
-	piRow, err := h.Q.InsertProductImage(r.Context(), db.InsertProductImageParams{
-		ID:          newID,
-		FileID:      source.FileID,
-		GroupID:     claims.GroupID,
-		UploadedBy:  claims.MemberID,
-		Title:       req.Title,
-		Description: req.Description,
-		Format:      source.Format,
-		Shared:      false,
-		Attribution: source.Attribution,
-		IsReference: true,
-	})
+	piRow, err := InsertSharedReference(r.Context(), h.Q, source, claims.GroupID, claims.MemberID, req.Title, req.Description)
 	if err != nil {
 		slog.Error("failed to insert product_images row from shared", "error", err)
 		writeError(w, http.StatusInternalServerError, "db_insert_failed")
@@ -621,6 +563,54 @@ func (h *Handler) ListArticlesUsingImage(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, result)
 }
 
+// ListPackagesUsingImage lists the packages in the caller's group whose cover is
+// the given image. Deleting the image clears those covers. Kept apart from the
+// articles list so that response keeps its shape. Only the uploader or a manager
+// may ask, like deleting the image. A package the caller may not see (visibility
+// above their access, or archived without package manage access) is returned as
+// {"id": null, "name": null} so the UI can say that a hidden package uses it.
+func (h *Handler) ListPackagesUsingImage(w http.ResponseWriter, r *http.Request) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+
+	imageId := chi.URLParam(r, "imageId")
+	if !validImageID.MatchString(imageId) {
+		writeError(w, http.StatusBadRequest, "invalid_image_id")
+		return
+	}
+	var piID pgtype.UUID
+	piID.Scan(imageId)
+	piRow, err := h.Q.GetProductImage(r.Context(), piID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "image_not_found")
+		return
+	}
+	if piRow.UploadedBy != claims.MemberID && !claims.IsManager() {
+		writeError(w, http.StatusForbidden, "can_only_delete_own_images")
+		return
+	}
+
+	rows, err := h.Q.ListPackagesUsingImage(r.Context(), db.ListPackagesUsingImageParams{
+		GroupID: claims.GroupID, ImageID: piID,
+	})
+	if err != nil {
+		slog.Error("failed to list packages using image", "error", err)
+		writeError(w, http.StatusInternalServerError, "list_failed")
+		return
+	}
+	result := make([]map[string]*string, 0, len(rows))
+	for _, row := range rows {
+		visible := auth.AccessAtLeast(claims.MaxAccess, row.Visibility) &&
+			(!row.Archived || auth.AccessAtLeast(claims.MaxAccess, row.PackageManageRole))
+		if !visible {
+			result = append(result, map[string]*string{"id": nil, "name": nil})
+			continue
+		}
+		id, name := uuidToString(row.ID), row.Name
+		result = append(result, map[string]*string{"id": &id, "name": &name})
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
 func (h *Handler) DeleteMyImage(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 
@@ -664,26 +654,8 @@ func (h *Handler) DeleteMyImage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) UploadIssue(w http.ResponseWriter, r *http.Request) {
 
-	r.Body = http.MaxBytesReader(w, r.Body, MaxUploadSize+1024)
-	if err := r.ParseMultipartForm(MaxUploadSize); err != nil {
-		writeError(w, http.StatusBadRequest, "file_too_large")
-		return
-	}
-
-	file, _, err := r.FormFile("file")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "file_required")
-		return
-	}
-	defer file.Close()
-
-	data, err := io.ReadAll(file)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "read_failed")
-		return
-	}
-	if !detectMIME(data) {
-		writeError(w, http.StatusBadRequest, "invalid_file_type")
+	data, ok := ReadUploadedFile(w, r)
+	if !ok {
 		return
 	}
 
@@ -865,43 +837,11 @@ func (h *Handler) setImageIds(r *http.Request, groupID, commercialName string, l
 }
 
 func (h *Handler) saveFiles(result *ProcessResult) error {
-	if err := os.MkdirAll(h.ImageDir, 0755); err != nil {
-		return err
-	}
-
-	sourcePath := filepath.Join(h.ImageDir, result.ID+".webp")
-	thumbPath := filepath.Join(h.ImageDir, result.ID+"_thumb.webp")
-	squarePath := filepath.Join(h.ImageDir, result.ID+"_square.webp")
-
-	cleanup := func() {
-		os.Remove(sourcePath)
-		os.Remove(thumbPath)
-		os.Remove(squarePath)
-	}
-
-	if err := os.WriteFile(sourcePath, result.Source, 0644); err != nil {
-		cleanup()
-		return err
-	}
-	if err := os.WriteFile(thumbPath, result.Thumbnail, 0644); err != nil {
-		cleanup()
-		return err
-	}
-	// Square variants are omitted for square-format images (their thumbnail
-	// is already 1:1).
-	if len(result.Square) > 0 {
-		if err := os.WriteFile(squarePath, result.Square, 0644); err != nil {
-			cleanup()
-			return err
-		}
-	}
-	return nil
+	return Files{Dir: h.ImageDir}.Save(result)
 }
 
 func (h *Handler) deleteFiles(fileID string) {
-	os.Remove(filepath.Join(h.ImageDir, fileID+".webp"))
-	os.Remove(filepath.Join(h.ImageDir, fileID+"_thumb.webp"))
-	os.Remove(filepath.Join(h.ImageDir, fileID+"_square.webp"))
+	Files{Dir: h.ImageDir}.Delete(fileID)
 }
 
 func detectMIME(data []byte) bool {

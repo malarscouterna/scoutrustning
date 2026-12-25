@@ -11,12 +11,15 @@ JOIN groups g ON pi.group_id = g.id
 WHERE pi.id = @id;
 
 -- name: ListProductImagesByIds :many
--- Returns images matching the given file_ids, in order.
+-- Returns images matching the given file_ids, in order. Rows that are a
+-- package cover are left out: a cover made from an article image shares its
+-- file_id, and the article must see and edit its own row, not the cover's.
 SELECT pi.*, u.name AS uploaded_by_name, g.name AS uploaded_by_group
 FROM product_images pi
 JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id
 WHERE pi.file_id = ANY(@ids::uuid[])
+    AND NOT EXISTS (SELECT 1 FROM packages pk WHERE pk.image_id = pi.id)
 ORDER BY array_position(@ids::uuid[], pi.file_id);
 
 -- name: ListSharedImages :many
@@ -52,9 +55,21 @@ SELECT format FROM product_images WHERE file_id = @file_id LIMIT 1;
 
 -- name: ListProductImagesByUploader :many
 -- Returns original uploads (not references) by a specific user with usage counts.
+-- A package cover made from an image of the same group is not a separate place
+-- (the cover survives deleting the image), so it only counts when it is the
+-- listed row itself, or, for other groups, when that group has no other row on
+-- the file.
 SELECT pi.*, u.name AS uploaded_by_name, g.name AS uploaded_by_group,
-    (SELECT COUNT(*) FROM product_images p2 WHERE p2.file_id = pi.file_id AND p2.group_id = pi.group_id) AS own_group_count,
-    (SELECT COUNT(*) FROM product_images p3 WHERE p3.file_id = pi.file_id AND p3.group_id != pi.group_id) AS other_group_count
+    (SELECT COUNT(*) FROM product_images p2
+        WHERE p2.file_id = pi.file_id AND p2.group_id = pi.group_id
+            AND (p2.id = pi.id OR NOT EXISTS (SELECT 1 FROM packages pk WHERE pk.image_id = p2.id))) AS own_group_count,
+    (SELECT COUNT(*) FROM product_images p3
+        WHERE p3.file_id = pi.file_id AND p3.group_id != pi.group_id
+            AND (NOT EXISTS (SELECT 1 FROM packages pk WHERE pk.image_id = p3.id)
+                OR NOT EXISTS (
+                    SELECT 1 FROM product_images p4
+                    WHERE p4.file_id = p3.file_id AND p4.group_id = p3.group_id AND p4.id <> p3.id
+                        AND NOT EXISTS (SELECT 1 FROM packages pk2 WHERE pk2.image_id = p4.id)))) AS other_group_count
 FROM product_images pi
 JOIN users u ON pi.uploaded_by = u.id AND u.group_id = pi.group_id
 JOIN groups g ON pi.group_id = g.id

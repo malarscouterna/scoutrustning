@@ -24,6 +24,8 @@ const (
 	maxPackageDescLen      = 2000
 	maxPackageItems        = 200
 	maxPackageItemQuantity = 999
+	maxPackageTags         = 10
+	maxPackageTagLen       = 40
 )
 
 // accessLevels lists the access levels from lowest to highest.
@@ -35,6 +37,8 @@ type PackageHandler struct {
 	Q     *db.Queries
 	Pool  *pgxpool.Pool
 	Perms *PermissionCache
+	// ImageDir holds the product image files used for package covers.
+	ImageDir string
 }
 
 func (h *PackageHandler) Routes() chi.Router {
@@ -45,6 +49,9 @@ func (h *PackageHandler) Routes() chi.Router {
 	r.Get("/{id}", h.Get)
 	r.Put("/{id}", h.Update)
 	r.Delete("/{id}", h.Delete)
+	r.Post("/{id}/image", h.UploadImage)
+	r.Post("/{id}/image/from-shared", h.ImageFromShared)
+	r.Delete("/{id}/image", h.DeleteImage)
 	return r
 }
 
@@ -58,12 +65,22 @@ type packageItemResponse struct {
 	Stale             bool   `json:"stale"`
 }
 
+type packageImageResponse struct {
+	ID          string `json:"id"`
+	FileID      string `json:"file_id"`
+	Format      string `json:"format"`
+	Title       string `json:"title"`
+	Attribution string `json:"attribution"`
+}
+
 type packageResponse struct {
 	ID          string                `json:"id"`
 	Name        string                `json:"name"`
 	Description string                `json:"description"`
 	Visibility  string                `json:"visibility"`
 	Archived    bool                  `json:"archived"`
+	Tags        []string              `json:"tags"`
+	Image       *packageImageResponse `json:"image"`
 	CreatedBy   *string               `json:"created_by"`
 	CreatedAt   time.Time             `json:"created_at"`
 	UpdatedAt   time.Time             `json:"updated_at"`
@@ -84,6 +101,7 @@ type packageRequest struct {
 	Description string                `json:"description"`
 	Visibility  *string               `json:"visibility"`
 	Archived    *bool                 `json:"archived"`
+	Tags        *[]string             `json:"tags"`
 	Items       *[]packageItemRequest `json:"items"`
 }
 
@@ -130,6 +148,20 @@ func packageResponses(r *http.Request, q *db.Queries, groupID string, pkgs []db.
 	if err != nil {
 		return nil, err
 	}
+	imageRows, err := q.ListPackageImages(r.Context(), db.ListPackageImagesParams{GroupID: groupID, PackageIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	images := make(map[pgtype.UUID]*packageImageResponse, len(imageRows))
+	for _, row := range imageRows {
+		images[row.PackageID] = &packageImageResponse{
+			ID:          formatUUID(row.ImageID),
+			FileID:      formatUUID(row.FileID),
+			Format:      row.Format,
+			Title:       row.Title,
+			Attribution: row.Attribution,
+		}
+	}
 	byPackage := make(map[pgtype.UUID][]db.ListPackageItemsRow, len(pkgs))
 	for _, row := range rows {
 		byPackage[row.PackageID] = append(byPackage[row.PackageID], row)
@@ -140,8 +172,14 @@ func packageResponses(r *http.Request, q *db.Queries, groupID string, pkgs []db.
 		if p.CreatedBy.Valid {
 			createdBy = &p.CreatedBy.String
 		}
+		tags := p.Tags
+		if tags == nil {
+			tags = []string{}
+		}
 		out = append(out, packageResponse{
 			ID:          formatUUID(p.ID),
+			Tags:        tags,
+			Image:       images[p.ID],
 			Name:        p.Name,
 			Description: p.Description,
 			Visibility:  p.Visibility,
@@ -356,6 +394,14 @@ func (h *PackageHandler) Create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	tags := []string{}
+	if req.Tags != nil {
+		var errKey string
+		if tags, errKey = normalizeTags(*req.Tags); errKey != "" {
+			WriteError(w, http.StatusBadRequest, errKey)
+			return
+		}
+	}
 
 	tx, err := h.Pool.Begin(r.Context())
 	if err != nil {
@@ -372,6 +418,7 @@ func (h *PackageHandler) Create(w http.ResponseWriter, r *http.Request) {
 		GroupID:     claims.GroupID,
 		Name:        req.Name,
 		Description: req.Description,
+		Tags:        tags,
 		Visibility:  visibility,
 		CreatedBy:   pgtype.Text{String: claims.MemberID, Valid: true},
 	})
@@ -445,6 +492,14 @@ func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var newTags []string
+	if req.Tags != nil {
+		var errKey string
+		if newTags, errKey = normalizeTags(*req.Tags); errKey != "" {
+			WriteError(w, http.StatusBadRequest, errKey)
+			return
+		}
+	}
 
 	tx, err := h.Pool.Begin(r.Context())
 	if err != nil {
@@ -497,7 +552,10 @@ func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
 	params := db.UpdatePackageParams{
 		ID: pkg.ID, GroupID: claims.GroupID,
 		Name: req.Name, Description: req.Description,
-		Visibility: pkg.Visibility, Archived: pkg.Archived,
+		Visibility: pkg.Visibility, Archived: pkg.Archived, Tags: pkg.Tags,
+	}
+	if req.Tags != nil {
+		params.Tags = newTags
 	}
 	if req.Visibility != nil {
 		params.Visibility = *req.Visibility
@@ -524,7 +582,7 @@ func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, out[0])
 }
 
-// Delete permanently removes an archived package and its lines.
+// Delete permanently removes an archived package, its lines and its cover.
 func (h *PackageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	if !h.canManage(r, claims) {
@@ -536,7 +594,16 @@ func (h *PackageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	pkg, err := h.Q.GetPackage(r.Context(), db.GetPackageParams{
+
+	tx, err := h.Pool.Begin(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to delete package")
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+	q := h.Q.WithTx(tx)
+
+	pkg, err := q.GetPackageForUpdate(r.Context(), db.GetPackageForUpdateParams{
 		ID: id, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
 	})
 	if err != nil {
@@ -547,48 +614,48 @@ func (h *PackageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusConflict, "package_not_archived")
 		return
 	}
-	if err := h.Q.DeletePackage(r.Context(), db.DeletePackageParams{ID: pkg.ID, GroupID: claims.GroupID}); err != nil {
+	if err := q.DeletePackage(r.Context(), db.DeletePackageParams{ID: pkg.ID, GroupID: claims.GroupID}); err != nil {
 		slog.Error("failed to delete package", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to delete package")
 		return
 	}
+	orphan, err := h.removeCoverRow(r.Context(), q, claims.GroupID, pkg.ImageID)
+	if err != nil {
+		slog.Error("failed to delete package cover", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to delete package")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to delete package")
+		return
+	}
+	h.deleteOrphanedFiles(orphan)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-type packageCatalogEntry struct {
-	CommercialName string `json:"commercial_name"`
-	LocationID     string `json:"location_id"`
-	LocationName   string `json:"location_name"`
-	CategoryName   string `json:"category_name"`
-	ArticleCount   int32  `json:"article_count"`
-}
-
-// Catalog lists every product type + location group with at least one
-// non-archived article, independent of dates, so the package editor can offer
-// exactly the lines that create and update accept.
-func (h *PackageHandler) Catalog(w http.ResponseWriter, r *http.Request) {
-	claims, _ := auth.ClaimsFromContext(r.Context())
-	if !h.canManage(r, claims) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
+// normalizeTags trims, collapses whitespace, drops empty tags and removes
+// case-insensitive duplicates, keeping the first spelling. It returns an error
+// key when there are too many tags or one is too long (counted in characters).
+func normalizeTags(in []string) ([]string, string) {
+	tags := make([]string, 0, len(in))
+	seen := make(map[string]bool, len(in))
+	for _, raw := range in {
+		tag := strings.Join(strings.Fields(raw), " ")
+		if tag == "" || seen[strings.ToLower(tag)] {
+			continue
+		}
+		seen[strings.ToLower(tag)] = true
+		tags = append(tags, tag)
 	}
-	rows, err := h.Q.ListPackageCatalog(r.Context(), claims.GroupID)
-	if err != nil {
-		slog.Error("failed to list package catalog", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to list catalog")
-		return
+	if len(tags) > maxPackageTags {
+		return nil, "too_many_tags"
 	}
-	out := make([]packageCatalogEntry, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, packageCatalogEntry{
-			CommercialName: row.CommercialName,
-			LocationID:     formatUUID(row.LocationID),
-			LocationName:   row.LocationName,
-			CategoryName:   row.CategoryName,
-			ArticleCount:   row.ArticleCount,
-		})
+	for _, tag := range tags {
+		if utf8.RuneCountInString(tag) > maxPackageTagLen {
+			return nil, "tag_too_long"
+		}
 	}
-	WriteJSON(w, http.StatusOK, out)
+	return tags, ""
 }
 
 // movePackageLines makes package lines follow a product type rename or a move
@@ -662,4 +729,40 @@ func (m *packageLineMoves) apply(ctx context.Context, q *db.Queries, groupID str
 		}
 	}
 	return nil
+}
+
+type packageCatalogEntry struct {
+	CommercialName string `json:"commercial_name"`
+	LocationID     string `json:"location_id"`
+	LocationName   string `json:"location_name"`
+	CategoryName   string `json:"category_name"`
+	ArticleCount   int32  `json:"article_count"`
+}
+
+// Catalog lists every product type + location group with at least one
+// non-archived article, independent of dates, so the package editor can offer
+// exactly the lines that create and update accept.
+func (h *PackageHandler) Catalog(w http.ResponseWriter, r *http.Request) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+	if !h.canManage(r, claims) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	rows, err := h.Q.ListPackageCatalog(r.Context(), claims.GroupID)
+	if err != nil {
+		slog.Error("failed to list package catalog", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to list catalog")
+		return
+	}
+	out := make([]packageCatalogEntry, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, packageCatalogEntry{
+			CommercialName: row.CommercialName,
+			LocationID:     formatUUID(row.LocationID),
+			LocationName:   row.LocationName,
+			CategoryName:   row.CategoryName,
+			ArticleCount:   row.ArticleCount,
+		})
+	}
+	WriteJSON(w, http.StatusOK, out)
 }

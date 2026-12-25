@@ -11,10 +11,11 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/malarscouterna/scoutrustning/api/internal/handler"
+	"github.com/malarscouterna/scoutrustning/api/internal/images"
 	"github.com/malarscouterna/scoutrustning/api/internal/testutil"
 )
 
-func mountPackages(env *testutil.TestEnv) {
+func mountPackages(env *testutil.TestEnv, imageDir string) {
 	perms := handler.NewPermissionCache(env.Queries)
 	env.V1(func(r chi.Router) {
 		r.Mount("/me", (&handler.MeHandler{Q: env.Queries, Perms: perms, NotifPrefs: &handler.NotificationPrefsHandler{Q: env.Queries}}).Routes())
@@ -25,7 +26,8 @@ func mountPackages(env *testutil.TestEnv) {
 		r.Mount("/teams", (&handler.TeamHandler{Q: env.Queries}).Routes())
 		r.Mount("/users", (&handler.UserHandler{Q: env.Queries, Perms: perms}).Routes())
 		r.Mount("/group-settings", (&handler.GroupSettingsHandler{Q: env.Queries, Pool: env.Pool, Perms: perms}).Routes())
-		r.Mount("/packages", (&handler.PackageHandler{Q: env.Queries, Pool: env.Pool, Perms: perms}).Routes())
+		r.Mount("/images", (&images.Handler{Q: env.Queries, ImageDir: imageDir}).Routes())
+		r.Mount("/packages", (&handler.PackageHandler{Q: env.Queries, Pool: env.Pool, Perms: perms, ImageDir: imageDir}).Routes())
 	})
 }
 
@@ -34,14 +36,16 @@ type pkgFixture struct {
 	manager *testutil.TestClient
 	catID   string
 	locs    map[string]string // location name -> id
+	imgDir  string
 }
 
 func newPkgFixture(t *testing.T) *pkgFixture {
 	t.Helper()
 	env := testutil.SetupTestEnv(t)
-	mountPackages(env)
+	imgDir := t.TempDir()
+	mountPackages(env, imgDir)
 	manager := env.ClientAs("manager-equipment")
-	f := &pkgFixture{env: env, manager: manager, locs: map[string]string{}}
+	f := &pkgFixture{env: env, manager: manager, locs: map[string]string{}, imgDir: imgDir}
 	_, f.catID = seedIDs(t, manager)
 	resp, _ := manager.Get("/api/v1/locations")
 	var locs []map[string]any
@@ -1421,5 +1425,115 @@ func TestPackageFlow_ConcurrentApplies(t *testing.T) {
 				t.Fatalf("round %d: expected 4 distinct articles in total, got %d rows / %d distinct (reported %v)", round, n, distinct, total)
 			}
 		}
+	})
+}
+
+func TestPackageFlow_Tags(t *testing.T) {
+	f := newPkgFixture(t)
+	tagsOf := func(t *testing.T, body []byte) []any {
+		t.Helper()
+		tags, ok := decodeMap(t, body)["tags"].([]any)
+		if !ok {
+			t.Fatalf("tags must be an array, got %s", body)
+		}
+		return tags
+	}
+	asStrings := func(in []any) []string {
+		out := make([]string, len(in))
+		for i, v := range in {
+			out[i] = v.(string)
+		}
+		return out
+	}
+	expectTags := func(t *testing.T, body []byte, want ...string) {
+		t.Helper()
+		got := asStrings(tagsOf(t, body))
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Fatalf("expected tags %q, got %q", want, got)
+		}
+	}
+	create := func(tags any) (int, []byte) {
+		return doJSON(t, f.manager, "POST", "/api/v1/packages", map[string]any{"name": "P", "tags": tags})
+	}
+
+	t.Run("no tags gives an empty array, never null", func(t *testing.T) {
+		pkg := f.create(t, map[string]any{"name": "Utan"})
+		if tags, ok := pkg["tags"].([]any); !ok || len(tags) != 0 {
+			t.Errorf("expected [], got %v", pkg["tags"])
+		}
+		_, body := doJSON(t, f.manager, "GET", "/api/v1/packages", nil)
+		if tags, ok := decodeList(t, body)[0]["tags"].([]any); !ok || len(tags) != 0 {
+			t.Errorf("list: expected [], got %v", decodeList(t, body)[0]["tags"])
+		}
+	})
+
+	t.Run("normalising", func(t *testing.T) {
+		status, body := create([]string{"  Hajk ", "hajk", "Sommar   läger", "", "   ", "HAJK", "Läger  Plats"})
+		wantStatus(t, status, http.StatusCreated, body)
+		expectTags(t, body, "Hajk", "Sommar läger", "Läger Plats")
+	})
+
+	t.Run("spelling is kept as typed, also when other packages use another casing", func(t *testing.T) {
+		f.create(t, map[string]any{"name": "Förebild", "tags": []string{"Vinter"}})
+		status, body := create([]string{"vinter", "Nytt"})
+		wantStatus(t, status, http.StatusCreated, body)
+		expectTags(t, body, "vinter", "Nytt")
+	})
+
+	t.Run("a package can change the casing of its own tag", func(t *testing.T) {
+		pkg := f.create(t, map[string]any{"name": "Ensam", "tags": []string{"Unik"}})
+		f.create(t, map[string]any{"name": "Annan", "tags": []string{"Unik"}})
+		status, body := doJSON(t, f.manager, "PUT", "/api/v1/packages/"+pkg["id"].(string), map[string]any{"name": "Ensam", "tags": []string{"UNIK"}})
+		wantStatus(t, status, http.StatusOK, body)
+		expectTags(t, body, "UNIK")
+		// Omitting tags on update keeps the stored ones.
+		status, body = doJSON(t, f.manager, "PUT", "/api/v1/packages/"+pkg["id"].(string), map[string]any{"name": "Ensam"})
+		wantStatus(t, status, http.StatusOK, body)
+		expectTags(t, body, "UNIK")
+	})
+
+	t.Run("limits", func(t *testing.T) {
+		eleven := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}
+		status, body := create(eleven)
+		wantStatus(t, status, http.StatusBadRequest, body)
+		if decodeMap(t, body)["error"] != "too_many_tags" {
+			t.Errorf("unexpected: %s", body)
+		}
+		status, body = create(eleven[:10])
+		wantStatus(t, status, http.StatusCreated, body)
+		// Duplicates and empties do not count towards the limit.
+		status, body = create(append(append([]string{}, eleven[:10]...), "A", " ", "b"))
+		wantStatus(t, status, http.StatusCreated, body)
+
+		status, body = create([]string{strings.Repeat("x", 41)})
+		wantStatus(t, status, http.StatusBadRequest, body)
+		if decodeMap(t, body)["error"] != "tag_too_long" {
+			t.Errorf("unexpected: %s", body)
+		}
+		status, body = create([]string{strings.Repeat("x", 40)})
+		wantStatus(t, status, http.StatusCreated, body)
+		// Characters, not bytes: 40 two-byte letters fit, 41 do not.
+		status, body = create([]string{strings.Repeat("å", 40)})
+		wantStatus(t, status, http.StatusCreated, body)
+		status, body = create([]string{strings.Repeat("å", 41)})
+		wantStatus(t, status, http.StatusBadRequest, body)
+	})
+
+	t.Run("update: omitted keeps, empty clears, new value replaces", func(t *testing.T) {
+		pkg := f.create(t, map[string]any{"name": "Taggad", "tags": []string{"Ett", "Två"}})
+		id := pkg["id"].(string)
+		status, body := doJSON(t, f.manager, "PUT", "/api/v1/packages/"+id, map[string]any{"name": "Taggad 2"})
+		wantStatus(t, status, http.StatusOK, body)
+		expectTags(t, body, "Ett", "Två")
+		status, body = doJSON(t, f.manager, "PUT", "/api/v1/packages/"+id, map[string]any{"name": "Taggad 2", "tags": []string{"Tre"}})
+		wantStatus(t, status, http.StatusOK, body)
+		expectTags(t, body, "Tre")
+		status, body = doJSON(t, f.manager, "PUT", "/api/v1/packages/"+id, map[string]any{"name": "Taggad 2", "tags": []string{}})
+		wantStatus(t, status, http.StatusOK, body)
+		expectTags(t, body)
+		status, body = doJSON(t, f.manager, "PUT", "/api/v1/packages/"+id, map[string]any{"name": "Taggad 2", "tags": []string{strings.Repeat("x", 41)}})
+		wantStatus(t, status, http.StatusBadRequest, body)
+		_, body = doJSON(t, f.manager, "GET", "/api/v1/packages/"+id, nil)
+		expectTags(t, body)
 	})
 }

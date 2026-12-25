@@ -19,6 +19,7 @@ document is the full design.
   visibility above their own level.
 - Stale-line flagging (`available_articles`, `stale`) and a date-free
   `GET /packages/catalog` for the line picker.
+- Free-text `tags` and an optional cover image (own `product_images` row; upload, reuse of a shared image, remove) - not in the original design.
 - Applying a package to a booking, additively, as one item change with a
   per-line report.
 
@@ -34,7 +35,7 @@ document is the full design.
   unavailable article with a conflict indicator, so there is no "added but
   flagged" state.
 - `created_by` is nullable.
-- Lines follow product type renames and location moves (see SPEC.md); on a `picked_up` booking, articles needing approval are not added (`requires_approval`).
+- Lines follow product type renames and location moves, including bulk location moves and CSV import renames (see SPEC.md); tags keep the spelling typed, with no reuse of other packages' casing; on a `picked_up` booking, articles needing approval are not added (`requires_approval`).
 
 **Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories, colours,
 change history (`package_events`), save-as-package from a booking, compare,

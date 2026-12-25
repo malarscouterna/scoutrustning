@@ -38,9 +38,9 @@ func (q *Queries) ArticleGroupInUse(ctx context.Context, arg ArticleGroupInUsePa
 }
 
 const createPackage = `-- name: CreatePackage :one
-INSERT INTO packages (group_id, name, description, visibility, created_by)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, group_id, name, description, created_at, updated_at, visibility, archived, created_by
+INSERT INTO packages (group_id, name, description, visibility, tags, created_by)
+VALUES ($1, $2, $3, $4, $5::text[], $6)
+RETURNING id, group_id, name, description, created_at, updated_at, visibility, archived, created_by, image_id, tags
 `
 
 type CreatePackageParams struct {
@@ -48,6 +48,7 @@ type CreatePackageParams struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Visibility  string      `json:"visibility"`
+	Tags        []string    `json:"tags"`
 	CreatedBy   pgtype.Text `json:"created_by"`
 }
 
@@ -57,6 +58,7 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		arg.Name,
 		arg.Description,
 		arg.Visibility,
+		arg.Tags,
 		arg.CreatedBy,
 	)
 	var i Package
@@ -70,6 +72,8 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		&i.Visibility,
 		&i.Archived,
 		&i.CreatedBy,
+		&i.ImageID,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -193,7 +197,7 @@ func (q *Queries) ExistingArticleGroups(ctx context.Context, arg ExistingArticle
 }
 
 const getPackage = `-- name: GetPackage :one
-SELECT id, group_id, name, description, created_at, updated_at, visibility, archived, created_by FROM packages
+SELECT id, group_id, name, description, created_at, updated_at, visibility, archived, created_by, image_id, tags FROM packages
 WHERE id = $1 AND group_id = $2
     AND visibility = ANY($3::text[])
 `
@@ -217,12 +221,14 @@ func (q *Queries) GetPackage(ctx context.Context, arg GetPackageParams) (Package
 		&i.Visibility,
 		&i.Archived,
 		&i.CreatedBy,
+		&i.ImageID,
+		&i.Tags,
 	)
 	return i, err
 }
 
 const getPackageForUpdate = `-- name: GetPackageForUpdate :one
-SELECT id, group_id, name, description, created_at, updated_at, visibility, archived, created_by FROM packages
+SELECT id, group_id, name, description, created_at, updated_at, visibility, archived, created_by, image_id, tags FROM packages
 WHERE id = $1 AND group_id = $2
     AND visibility = ANY($3::text[])
 FOR UPDATE
@@ -247,6 +253,8 @@ func (q *Queries) GetPackageForUpdate(ctx context.Context, arg GetPackageForUpda
 		&i.Visibility,
 		&i.Archived,
 		&i.CreatedBy,
+		&i.ImageID,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -290,6 +298,55 @@ func (q *Queries) ListPackageCatalog(ctx context.Context, groupID string) ([]Lis
 			&i.LocationName,
 			&i.CategoryName,
 			&i.ArticleCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPackageImages = `-- name: ListPackageImages :many
+SELECT p.id AS package_id, pi.id AS image_id, pi.file_id, pi.format, pi.title, pi.attribution
+FROM packages p
+JOIN product_images pi ON pi.id = p.image_id
+WHERE p.group_id = $1 AND p.id = ANY($2::uuid[])
+`
+
+type ListPackageImagesParams struct {
+	GroupID    string        `json:"group_id"`
+	PackageIds []pgtype.UUID `json:"package_ids"`
+}
+
+type ListPackageImagesRow struct {
+	PackageID   pgtype.UUID `json:"package_id"`
+	ImageID     pgtype.UUID `json:"image_id"`
+	FileID      pgtype.UUID `json:"file_id"`
+	Format      string      `json:"format"`
+	Title       string      `json:"title"`
+	Attribution string      `json:"attribution"`
+}
+
+// Cover images of the given packages (packages without one are absent).
+func (q *Queries) ListPackageImages(ctx context.Context, arg ListPackageImagesParams) ([]ListPackageImagesRow, error) {
+	rows, err := q.db.Query(ctx, listPackageImages, arg.GroupID, arg.PackageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPackageImagesRow{}
+	for rows.Next() {
+		var i ListPackageImagesRow
+		if err := rows.Scan(
+			&i.PackageID,
+			&i.ImageID,
+			&i.FileID,
+			&i.Format,
+			&i.Title,
+			&i.Attribution,
 		); err != nil {
 			return nil, err
 		}
@@ -366,7 +423,7 @@ func (q *Queries) ListPackageItems(ctx context.Context, arg ListPackageItemsPara
 }
 
 const listPackages = `-- name: ListPackages :many
-SELECT id, group_id, name, description, created_at, updated_at, visibility, archived, created_by FROM packages
+SELECT id, group_id, name, description, created_at, updated_at, visibility, archived, created_by, image_id, tags FROM packages
 WHERE group_id = $1
     AND visibility = ANY($2::text[])
     AND ($3::boolean OR NOT archived)
@@ -399,6 +456,58 @@ func (q *Queries) ListPackages(ctx context.Context, arg ListPackagesParams) ([]P
 			&i.Visibility,
 			&i.Archived,
 			&i.CreatedBy,
+			&i.ImageID,
+			&i.Tags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPackagesUsingImage = `-- name: ListPackagesUsingImage :many
+SELECT p.id, p.name, p.visibility, p.archived,
+    COALESCE((SELECT gs.package_manage_role FROM group_settings gs WHERE gs.group_id = p.group_id), 'trusted')::text AS package_manage_role
+FROM packages p
+WHERE p.group_id = $1 AND p.image_id = $2
+ORDER BY lower(p.name)
+`
+
+type ListPackagesUsingImageParams struct {
+	GroupID string      `json:"group_id"`
+	ImageID pgtype.UUID `json:"image_id"`
+}
+
+type ListPackagesUsingImageRow struct {
+	ID                pgtype.UUID `json:"id"`
+	Name              string      `json:"name"`
+	Visibility        string      `json:"visibility"`
+	Archived          bool        `json:"archived"`
+	PackageManageRole string      `json:"package_manage_role"`
+}
+
+// Packages whose cover is the given product_images row, with what is needed to
+// decide whether the caller may see each one. package_manage_role falls back to
+// the column default when the group has no settings row.
+func (q *Queries) ListPackagesUsingImage(ctx context.Context, arg ListPackagesUsingImageParams) ([]ListPackagesUsingImageRow, error) {
+	rows, err := q.db.Query(ctx, listPackagesUsingImage, arg.GroupID, arg.ImageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPackagesUsingImageRow{}
+	for rows.Next() {
+		var i ListPackagesUsingImageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Visibility,
+			&i.Archived,
+			&i.PackageManageRole,
 		); err != nil {
 			return nil, err
 		}
@@ -478,15 +587,44 @@ func (q *Queries) MovePackageItems(ctx context.Context, arg MovePackageItemsPara
 	return err
 }
 
+const productImageIsPackageCover = `-- name: ProductImageIsPackageCover :one
+SELECT EXISTS (SELECT 1 FROM packages WHERE image_id = $1) AS is_cover
+`
+
+// Whether the product_images row is the cover of any package.
+func (q *Queries) ProductImageIsPackageCover(ctx context.Context, imageID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, productImageIsPackageCover, imageID)
+	var is_cover bool
+	err := row.Scan(&is_cover)
+	return is_cover, err
+}
+
+const setPackageImage = `-- name: SetPackageImage :exec
+UPDATE packages SET image_id = $1, updated_at = now()
+WHERE id = $2 AND group_id = $3
+`
+
+type SetPackageImageParams struct {
+	ImageID pgtype.UUID `json:"image_id"`
+	ID      pgtype.UUID `json:"id"`
+	GroupID string      `json:"group_id"`
+}
+
+func (q *Queries) SetPackageImage(ctx context.Context, arg SetPackageImageParams) error {
+	_, err := q.db.Exec(ctx, setPackageImage, arg.ImageID, arg.ID, arg.GroupID)
+	return err
+}
+
 const updatePackage = `-- name: UpdatePackage :one
 UPDATE packages SET
     name = $1,
     description = $2,
     visibility = $3,
     archived = $4,
+    tags = $5::text[],
     updated_at = now()
-WHERE id = $5 AND group_id = $6
-RETURNING id, group_id, name, description, created_at, updated_at, visibility, archived, created_by
+WHERE id = $6 AND group_id = $7
+RETURNING id, group_id, name, description, created_at, updated_at, visibility, archived, created_by, image_id, tags
 `
 
 type UpdatePackageParams struct {
@@ -494,6 +632,7 @@ type UpdatePackageParams struct {
 	Description string      `json:"description"`
 	Visibility  string      `json:"visibility"`
 	Archived    bool        `json:"archived"`
+	Tags        []string    `json:"tags"`
 	ID          pgtype.UUID `json:"id"`
 	GroupID     string      `json:"group_id"`
 }
@@ -504,6 +643,7 @@ func (q *Queries) UpdatePackage(ctx context.Context, arg UpdatePackageParams) (P
 		arg.Description,
 		arg.Visibility,
 		arg.Archived,
+		arg.Tags,
 		arg.ID,
 		arg.GroupID,
 	)
@@ -518,6 +658,8 @@ func (q *Queries) UpdatePackage(ctx context.Context, arg UpdatePackageParams) (P
 		&i.Visibility,
 		&i.Archived,
 		&i.CreatedBy,
+		&i.ImageID,
+		&i.Tags,
 	)
 	return i, err
 }

@@ -18,8 +18,8 @@ WHERE id = @id AND group_id = @group_id
 FOR UPDATE;
 
 -- name: CreatePackage :one
-INSERT INTO packages (group_id, name, description, visibility, created_by)
-VALUES (@group_id, @name, @description, @visibility, @created_by)
+INSERT INTO packages (group_id, name, description, visibility, tags, created_by)
+VALUES (@group_id, @name, @description, @visibility, @tags::text[], @created_by)
 RETURNING *;
 
 -- name: UpdatePackage :one
@@ -28,6 +28,7 @@ UPDATE packages SET
     description = @description,
     visibility = @visibility,
     archived = @archived,
+    tags = @tags::text[],
     updated_at = now()
 WHERE id = @id AND group_id = @group_id
 RETURNING *;
@@ -144,3 +145,28 @@ WHERE s.group_id = @group_id
 UPDATE package_items SET commercial_name = @new_name, location_id = @new_location_id
 WHERE group_id = @group_id
     AND commercial_name = @old_name AND location_id = @old_location_id;
+
+-- name: ListPackageImages :many
+-- Cover images of the given packages (packages without one are absent).
+SELECT p.id AS package_id, pi.id AS image_id, pi.file_id, pi.format, pi.title, pi.attribution
+FROM packages p
+JOIN product_images pi ON pi.id = p.image_id
+WHERE p.group_id = @group_id AND p.id = ANY(@package_ids::uuid[]);
+
+-- name: SetPackageImage :exec
+UPDATE packages SET image_id = @image_id, updated_at = now()
+WHERE id = @id AND group_id = @group_id;
+
+-- name: ListPackagesUsingImage :many
+-- Packages whose cover is the given product_images row, with what is needed to
+-- decide whether the caller may see each one. package_manage_role falls back to
+-- the column default when the group has no settings row.
+SELECT p.id, p.name, p.visibility, p.archived,
+    COALESCE((SELECT gs.package_manage_role FROM group_settings gs WHERE gs.group_id = p.group_id), 'trusted')::text AS package_manage_role
+FROM packages p
+WHERE p.group_id = @group_id AND p.image_id = @image_id
+ORDER BY lower(p.name);
+
+-- name: ProductImageIsPackageCover :one
+-- Whether the product_images row is the cover of any package.
+SELECT EXISTS (SELECT 1 FROM packages WHERE image_id = @image_id) AS is_cover;
