@@ -1,4 +1,4 @@
-import { createApiClient } from '#lib/api/client.ts';
+import { createApiClient, type EquipmentPackage } from '#lib/api/client.ts';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -7,9 +7,11 @@ export const load: PageServerLoad = async ({ fetch, parent, params }) => {
 	if (!user) throw redirect(302, '/');
 
 	const api = createApiClient({ fetch });
-	const [article, activeIssues] = await Promise.all([
+	const [article, activeIssues, packages] = await Promise.all([
 		api.getArticle(params.id),
-		api.listIssues({ article_id: params.id, status: 'open,in_progress' })
+		api.listIssues({ article_id: params.id, status: 'open,in_progress' }),
+		// Optional: the page works without the list of packages the product is in.
+		api.listPackages().catch((): EquipmentPackage[] => [])
 	]);
 
 	// For quantity tracked: fetch group siblings for overview (status summary, purchase info)
@@ -26,5 +28,5 @@ export const load: PageServerLoad = async ({ fetch, parent, params }) => {
 		);
 	}
 
-	return { article, groupArticles, activeIssues };
+	return { article, groupArticles, activeIssues, packages };
 };
