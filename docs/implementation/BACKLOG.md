@@ -282,3 +282,19 @@ These must be resolved before the `feat/notifications` branch can merge.
 **Token-authenticated self-service API** - Group admins should eventually set their own custom domain through an external API using scoped tokens, instead of the platform admin running `set-group-base-url`. The `api/internal/domains` service has `Set`, `Clear`, `Get` and `VerifyGroup`, but no actor and no audit columns (`base_url_updated_by/at` were dropped). Remaining work: an actor/audit trail, token issuance/scopes, ownership proof (DNS TXT or HTTP token), rate limiting, and audit surfacing. See [custom-domains.md](custom-domains.md).
 
 **Caddy on-demand TLS ask endpoint** - A deployment using Caddy `on_demand_tls` could authorise certificate issuance by consulting `group_settings.base_url`. No endpoint exists yet; current deployments add custom hosts to the Caddy site block explicitly. Would remove the manual proxy step from the custom-domain checklist.
+
+## Equipment packages - deferred items
+
+First version of [packages.md](packages.md) ships the backend with name, description, visibility, archive and lines. Deferred from the design:
+
+- **Package categories** - `package_categories` table, `packages.category_id`, grouping in the settings list; deleting a category uncategorizes its packages.
+- **Colours** - `packages.color` (palette token or hex), `ColorSwatchPicker`, contrast helper.
+- **Change history** - `package_events` trail (created, renamed, item added/removed/quantity changed, visibility changed, archived).
+- **Save as package** - create a package from the items of an existing booking.
+- **Compare** - compare a booking against a package.
+- **Article page** - show which packages contain an article.
+- **Browse** - use a package as a filter while browsing.
+
+## Concurrent add-items race
+
+`POST /bookings/{id}/items` reads availability and inserts items without a lock, so two concurrent requests on the same booking can fail with a 500 (duplicate article), and requests on different bookings can assign the same article. `POST /bookings/{id}/apply-package` already serialises per group with a transaction-scoped advisory lock (`LockGroupForPackageApply`) and re-reads the booking inside it; `AddItems` (and swap/date changes) should take the same lock inside a transaction.

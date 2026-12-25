@@ -1151,6 +1151,44 @@ func (q *Queries) ListArticlesWithAvailability(ctx context.Context, arg ListArti
 	return items, nil
 }
 
+const listGroupProductTypeKeys = `-- name: ListGroupProductTypeKeys :many
+SELECT DISTINCT COALESCE(NULLIF(commercial_name, ''), common_name)::text AS scope_key
+FROM articles
+WHERE group_id = $1
+    AND common_name = $2
+    AND location_id = $3
+    AND status != 'archived'
+`
+
+type ListGroupProductTypeKeysParams struct {
+	GroupID    string      `json:"group_id"`
+	CommonName string      `json:"common_name"`
+	LocationID pgtype.UUID `json:"location_id"`
+}
+
+// Distinct product type names (commercial_name, or common_name when empty) of
+// the non-archived articles in a quantity-tracked group (same common_name +
+// location). Read before a CSV import update so package lines can follow a rename.
+func (q *Queries) ListGroupProductTypeKeys(ctx context.Context, arg ListGroupProductTypeKeysParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listGroupProductTypeKeys, arg.GroupID, arg.CommonName, arg.LocationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var scope_key string
+		if err := rows.Scan(&scope_key); err != nil {
+			return nil, err
+		}
+		items = append(items, scope_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNewestInGroup = `-- name: ListNewestInGroup :many
 SELECT a.id
 FROM articles a

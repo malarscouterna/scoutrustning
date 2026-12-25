@@ -13,14 +13,14 @@ INSERT INTO group_settings (
     default_approval_level, default_access_unknown, default_access_troop,
     default_access_role, image_upload_role, booking_role, article_edit_role,
     issue_resolve_role, manager_notes_role, personal_booking_role, default_language,
-    draft_archive_days, rejected_archive_days
+    draft_archive_days, rejected_archive_days, package_manage_role
 )
 VALUES (
     @group_id,
     @default_approval_level, @default_access_unknown, @default_access_troop,
     @default_access_role, @image_upload_role, @booking_role, @article_edit_role,
     @issue_resolve_role, @manager_notes_role, @personal_booking_role, @default_language,
-    @draft_archive_days, @rejected_archive_days
+    @draft_archive_days, @rejected_archive_days, @package_manage_role
 )
 ON CONFLICT (group_id) DO UPDATE SET
     default_approval_level = @default_approval_level,
@@ -36,6 +36,7 @@ ON CONFLICT (group_id) DO UPDATE SET
     default_language = @default_language,
     draft_archive_days = @draft_archive_days,
     rejected_archive_days = @rejected_archive_days,
+    package_manage_role = @package_manage_role,
     updated_at = now()
 RETURNING *;
 

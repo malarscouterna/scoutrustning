@@ -17,6 +17,7 @@ type Permissions struct {
 	IssueResolve    string
 	ManagerNotes    string
 	PersonalBooking string
+	PackageManage   string
 }
 
 // Default permissions (match DB defaults).
@@ -27,15 +28,17 @@ var defaultPermissions = Permissions{
 	IssueResolve:    auth.AccessManager,
 	ManagerNotes:    auth.AccessManager,
 	PersonalBooking: auth.AccessBook,
+	PackageManage:   auth.AccessTrusted,
 }
 
 // Minimum allowed levels per permission.
 var minPermissionLevel = map[string]string{
-	"image_upload_role":  auth.AccessView,
-	"booking_role":       auth.AccessBook,
-	"article_edit_role":  auth.AccessBook,
-	"issue_resolve_role": auth.AccessBook,
-	"manager_notes_role": auth.AccessTrusted,
+	"image_upload_role":   auth.AccessView,
+	"booking_role":        auth.AccessBook,
+	"article_edit_role":   auth.AccessBook,
+	"issue_resolve_role":  auth.AccessBook,
+	"manager_notes_role":  auth.AccessTrusted,
+	"package_manage_role": auth.AccessBook,
 	// personal_booking_role has no minimum - view/book/trusted/manager are all valid.
 }
 
@@ -87,6 +90,7 @@ func (pc *PermissionCache) Get(r *http.Request, groupID string) Permissions {
 		IssueResolve:    settings.IssueResolveRole,
 		ManagerNotes:    settings.ManagerNotesRole,
 		PersonalBooking: settings.PersonalBookingRole,
+		PackageManage:   settings.PackageManageRole,
 	}
 
 	pc.mu.Lock()

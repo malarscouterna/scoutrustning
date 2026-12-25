@@ -2,10 +2,43 @@
 
 ## Status
 
-Design. Not yet implemented. Supersedes the dormant `packages`/`package_items`
-tables from the original `SPEC.md` Phase 4 plan (never built - no handler,
-queries, or UI ever referenced them). See "Relationship to original schema"
-below for what changes.
+First version: backend implemented (migration `00032`, `/api/v1/packages`,
+`POST /bookings/{id}/apply-package`); frontend not yet. The rest of this
+document is the full design.
+
+**Included**
+- `packages` (name, description, `visibility`, `archived`, `created_by`) and
+  `package_items` (`commercial_name`, `location_id`, `quantity`), group-wide
+  only.
+- `group_settings.package_manage_role` (default `trusted`), exposed to every
+  member as `permissions.package_manage` in `GET /me` and writable through
+  `PUT /group-settings`.
+- CRUD with the whole package (lines included) replaced atomically; archive
+  and unarchive through `PUT`; delete only when archived.
+- Per-package visibility: below-level callers get 404; editors cannot raise
+  visibility above their own level.
+- Stale-line flagging (`available_articles`, `stale`) and a date-free
+  `GET /packages/catalog` for the line picker.
+- Applying a package to a booking, additively, as one item change with a
+  per-line report.
+
+**Differences from the design**
+- A line's `commercial_name` is the availability grouping key: the article's
+  `commercial_name`, or its `common_name` when empty, so every group the
+  booking dialog shows can be a line.
+- Lines whose location is deleted are removed with it (`ON DELETE CASCADE`);
+  a location can only be deleted once no article uses it.
+- Stale or short lines are not skipped wholesale: as many articles as are free
+  are added and the response reports `reason` per line (`stale`,
+  `insufficient_availability`). The booking model has no way to book an
+  unavailable article with a conflict indicator, so there is no "added but
+  flagged" state.
+- `created_by` is nullable.
+- Lines follow product type renames and location moves (see SPEC.md); on a `picked_up` booking, articles needing approval are not added (`requires_approval`).
+
+**Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories, colours,
+change history (`package_events`), save-as-package from a booking, compare,
+article page integration, browse integration.
 
 ## Purpose
 

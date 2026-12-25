@@ -433,6 +433,17 @@ WHERE group_id = @group_id
     AND location_id = @location_id
     AND status != 'archived';
 
+-- name: ListGroupProductTypeKeys :many
+-- Distinct product type names (commercial_name, or common_name when empty) of
+-- the non-archived articles in a quantity-tracked group (same common_name +
+-- location). Read before a CSV import update so package lines can follow a rename.
+SELECT DISTINCT COALESCE(NULLIF(commercial_name, ''), common_name)::text AS scope_key
+FROM articles
+WHERE group_id = @group_id
+    AND common_name = @common_name
+    AND location_id = @location_id
+    AND status != 'archived';
+
 -- name: UpdateArticleGroupImageIds :execrows
 -- Sets image_ids for all articles matching commercial_name + location_id in a group.
 UPDATE articles SET image_ids = @image_ids, updated_at = now()

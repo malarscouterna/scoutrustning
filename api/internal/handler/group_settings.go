@@ -93,6 +93,7 @@ type groupSettingsResponse struct {
 	IssueResolveRole      string   `json:"issue_resolve_role"`
 	ManagerNotesRole      string   `json:"manager_notes_role"`
 	PersonalBookingRole   string   `json:"personal_booking_role"`
+	PackageManageRole     string   `json:"package_manage_role"`
 	DefaultLanguage       string   `json:"default_language"`
 	DraftArchiveDays      int32    `json:"draft_archive_days"`
 	RejectedArchiveDays   int32    `json:"rejected_archive_days"`
@@ -131,6 +132,7 @@ func (h *GroupSettingsHandler) Get(w http.ResponseWriter, r *http.Request) {
 			IssueResolveRole:      "manager",
 			ManagerNotesRole:      "manager",
 			PersonalBookingRole:   "book",
+			PackageManageRole:     "trusted",
 			DefaultLanguage:       "sv",
 			DraftArchiveDays:      3,
 			RejectedArchiveDays:   7,
@@ -243,6 +245,7 @@ type groupSettingsRequest struct {
 	IssueResolveRole     *string `json:"issue_resolve_role"`
 	ManagerNotesRole     *string `json:"manager_notes_role"`
 	PersonalBookingRole  *string `json:"personal_booking_role"`
+	PackageManageRole    *string `json:"package_manage_role"`
 	DefaultLanguage      *string `json:"default_language"`
 	DraftArchiveDays     *int32  `json:"draft_archive_days"`
 	RejectedArchiveDays  *int32  `json:"rejected_archive_days"`
@@ -325,11 +328,12 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		"issue_resolve_role":    valueOr(req.IssueResolveRole, existing.IssueResolveRole),
 		"manager_notes_role":    valueOr(req.ManagerNotesRole, existing.ManagerNotesRole),
 		"personal_booking_role": valueOr(req.PersonalBookingRole, existing.PersonalBookingRole),
+		"package_manage_role":   valueOr(req.PackageManageRole, existing.PackageManageRole),
 	}
 	permDefaults := map[string]string{
 		"booking_role": "book", "article_edit_role": "manager",
 		"issue_resolve_role": "manager", "manager_notes_role": "manager",
-		"personal_booking_role": "book",
+		"personal_booking_role": "book", "package_manage_role": "trusted",
 	}
 	for key, value := range permValues {
 		if value == "" {
@@ -387,6 +391,7 @@ func (h *GroupSettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		IssueResolveRole:     permValues["issue_resolve_role"],
 		ManagerNotesRole:     permValues["manager_notes_role"],
 		PersonalBookingRole:  permValues["personal_booking_role"],
+		PackageManageRole:    permValues["package_manage_role"],
 		DefaultLanguage:      defaultLanguage,
 		DraftArchiveDays:     draftArchiveDays,
 		RejectedArchiveDays:  rejectedArchiveDays,
@@ -790,6 +795,7 @@ func settingsToResponse(s db.GroupSetting, baseURL string) groupSettingsResponse
 		IssueResolveRole:      s.IssueResolveRole,
 		ManagerNotesRole:      s.ManagerNotesRole,
 		PersonalBookingRole:   s.PersonalBookingRole,
+		PackageManageRole:     s.PackageManageRole,
 		DefaultLanguage:       s.DefaultLanguage,
 		DraftArchiveDays:      s.DraftArchiveDays,
 		RejectedArchiveDays:   s.RejectedArchiveDays,

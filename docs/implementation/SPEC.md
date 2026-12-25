@@ -74,11 +74,7 @@ Article status represents the item's **condition** - an orthogonal concern from 
 
 Predefined sets of articles for common scenarios (e.g. "2-dagars hajk för 8 utmanare", "brända mandlar-kittet"). A package is a template - when a user selects one, it populates their booking cart which they can then adjust.
 
-Scoped to:
-- **Org-wide** - visible to everyone, managed by equipment managers
-- **Personal** - saved by individual users for their own reuse
-
-Unit/group-level scoping deferred to later.
+**UPDATE**: packages are group-wide only (no personal scope). Anyone at or above `group_settings.package_manage_role` maintains them, and each package has a `visibility` level that controls who sees and can apply it. See [packages.md](packages.md).
 
 ### Bookings
 
@@ -387,29 +383,33 @@ All tables have `group_id` (text, FK → groups). Omitted below for brevity.
 
 ### packages / package_items
 
-**UPDATE**: reshaped from the original design below - item grain is now
-`commercial_name + location_id` instead of `category_id`/`article_id`, no
-personal scope, plus `color`, `archived`, and a `package_events` edit
-trail. Full design in [packages.md](packages.md). Tables below reflect the
-original, never-implemented Phase 4 plan and are superseded.
+First version implemented (migration `00032`); design in [packages.md](packages.md). `packages.scope`/`owner_id` were dropped - all packages are group-wide.
+
+**packages**
 
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
+| group_id | text | FK → groups |
 | name | text | |
-| description | text | |
-| scope | text | 'org' or 'personal' |
-| owner_id | text | Nullable, FK → users (for personal) |
+| description | text | Default `''` |
+| visibility | text | `view`, `book`, `trusted` or `manager` (default `book`); minimum access level that can see the package |
+| archived | boolean | Default false; only archived packages can be deleted |
+| created_by | text | Nullable; composite FK `(created_by, group_id)` → users |
 | created_at / updated_at | timestamptz | |
 
-package_items (original):
+**package_items**
+
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
-| package_id | uuid | FK → packages |
-| category_id | uuid | FK → categories (for quantity items: "give me 10 from this category") |
-| article_id | uuid | Nullable, FK → articles (for specific items) |
-| quantity | int | Default 1 |
+| group_id | text | FK → groups |
+| package_id | uuid | FK → packages, `ON DELETE CASCADE` |
+| commercial_name | text | Product type name as availability groups it: the article's `commercial_name`, or its `common_name` when empty |
+| location_id | uuid | FK → locations, `ON DELETE CASCADE` (a location can only be deleted when no article uses it, so its lines could never resolve) |
+| quantity | int | `CHECK > 0`; the API caps it at 999 |
+
+`UNIQUE (package_id, commercial_name, location_id)`. A line is stale when no non-archived article matches it; stale lines are kept and flagged. Lines follow product type renames and location moves (same transaction as the article update and the link move; also for `PUT /articles/bulk` location moves and CSV import updates, which decide once per distinct old key after all their updates): a line moves when no non-archived article remains under its old (name, location), merging into an existing target line by summing quantities capped at 999. When the copies of one old key end up in several places, the line stays where it is. `group_settings.package_manage_role` (`book`/`trusted`/`manager`, default `trusted`) is the minimum access level to create, edit and delete packages. Applying a package to a booking (`POST /bookings/{id}/apply-package`) goes through the same add-items code path as `POST /bookings/{id}/items`, under a per-group advisory lock; on a `picked_up` booking it skips articles needing approval (`requires_approval`).
 
 ### units
 | Column | Type | Notes |
@@ -521,6 +521,7 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 | draft_archive_days | integer | Days before an unsubmitted draft is auto-archived (default 3, 0 disables) |
 | rejected_archive_days | integer | Days before a rejected booking is auto-archived (default 7, 0 disables) |
 | personal_booking_role | text | Minimum access level that may create personal bookings (default book) |
+| package_manage_role | text | Minimum access level (book/trusted/manager, default trusted) that may create, edit and delete equipment packages |
 | base_url | text | Optional custom notification base URL; empty means use `APP_BASE_URL` |
 | base_url_verified_at / base_url_checked_at | timestamptz | Verification state |
 | base_url_last_error / base_url_failures | text / integer | Last error and consecutive failures |
