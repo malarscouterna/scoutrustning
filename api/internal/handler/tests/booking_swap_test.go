@@ -207,6 +207,84 @@ func TestResolveOverdueSwaps_NightlyJob(t *testing.T) {
 	}
 }
 
+// TestResolveOverdueSwaps_SkipsUnitsStillOut covers several units of the same
+// product being overdue at once. A unit that is still out must not count as a
+// free replacement just because its booking's dates have passed: the job would
+// otherwise swap the waiting booking back and forth between the missing units
+// on every run, logging a swap event each time.
+func TestResolveOverdueSwaps_SkipsUnitsStillOut(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		units      int
+		wantSwaps  int
+		wantUnitAt int
+	}{
+		{name: "swaps to the unit in store, once", units: 3, wantSwaps: 1, wantUnitAt: 2},
+		{name: "leaves the item when every unit is out", units: 2, wantSwaps: 0, wantUnitAt: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := testutil.SetupTestEnv(t)
+			mountReturnRoutes(env)
+			ctx := context.Background()
+			leaderB := env.ClientAs("leader-flaskpost")
+
+			// Booking A still has the first two units, well past the grace period.
+			bookingA, _, articleIDs := setupReturnEnv(t, env, tc.units, 2)
+			if _, err := env.Pool.Exec(ctx,
+				"UPDATE bookings SET start_date = CURRENT_DATE - INTERVAL '10 day', end_date = CURRENT_DATE - INTERVAL '5 day' WHERE id = $1", bookingA); err != nil {
+				t.Fatalf("failed to backdate booking A: %v", err)
+			}
+
+			now := time.Now()
+			b, _ := json.Marshal(map[string]any{
+				"start_date": now.Format("2006-01-02"), "end_date": now.AddDate(0, 0, 5).Format("2006-01-02"),
+				"used_by_team_id": getTeamID(t, leaderB, "Flaskpostorné"), "title": "Booking B",
+			})
+			resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
+			var created map[string]any
+			json.NewDecoder(resp.Body).Decode(&created)
+			resp.Body.Close()
+			bookingB := created["id"].(string)
+			b, _ = json.Marshal(map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
+			resp, _ = leaderB.Post("/api/v1/bookings/"+bookingB+"/items", bytes.NewReader(b))
+			resp.Body.Close()
+
+			assigned := func() string {
+				var id string
+				if err := env.Pool.QueryRow(ctx, "SELECT article_id::text FROM booking_items WHERE booking_id = $1", bookingB).Scan(&id); err != nil {
+					t.Fatalf("failed to read booking B's item: %v", err)
+				}
+				return id
+			}
+			if got := assigned(); got != articleIDs[0] {
+				t.Fatalf("expected booking B to start with unit 0 (%s), got %s", articleIDs[0], got)
+			}
+
+			total := 0
+			for run := range 4 {
+				swapped, err := handler.ResolveOverdueSwaps(ctx, env.Pool, env.Queries, notifications.NoopNotifier{}, notifications.NoopNotifier{}, "http://localhost:5173")
+				if err != nil {
+					t.Fatalf("run %d: ResolveOverdueSwaps failed: %v", run, err)
+				}
+				total += swapped
+			}
+			if total != tc.wantSwaps {
+				t.Errorf("expected %d swaps over four runs, got %d", tc.wantSwaps, total)
+			}
+			if got := assigned(); got != articleIDs[tc.wantUnitAt] {
+				t.Errorf("expected booking B to end with unit %d (%s), got %s", tc.wantUnitAt, articleIDs[tc.wantUnitAt], got)
+			}
+			var events int
+			if err := env.Pool.QueryRow(ctx, "SELECT count(*) FROM booking_events WHERE booking_id = $1 AND event_type = 'swap'", bookingB).Scan(&events); err != nil {
+				t.Fatalf("failed to count swap events: %v", err)
+			}
+			if events != tc.wantSwaps {
+				t.Errorf("expected %d swap events, got %d", tc.wantSwaps, events)
+			}
+		})
+	}
+}
+
 // TestResolveOverdueSwaps_GracePeriod exercises the nightly job's grace
 // period: a booking that's only a day late (nobody has marked it delayed)
 // should not have its item swapped out from under it just because another

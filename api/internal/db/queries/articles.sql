@@ -204,6 +204,11 @@ WHERE a.id = ANY(@ids::uuid[]) AND a.group_id = @group_id
 -- given exclude list, and not held by any overlapping reserving booking
 -- (draft, submitted, rejected, confirmed, approved, picked_up).
 --
+-- A picked-up unit that hasn't come back is held until it is returned, so its
+-- booking counts as ending no earlier than today (or the expected return date).
+-- Going by end_date alone would offer an overdue unit as a replacement, and the
+-- swap job would then bounce a waiting booking between the missing units.
+--
 -- FOR UPDATE SKIP LOCKED so concurrent callers (the nightly job and a
 -- manager's request-time swap) racing on the same candidate pool never pick
 -- the same unit: whichever caller gets here first locks the row until its
@@ -224,7 +229,10 @@ WHERE a.group_id = @group_id
         WHERE b.group_id = @group_id
             AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
             AND b.start_date <= @end_date
-            AND b.end_date >= @start_date
+            AND (b.end_date >= @start_date
+                OR (b.status = 'picked_up'
+                    AND bi.pickup_status IN ('picked_up', 'swapped')
+                    AND GREATEST(CURRENT_DATE, bi.expected_return_date) >= @start_date))
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
             AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
     )

@@ -96,6 +96,10 @@ New endpoint: `GET /bookings/{id}/items/{itemId}/delay-preview?expected_return_d
 - `client.ts`: `BlockedItem`/`DelayPreview` types, `blocked_items` added to `getBooking`'s response type, new `getDelayPreview()` method.
 - Backend support for the above: `GetBlockedItemsForBooking` query, `blocked_items` field on `Get`'s JSON response, and the new `GET /bookings/{id}/items/{itemId}/delay-preview` endpoint (`DelayPreview` handler in `bookings.go`) - documented in `docs/API.md`. Covered by `TestDelayPreview` and `TestGetBooking_BlockedItems` in `booking_swap_test.go`.
 
+### UPDATE 2026-12-25: units still out are not replacements
+
+`FindReplacementArticle` used to judge other bookings by `end_date` alone, so a unit that was overdue but still picked up counted as free. With two units of a product overdue, each run of the job swapped the waiting booking from one missing unit to the other and logged a `swap` event, indefinitely (hourly in production, every minute in dev). A picked-up unit that has not been returned now counts as held until today or its expected return date, whichever is later. This applies to every caller of the query. When every unit is out, the booking keeps its item and the "no swap available" notification is sent as intended.
+
 ## Known simplifications / accepted limitations
 
 - Swap resolution only ever considers the *exact same* `commercial_name` + `location_id` - no cross-location substitution, matching how every other availability query in the codebase already groups articles.
