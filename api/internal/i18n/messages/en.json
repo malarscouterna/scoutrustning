@@ -1182,6 +1182,10 @@
   "error_too_many_tags": "A kit can have at most 10 tags.",
   "error_tag_too_long": "A tag can be at most 40 characters.",
   "package_used_as_cover": "Cover of kit {name}",
+  "page_browse_filter_packages": "Kits",
+  "page_browse_filter_all_packages": "All kits",
+  "page_browse_package_filter_unavailable": "The kit filter could not be applied because the kit list could not be loaded. All equipment is shown.",
+  "page_browse_package_filter_unknown": "The selected kit does not exist or is not available to you, so the kit filter is not used. All equipment is shown.",
   "page_profile_image_delete_covers": "The image is the cover of: {names}. They lose their cover if you delete the image.",
   "page_profile_image_delete_covers_hidden": "At least one more kit that you cannot see also uses the image as its cover and will lose it.",
   "page_profile_image_delete_covers_unknown": "Could not check whether the image is the cover of a kit. If it is, that kit loses its cover.",
@@ -1191,5 +1195,10 @@
   "error_image_processing_failed": "The image could not be processed. Try another image.",
   "error_invalid_format": "The image format is not valid.",
   "error_source_image_not_found": "The image was not found.",
-  "error_image_not_shared": "The image is not shared and cannot be used."
+  "error_image_not_shared": "The image is not shared and cannot be used.",
+  "package_search_name_tag_placeholder": "Search kits or tags...",
+  "page_browse_package_filter_clear": "Clear selection",
+  "page_browse_package_filter_done": "Done",
+  "page_browse_package_filter_toggle_aria": "Show or hide the list of kits",
+  "page_browse_package_filter_remove_aria": "Remove {name} from the filter"
 }

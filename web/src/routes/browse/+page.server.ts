@@ -1,4 +1,4 @@
-import { createApiClient } from '#lib/api/client.ts';
+import { createApiClient, type EquipmentPackage } from '#lib/api/client.ts';
 import { parseEquipmentFilters, serverStatuses } from '#lib/equipment.ts';
 import type { PageServerLoad } from './$types';
 
@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 
 	const availabilityDate = filters.date ?? today;
 
-	const [articles, locations, categories] = await Promise.all([
+	const [articles, locations, categories, packages] = await Promise.all([
 		api.listArticles({
 			search: filters.search || undefined,
 			category_ids: filters.categoryIds,
@@ -24,8 +24,10 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 			with_availability: true
 		}),
 		api.listLocations(),
-		api.listCategories()
+		api.listCategories(),
+		// The package filter is optional: without the list the page still works.
+		api.listPackages().catch((): EquipmentPackage[] | null => null)
 	]);
 
-	return { articles, locations, categories, filters, today, availabilityDate };
+	return { articles, locations, categories, packages, filters, today, availabilityDate };
 };

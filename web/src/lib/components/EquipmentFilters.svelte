@@ -1,9 +1,10 @@
 <script lang="ts">
-	import type { Category, Location } from '#lib/api/client.ts';
+	import type { Category, EquipmentPackage, Location } from '#lib/api/client.ts';
 	import {
 		EQUIPMENT_GROUPINGS,
 		EQUIPMENT_STATUSES,
 		parseEquipmentFilters,
+		selectedPackages,
 		sortOptionsForGrouping,
 		type EquipmentFilterState,
 		type EquipmentGrouping,
@@ -13,6 +14,7 @@
 	} from '#lib/equipment.ts';
 	import { updateEquipmentUrl } from '#lib/equipmentUrl.ts';
 	import { msg } from '#lib/msg.ts';
+	import MultiSelectCombobox from './MultiSelectCombobox.svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { onDestroy, untrack } from 'svelte';
 	import * as m from '#lib/paraglide/messages.js';
@@ -20,6 +22,8 @@
 	interface Props {
 		categories: Category[];
 		locations: Location[];
+		/** Packages the user may see; the filter is hidden when empty. */
+		packages: EquipmentPackage[];
 		filters: EquipmentFilterState;
 		today: string;
 		cartActive: boolean;
@@ -40,6 +44,7 @@
 	let {
 		categories,
 		locations,
+		packages,
 		filters,
 		today,
 		cartActive,
@@ -172,6 +177,7 @@
 			params.delete('status');
 			params.delete('category');
 			params.delete('location');
+			params.delete('package');
 			params.delete('archived');
 			params.delete('approval');
 			params.delete('available');
@@ -223,6 +229,13 @@
 		});
 	}
 
+	function setPackages(ids: string[]) {
+		updateEquipmentUrl((params) => {
+			if (ids.length === 0) params.delete('package');
+			else params.set('package', ids.join(','));
+		});
+	}
+
 	function clearCategories() {
 		updateEquipmentUrl((params) => params.delete('category'));
 	}
@@ -249,6 +262,20 @@
 			.map((id) => locations.find((location) => location.id === id)?.name)
 			.filter((name): name is string => Boolean(name));
 		return names.length > 0 ? names.join(', ') : m.availability_all_locations();
+	});
+
+	// Ids that are not in the visible list are ignored, so they never show here.
+	let selectedPackageIds = $derived(
+		selectedPackages(filters.packageIds, packages).map((pkg) => pkg.id)
+	);
+
+	let packageOptions = $derived(
+		packages.map((pkg) => ({ id: pkg.id, label: pkg.name, tags: pkg.tags }))
+	);
+
+	let packageSummary = $derived.by(() => {
+		const names = selectedPackages(filters.packageIds, packages).map((pkg) => pkg.name);
+		return names.length > 0 ? names.join(', ') : m.page_browse_filter_all_packages();
 	});
 
 	let statusSummary = $derived(
@@ -292,6 +319,10 @@
 			<span>{m.page_browse_filter_categories()}: {categorySummary}</span>
 			<span class="mx-1">·</span>
 			<span>{m.page_browse_filter_locations()}: {locationSummary}</span>
+			{#if packages.length > 0}
+				<span class="mx-1">·</span>
+				<span>{m.page_browse_filter_packages()}: {packageSummary}</span>
+			{/if}
 			<span class="mx-1">·</span>
 			<span>{m.page_browse_filter_status()}: {statusSummary}</span>
 			<span class="mx-1">·</span>
@@ -420,6 +451,27 @@
 					{/each}
 				</div>
 			</fieldset>
+
+			{#if packages.length > 0}
+				<fieldset class="min-w-0">
+					<legend class="mb-2 text-xs font-medium text-neutral-500">
+						{m.page_browse_filter_packages()}
+					</legend>
+					<MultiSelectCombobox
+						options={packageOptions}
+						selected={selectedPackageIds}
+						onChange={setPackages}
+						label={m.page_browse_filter_packages()}
+						placeholder={m.page_browse_filter_all_packages()}
+						searchPlaceholder={m.package_search_name_tag_placeholder()}
+						noResults={m.package_no_matches()}
+						clearLabel={m.page_browse_package_filter_clear()}
+						doneLabel={m.page_browse_package_filter_done()}
+						toggleLabel={m.page_browse_package_filter_toggle_aria()}
+						removeLabel={(name) => m.page_browse_package_filter_remove_aria({ name })}
+					/>
+				</fieldset>
+			{/if}
 
 			<fieldset class="min-w-0">
 				<legend class="mb-2 text-xs font-medium text-neutral-500">

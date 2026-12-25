@@ -6,7 +6,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
 	import { canBook, isManager as isManagerUser } from '#lib/user.ts';
-	import { articleRemovalPriority } from '#lib/articles.ts';
+	import { articleRemovalPriority, productName } from '#lib/articles.ts';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
 	import { afterNavigate, beforeNavigate, refreshAll } from '$app/navigation';
@@ -17,6 +17,7 @@
 		approvalMatches,
 		buildGroups,
 		effectiveAccess,
+		filterArticlesByPackages,
 		parseEquipmentFilters,
 		parseEquipmentGrouping,
 		parseEquipmentSort,
@@ -24,6 +25,7 @@
 		resolveSortForGrouping,
 		resolvedApprovalFilter,
 		sectionGroups,
+		selectedPackages,
 		sortGroups,
 		type EquipmentApprovalFilter,
 		type EquipmentGroup,
@@ -246,7 +248,15 @@
 
 	let selectedCount = $derived(selectedArticles.size);
 
-	let articles = $derived(data.articles);
+	// Packages the user may see; null when the list could not be loaded.
+	let packages = $derived(data.packages ?? []);
+	// Only ids that match a visible package take part in filtering.
+	let activePackages = $derived(selectedPackages(data.filters.packageIds, packages));
+	/** The URL asks for a package filter that cannot be applied. */
+	let packageFilterIgnored = $derived(
+		data.filters.packageIds.length > 0 && activePackages.length === 0
+	);
+	let articles = $derived(filterArticlesByPackages(data.articles, activePackages));
 
 	let groups = $derived(buildGroups(articles, availabilityDate));
 
@@ -314,7 +324,11 @@
 		const selectedLocations = data.filters.locationIds
 			.map((id) => data.locations.find((location) => location.id === id)?.name)
 			.filter((name): name is string => Boolean(name));
-		const scope = [...selectedCategories, ...selectedLocations];
+		const scope = [
+			...selectedCategories,
+			...selectedLocations,
+			...activePackages.map((pkg) => pkg.name)
+		];
 		const datePart =
 			cart.active && cartBookingDates
 				? `${cartBookingDates.start} - ${cartBookingDates.end}`
@@ -350,6 +364,10 @@
 						.filter((name): name is string => Boolean(name))
 						.join(', ')
 				: m.availability_all_locations();
+		const packageText =
+			activePackages.length > 0
+				? activePackages.map((pkg) => pkg.name).join(', ')
+				: m.page_browse_filter_all_packages();
 		const statusText =
 			data.filters.statuses.length === EQUIPMENT_STATUSES.length
 				? m.page_browse_filter_all()
@@ -365,10 +383,13 @@
 
 		const parts = [
 			`${m.page_browse_filter_categories()}: ${categoryText}`,
-			`${m.page_browse_filter_locations()}: ${locationText}`,
+			`${m.page_browse_filter_locations()}: ${locationText}`
+		];
+		if (packages.length > 0) parts.push(`${m.page_browse_filter_packages()}: ${packageText}`);
+		parts.push(
 			`${m.page_browse_filter_status()}: ${statusText}`,
 			`${m.page_browse_filter_approval()}: ${approvalText}`
-		];
+		);
 		if (availableFilter) {
 			parts.push(
 				cart.active
@@ -466,7 +487,7 @@
 
 		const counts = new Map<string, number>();
 		for (const item of items) {
-			const key = `${item.commercial_name}||${item.location_name}`;
+			const key = `${productName(item)}||${item.location_name}`;
 			counts.set(key, (counts.get(key) ?? 0) + 1);
 		}
 		cartCountMap = counts;
@@ -499,7 +520,7 @@
 				};
 				const counts = new Map<string, number>();
 				for (const item of items) {
-					const key = `${item.commercial_name}||${item.location_name}`;
+					const key = `${productName(item)}||${item.location_name}`;
 					counts.set(key, (counts.get(key) ?? 0) + 1);
 				}
 				cartCountMap = counts;
@@ -550,7 +571,7 @@
 			const { items } = await api.getBooking(cart.id);
 			const itemsInGroup = items.filter(
 				(item) =>
-					item.commercial_name === commercialName && item.location_name === locationName
+					productName(item) === commercialName && item.location_name === locationName
 			);
 
 			if (itemsInGroup.length > 0) {
@@ -691,6 +712,7 @@
 	<EquipmentFilters
 		categories={data.categories}
 		locations={data.locations}
+		{packages}
 		filters={data.filters}
 		today={data.today}
 		cartActive={cart.active}
@@ -834,6 +856,14 @@
 		<div class="bg-green-50 border border-green-200 rounded p-3 mb-4 text-green-800 text-sm">
 			{reportedMessage}
 		</div>
+	{/if}
+
+	{#if packageFilterIgnored}
+		<p class="mb-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
+			{data.packages === null
+				? m.page_browse_package_filter_unavailable()
+				: m.page_browse_package_filter_unknown()}
+		</p>
 	{/if}
 
 	{#if filteredGroups.length === 0}
