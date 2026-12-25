@@ -17,6 +17,7 @@
 
 	import { browser } from '$app/env';
 	import CrudList from '#lib/components/CrudList.svelte';
+	import PackagesTab from '#lib/components/PackagesTab.svelte';
 	import type { PageData } from './$types';
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
@@ -29,8 +30,9 @@
 	let user = $derived(data.user);
 	const api = createApiClient();
 	let mgr = $derived(user?.max_access === 'manager');
+	let canPackages = $derived(canManagePackages(user));
 
-	import type { TeamMembership } from '#lib/user.ts';
+	import { canManagePackages, type TeamMembership } from '#lib/user.ts';
 
 	let teamsByAccess = $derived(
 		(user?.teams ?? []).reduce((acc: Record<string, TeamMembership[]>, t) => {
@@ -43,6 +45,8 @@
 	let myImagesLoaded = $state(false);
 	let expandedImageId = $state<string | null>(null);
 	let expandedArticles = $state<{ commercial_name: string; location_name: string; article_id: string }[]>([]);
+	// A package the user cannot see comes back with a null id and name.
+	let expandedPackages = $state<{ id: string | null; name: string | null }[]>([]);
 
 	// Team management state
 	let allTeams = $state<Team[]>([]);
@@ -171,11 +175,12 @@
 			return;
 		}
 		expandedImageId = img.id;
-		try {
-			expandedArticles = await api.listArticlesUsingImage(img.id);
-		} catch {
-			expandedArticles = [];
-		}
+		const [articles, usedByPackages] = await Promise.all([
+			api.listArticlesUsingImage(img.id).catch(() => []),
+			api.listPackagesUsingImage(img.id).catch(() => [])
+		]);
+		expandedArticles = articles;
+		expandedPackages = usedByPackages;
 	}
 
 	function openFullscreen(img: { file_id: string; format: string }) {
@@ -197,22 +202,47 @@
 		});
 	}
 
+	let deletingImageId = $state<string | null>(null);
+
 	async function deleteMyImage(img: typeof myImages[0]) {
-		const totalRefs = img.own_group_count + img.other_group_count;
-		let confirmMsg = m.page_profile_delete_image_confirm();
-		if (totalRefs > 1) {
-			const parts: string[] = [];
-			if (img.own_group_count > 1) parts.push(m.page_profile_image_in_own_group({ count: String(img.own_group_count - 1) }));
-			if (img.other_group_count > 0) parts.push(m.page_profile_image_in_other_groups({ count: String(img.other_group_count) }));
-			confirmMsg = m.page_profile_image_delete_used({ refs: parts.join(' & ') });
-		}
-		if (!confirm(confirmMsg)) return;
+		if (deletingImageId) return;
+		deletingImageId = img.id;
 		try {
+			// Packages that use the image as cover lose it, so the confirmation
+			// must name them. Wait for the answer before asking.
+			let usedByPackages: { id: string | null; name: string | null }[] | null = null;
+			try {
+				usedByPackages = await api.listPackagesUsingImage(img.id);
+			} catch {
+				usedByPackages = null;
+			}
+
+			const totalRefs = img.own_group_count + img.other_group_count;
+			let confirmMsg = m.page_profile_delete_image_confirm();
+			if (totalRefs > 1) {
+				const parts: string[] = [];
+				if (img.own_group_count > 1) parts.push(m.page_profile_image_in_own_group({ count: String(img.own_group_count - 1) }));
+				if (img.other_group_count > 0) parts.push(m.page_profile_image_in_other_groups({ count: String(img.other_group_count) }));
+				confirmMsg = m.page_profile_image_delete_used({ refs: parts.join(' & ') });
+			}
+
+			const notes: string[] = [];
+			if (usedByPackages === null) {
+				notes.push(m.page_profile_image_delete_covers_unknown());
+			} else {
+				const names = usedByPackages.flatMap((p) => (p.name ? [p.name] : []));
+				if (names.length > 0) notes.push(m.page_profile_image_delete_covers({ names: names.join(', ') }));
+				if (usedByPackages.some((p) => !p.name)) notes.push(m.page_profile_image_delete_covers_hidden());
+			}
+			if (!confirm([...notes, confirmMsg].join('\n\n'))) return;
+
 			await api.deleteMyImage(img.id);
 			myImages = myImages.filter((i) => i.id !== img.id);
 			if (expandedImageId === img.id) expandedImageId = null;
 		} catch (e: any) {
 			alert(translateError(e));
+		} finally {
+			deletingImageId = null;
 		}
 	}
 
@@ -220,7 +250,7 @@
 		if (tab === 'profile') loadMyImages();
 	});
 
-	type Tab = 'profile' | 'teams' | 'group';
+	type Tab = 'profile' | 'teams' | 'group' | 'packages';
 	let tab = $state<Tab>('profile');
 
 	// --- Settings state (local mutable copies, synced from server data) ---
@@ -349,6 +379,7 @@
 		{ key: 'issue_resolve_role', label: m.page_profile_perm_manage_issues(), min: 'book' },
 		{ key: 'manager_notes_role', label: m.page_profile_perm_internal_notes(), min: 'trusted' },
 		{ key: 'personal_booking_role', label: m.page_profile_perm_personal_booking(), min: 'view' },
+		{ key: 'package_manage_role', label: m.package_manage_role_label(), min: 'book' },
 	] as const);
 	let defaultAccessConfig = $derived([
 		{ key: 'default_access_unknown', label: m.page_profile_default_unknown() },
@@ -401,6 +432,7 @@
 				issue_resolve_role: gs.issue_resolve_role ?? 'manager',
 				manager_notes_role: gs.manager_notes_role ?? 'manager',
 				personal_booking_role: gs.personal_booking_role ?? 'book',
+				package_manage_role: gs.package_manage_role ?? 'trusted',
 				default_access_unknown: gs.default_access_unknown ?? 'view',
 				default_access_troop: gs.default_access_troop ?? 'book',
 				default_access_role: gs.default_access_role ?? 'book',
@@ -1203,6 +1235,12 @@
 				class="px-3 py-2 text-sm -mb-px {tab === 'group' ? 'border-b-2 border-blue-700 font-medium text-blue-700' : 'text-neutral-500'}"
 				>{m.page_profile_tab_group()}</button>
 			{/if}
+			{#if canPackages}
+				<button
+					onclick={() => tab = 'packages'}
+				class="px-3 py-2 text-sm -mb-px {tab === 'packages' ? 'border-b-2 border-blue-700 font-medium text-blue-700' : 'text-neutral-500'}"
+				>{m.package_tab()}</button>
+			{/if}
 		</div>
 
 		<!-- Profile tab -->
@@ -1478,11 +1516,14 @@
 									· {new Date(img.created_at).toLocaleDateString('sv')}
 										</p>
 
-										{#if expandedArticles.length > 0}
+										{#if expandedArticles.length > 0 || expandedPackages.length > 0}
 											<div>
 												<span class="text-[10px] font-medium text-neutral-500">{m.page_profile_image_used_on()}</span>
 												{#each expandedArticles as a}
 											<a href="/articles/{a.article_id}" class="block text-[10px] text-blue-700 hover:underline">{a.commercial_name} — {a.location_name}</a>
+												{/each}
+												{#each expandedPackages as p, index (p.id ?? `hidden-${index}`)}
+													<span class="block text-[10px] text-neutral-600">{p.name ? m.package_used_as_cover({ name: p.name }) : m.package_used_as_cover_hidden()}</span>
 												{/each}
 											</div>
 										{:else}
@@ -1493,7 +1534,7 @@
 									<p class="text-[10px] text-neutral-400">{m.page_profile_image_other_groups({ count: String(img.other_group_count) })}</p>
 										{/if}
 
-								<button type="button" onclick={() => deleteMyImage(img)} class="text-[10px] text-red-600 hover:underline">{m.page_profile_btn_delete_image()}</button>
+								<button type="button" onclick={() => deleteMyImage(img)} disabled={deletingImageId !== null} class="text-[10px] text-red-600 hover:underline disabled:opacity-50">{m.page_profile_btn_delete_image()}</button>
 									</div>
 								{/if}
 							</div>
@@ -1835,6 +1876,10 @@
 					</div>
 				{/if}
 			{/if}
+
+			<!-- Packages tab (users meeting package_manage_role) -->
+		{:else if tab === 'packages' && canPackages}
+			<PackagesTab {user} />
 
 			<!-- Group settings tab (manager only) -->
 		{:else if tab === 'group'}

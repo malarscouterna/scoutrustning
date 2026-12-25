@@ -226,7 +226,86 @@ export interface AvailabilityGroup {
 	links: ArticleLink[];
 }
 
+export type PackageVisibility = 'view' | 'book' | 'trusted' | 'manager';
+
+export interface PackageItem {
+	id: string;
+	commercial_name: string;
+	location_id: string;
+	location_name: string;
+	quantity: number;
+	available_articles: number;
+	stale: boolean;
+}
+
+export interface PackageImage {
+	id: string;
+	file_id: string;
+	format: string;
+	title: string;
+	attribution: string;
+}
+
+export interface ImageUploadMeta {
+	title?: string;
+	description?: string;
+	format?: string;
+	shared?: boolean;
+	attribution?: string;
+}
+
+export interface EquipmentPackage {
+	id: string;
+	name: string;
+	description: string;
+	visibility: PackageVisibility;
+	archived: boolean;
+	created_by: string | null;
+	created_at: string;
+	updated_at: string;
+	tags: string[];
+	image: PackageImage | null;
+	items: PackageItem[];
+}
+
+export interface PackageCatalogEntry {
+	commercial_name: string;
+	location_id: string;
+	location_name: string;
+	category_name: string;
+	article_count: number;
+}
+
+export interface PackageLineInput {
+	commercial_name: string;
+	location_id: string;
+	quantity: number;
+}
+
+export interface PackageInput {
+	name: string;
+	description: string;
+	visibility?: PackageVisibility;
+	archived?: boolean;
+	tags?: string[];
+	items?: PackageLineInput[];
+}
+
+export type ApplyPackageReason = '' | 'stale' | 'insufficient_availability' | 'requires_approval';
+
+export interface ApplyPackageResult {
+	added: number;
+	items: {
+		commercial_name: string;
+		location_name: string;
+		requested: number;
+		added: number;
+		reason: ApplyPackageReason;
+	}[];
+}
+
 export interface GroupSettings {
+	package_manage_role: string;
 	notification_email_from: string;
 	notification_from_name: string;
 	smtp_host: string;
@@ -503,6 +582,31 @@ async function request<T>(path: string, opts: FetchOptions = {}): Promise<T> {
 	return res.json();
 }
 
+// Multipart image upload shared by article and package images.
+async function postImageForm<T>(
+	path: string,
+	file: Blob | File,
+	fields: Record<string, string>,
+	meta: ImageUploadMeta | undefined,
+	opts: FetchOptions
+): Promise<T> {
+	const f = opts.fetch ?? globalThis.fetch;
+	const formData = new FormData();
+	formData.append('file', file, file instanceof File ? file.name : 'crop.jpg');
+	for (const [key, value] of Object.entries(fields)) formData.append(key, value);
+	if (meta?.title) formData.append('title', meta.title);
+	if (meta?.description) formData.append('description', meta.description);
+	if (meta?.format) formData.append('format', meta.format);
+	if (meta?.shared) formData.append('shared', 'true');
+	if (meta?.attribution) formData.append('attribution', meta.attribution);
+	const res = await f(`${API_BASE}${path}`, { method: 'POST', body: formData });
+	if (!res.ok) {
+		const b = await res.json().catch(() => ({}));
+		throw new ApiError(b.error || res.statusText, res.status, b);
+	}
+	return res.json() as Promise<T>;
+}
+
 async function requestMut<T>(path: string, method: string, body: unknown, opts: FetchOptions = {}): Promise<T> {
 	const f = opts.fetch ?? globalThis.fetch;
 	const res = await f(`${API_BASE}${path}`, {
@@ -566,6 +670,16 @@ export function createApiClient(opts: FetchOptions = {}) {
 		// must be resubmitted). No-op for drafts.
 		reopenBooking: (id: string) =>
 			requestMut<Booking>(`/bookings/${id}/reopen`, 'POST', {}, opts),
+		applyPackage: (bookingId: string, packageId: string) =>
+			requestMut<ApplyPackageResult>(`/bookings/${bookingId}/apply-package`, 'POST', { package_id: packageId }, opts),
+		listPackages: (includeArchived = false) =>
+			request<EquipmentPackage[]>(`/packages${includeArchived ? '?include_archived=true' : ''}`, opts),
+		getPackage: (id: string) => request<EquipmentPackage>(`/packages/${id}`, opts),
+		getPackageCatalog: () => request<PackageCatalogEntry[]>('/packages/catalog', opts),
+		createPackage: (data: PackageInput) => requestMut<EquipmentPackage>('/packages', 'POST', data, opts),
+		updatePackage: (id: string, data: PackageInput) =>
+			requestMut<EquipmentPackage>(`/packages/${id}`, 'PUT', data, opts),
+		deletePackage: (id: string) => requestMut<void>(`/packages/${id}`, 'DELETE', undefined, opts),
 		addBookingItems: (bookingId: string, commercialName: string, quantity: number, locationName?: string) =>
 			requestMut<BookingItem[]>(`/bookings/${bookingId}/items`, 'POST', { commercial_name: commercialName, quantity, location_name: locationName }, opts),
 		removeBookingItem: (bookingId: string, itemId: string) =>
@@ -804,27 +918,24 @@ updateLanguage: (language: string | null) =>
 			return res.json() as Promise<{ image_id: string }>;
 		},
 
-		uploadProductImage: async (file: Blob | File, commercialName: string, locationId: string, meta?: { title?: string; description?: string; format?: string; shared?: boolean; attribution?: string }) => {
-			const f = opts.fetch ?? globalThis.fetch;
-			const formData = new FormData();
-			formData.append('file', file, file instanceof File ? file.name : 'crop.jpg');
-			formData.append('commercial_name', commercialName);
-			formData.append('location_id', locationId);
-			if (meta?.title) formData.append('title', meta.title);
-			if (meta?.description) formData.append('description', meta.description);
-			if (meta?.format) formData.append('format', meta.format);
-			if (meta?.shared) formData.append('shared', 'true');
-			if (meta?.attribution) formData.append('attribution', meta.attribution);
-			const res = await f(`${API_BASE}/images/product`, {
-				method: 'POST',
-				body: formData
-			});
-			if (!res.ok) {
-				const b = await res.json().catch(() => ({}));
-				throw new ApiError(b.error || res.statusText, res.status, b);
-			}
-			return res.json() as Promise<{ image: Record<string, any>; image_ids: string[] }>;
-		},
+		uploadProductImage: (file: Blob | File, commercialName: string, locationId: string, meta?: ImageUploadMeta) =>
+			postImageForm<{ image: Record<string, any>; image_ids: string[] }>(
+				'/images/product',
+				file,
+				{ commercial_name: commercialName, location_id: locationId },
+				meta,
+				opts
+			),
+		uploadPackageImage: (packageId: string, file: Blob | File, meta?: ImageUploadMeta) =>
+			postImageForm<EquipmentPackage>(`/packages/${packageId}/image`, file, {}, meta, opts),
+		addPackageImageFromShared: (packageId: string, sourceImageId: string, title: string, description: string) =>
+			requestMut<EquipmentPackage>(`/packages/${packageId}/image/from-shared`, 'POST', {
+				source_image_id: sourceImageId,
+				title,
+				description
+			}, opts),
+		deletePackageImage: (packageId: string) =>
+			requestMut<void>(`/packages/${packageId}/image`, 'DELETE', undefined, opts),
 		deleteProductImage: async (imageId: string, commercialName: string, locationId: string) => {
 			const query = new URLSearchParams({ commercial_name: commercialName, location_id: locationId });
 			return requestMut<void>(`/images/product/${imageId}?${query}`, 'DELETE', undefined, opts);
@@ -837,6 +948,8 @@ updateLanguage: (language: string | null) =>
 			request<{ id: string; file_id: string; title: string; description: string; format: string; shared: boolean; created_at: string; own_group_count: number; other_group_count: number }[]>('/images/my', opts),
 		listArticlesUsingImage: (imageId: string) =>
 			request<{ commercial_name: string; location_name: string; article_id: string }[]>(`/images/my/${imageId}/articles`, opts),
+		listPackagesUsingImage: (imageId: string) =>
+			request<{ id: string | null; name: string | null }[]>(`/images/my/${imageId}/packages`, opts),
 		deleteMyImage: (imageId: string) =>
 			requestMut<void>(`/images/my/${imageId}`, 'DELETE', undefined, opts),
 		listProductImages: (commercialName: string, locationId: string) => {

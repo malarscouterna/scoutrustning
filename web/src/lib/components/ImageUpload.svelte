@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ImageUploadDialog from './ImageUploadDialog.svelte';
 	import SharedImageBrowser from './SharedImageBrowser.svelte';
+	import { createApiClient } from '#lib/api/client.ts';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -13,6 +14,8 @@
 	}
 
 	let { commercialName, locationId, imageIds, userName, userGroup, onUpdate }: Props = $props();
+
+	const api = createApiClient();
 
 	let showUploadDialog = $state(false);
 	let showBrowser = $state(false);
@@ -54,9 +57,8 @@
 
 {#if showUploadDialog}
 	<ImageUploadDialog
-		{commercialName}
-		{locationId}
-		imageIndex={imageIds.length + 1}
+		defaultTitle={`${commercialName} ${imageIds.length + 1}`}
+		upload={(blob, meta) => api.uploadProductImage(blob, commercialName, locationId, meta)}
 		{userName}
 		{userGroup}
 		onComplete={handleUploadComplete}
@@ -66,9 +68,9 @@
 
 {#if showBrowser}
 	<SharedImageBrowser
-		{commercialName}
-		{locationId}
-		imageIndex={imageIds.length + 1}
+		matchName={commercialName}
+		defaultTitle={`${commercialName} ${imageIds.length + 1}`}
+		add={(sourceId, title, description) => api.addFromShared(sourceId, commercialName, locationId, title, description)}
 		existingFileIds={imageIds}
 		onComplete={handleBrowseComplete}
 		onCancel={() => showBrowser = false}
