@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { productName } from '#lib/articles.ts';
 	import { createApiClient, type ArticleLink, type BookingItem } from '#lib/api/client.ts';
 	import ArticleLinks from '#lib/components/ArticleLinks.svelte';
 	import ImageViewer from '#lib/components/ImageViewer.svelte';
@@ -71,7 +72,7 @@
 	let allGroups = $derived.by(() => {
 		const map = new Map<string, ItemGroup>();
 		for (const item of items) {
-			const key = item.commercial_name + '||' + item.location_name;
+			const key = productName(item) + '||' + item.location_name;
 			const existing = map.get(key);
 			if (existing) {
 				existing.items.push(item);
@@ -80,7 +81,7 @@
 			} else {
 				map.set(key, {
 					key,
-					commercialName: item.commercial_name,
+					commercialName: productName(item),
 					locationName: item.location_name,
 					categoryName: item.category_name,
 					approvalLevel: item.approval_level,

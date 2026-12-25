@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import { createApiClient, type Booking, type BookingItem } from '#lib/api/client.ts';
-	import { articleRemovalPriority } from '#lib/articles.ts';
+	import { articleRemovalPriority, productName } from '#lib/articles.ts';
 	import { goto } from '$app/navigation';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
@@ -32,14 +32,14 @@
 	let grouped = $derived.by(() => {
 		const map = new Map<string, ItemGroup>();
 		for (const item of items) {
-			const key = item.commercial_name + '||' + item.location_name;
+			const key = productName(item) + '||' + item.location_name;
 			const g = map.get(key);
 			if (g) {
 				g.count++;
 				g.itemIds.push(item.id);
 			} else {
 				map.set(key, {
-					commercialName: item.commercial_name,
+					commercialName: productName(item),
 					locationName: item.location_name,
 					categoryName: item.category_name,
 					articleId: item.article_id,
@@ -160,7 +160,7 @@
 		if (!cart.id) return;
 		error = '';
 		// Find items in this group and sort by status to remove low-priority items first
-		const itemsInGroup = items.filter(i => i.commercial_name === group.commercialName && i.location_name === group.locationName);
+		const itemsInGroup = items.filter(i => productName(i) === group.commercialName && i.location_name === group.locationName);
 		itemsInGroup.sort(
 			(a, b) =>
 				articleRemovalPriority(a.article_status) -
