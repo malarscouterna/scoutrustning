@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { createApiClient, type ArticleEvent } from '#lib/api/client.ts';
+	import { createApiClient, type ArticleEvent, type EquipmentPackage } from '#lib/api/client.ts';
+	import { productName } from '#lib/articles.ts';
 	import { msg } from '#lib/msg.ts';
 	import { articleStatusColors, articleEventTypeColors } from '#lib/styles.ts';
-	import { hasRole, canBook } from '#lib/user.ts';
+	import { hasRole, canBook, canManagePackages } from '#lib/user.ts';
 	import { page } from '$app/state';
+	import { refreshAll } from '$app/navigation';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import ReportIssueSheet from '#lib/components/ReportIssueSheet.svelte';
 	import IssueCard from '#lib/components/IssueCard.svelte';
@@ -12,6 +14,8 @@
 	import ImageUpload from '#lib/components/ImageUpload.svelte';
 	import ImageAttachInput from '#lib/components/ImageAttachInput.svelte';
 	import ArticleLinks from '#lib/components/ArticleLinks.svelte';
+	import AddToPackageSheet from '#lib/components/AddToPackageSheet.svelte';
+	import PackageViewDialog from '#lib/components/PackageViewDialog.svelte';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
 
@@ -30,6 +34,26 @@
 	$effect(() => {
 		imageIds = article.image_ids ?? [];
 	});
+
+	// Packages (the user may see) that contain this product at this location.
+	let product = $derived(productName(article));
+	let containingPackages = $derived(
+		data.packages
+			.map((pkg) => ({
+				pkg,
+				line: pkg.items.find((i) => i.commercial_name === product && i.location_id === article.location_id)
+			}))
+			.filter((entry): entry is { pkg: EquipmentPackage; line: NonNullable<typeof entry.line> } => entry.line !== undefined)
+	);
+	let productArchived = $derived(
+		isQuantityTracked && groupArticles
+			? groupArticles.every((a) => a.status === 'archived')
+			: article.status === 'archived'
+	);
+	let canAddToPackage = $derived(canManagePackages(page.data.user) && !productArchived);
+	let addingToPackage = $state(false);
+	let viewingPackageId = $state<string | null>(null);
+	let viewingPackage = $derived(data.packages.find((p) => p.id === viewingPackageId) ?? null);
 
 	let reporting = $state(false);
 	let message = $state('');
@@ -273,6 +297,26 @@
 			</section>
 		{/if}
 
+		{#if containingPackages.length > 0}
+			<section class="mb-4">
+				<h2 class="text-sm font-medium text-neutral-600 mb-1">{m.page_article_in_packages()}</h2>
+				<ul class="flex flex-wrap gap-2">
+					{#each containingPackages as { pkg, line } (pkg.id)}
+						<li>
+							<button
+								type="button"
+								onclick={() => (viewingPackageId = pkg.id)}
+								class="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 px-3 py-1 text-xs text-neutral-700 hover:bg-neutral-50"
+							>
+								<span>{pkg.name}</span>
+								<span class="text-neutral-500">× {line.quantity}</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
 		<div class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-500 mb-4">
 			<span>{article.individually_tracked ? m.page_article_tracking_individual() : m.page_article_tracking_count()}</span>
 			<span>{m.page_article_approval_label()} {msg(`article_approval_${article.approval_level}`) ?? article.approval_level}</span>
@@ -304,6 +348,9 @@
 			<button onclick={() => reporting = !reporting} class="text-sm text-blue-700 underline">
 				{reporting ? m.btn_cancel() : m.page_article_btn_report()}
 			</button>
+			{#if canAddToPackage}
+				<button type="button" onclick={() => (addingToPackage = true)} class="text-sm text-blue-700 underline">{m.package_add_btn()}</button>
+			{/if}
 			{#if isManager}
 				<a href="/articles/{article.id}/edit{isQuantityTracked ? '?group=true' : ''}" class="inline-flex items-center gap-1 text-xs text-neutral-600 border border-neutral-200 bg-neutral-50 rounded px-2 py-1 hover:bg-neutral-100">{m.page_article_edit_heading()} ›</a>
 				{#if article.individually_tracked}
@@ -311,6 +358,20 @@
 				{/if}
 			{/if}
 		</div>
+
+		{#if addingToPackage}
+			<AddToPackageSheet
+				commercialName={product}
+				locationId={article.location_id}
+				locationName={article.location_name}
+				onSaved={() => void refreshAll()}
+				onClose={() => (addingToPackage = false)}
+			/>
+		{/if}
+
+		{#if viewingPackage}
+			<PackageViewDialog pkg={viewingPackage} onClose={() => (viewingPackageId = null)} />
+		{/if}
 
 		<ReportIssueSheet
 			articleId={article.id}
