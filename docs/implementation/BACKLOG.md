@@ -292,8 +292,8 @@ First version of [packages.md](packages.md) ships the backend with name, descrip
 - **Change history** - `package_events` trail (created, renamed, item added/removed/quantity changed, visibility changed, archived).
 - **Save as package** - create a package from the items of an existing booking.
 - **Compare** - compare a booking against a package.
-- **Article page** - show which packages contain an article.
-- **Browse** - use a package as a filter while browsing.
+- **Article page, remainder** - create a new package inline from "Add to kit"; edit or remove a line from the article page.
+- **Browse, remainder** - a compact package indicator on browse rows.
 
 ## Concurrent add-items race
 

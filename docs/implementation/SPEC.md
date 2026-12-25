@@ -72,6 +72,8 @@ Article status represents the item's **condition** - an orthogonal concern from 
 
 ### Packages
 
+Note: the UI calls packages "kit"; API, database and code keep the name `package`.
+
 Predefined sets of articles for common scenarios (e.g. "2-dagars hajk för 8 utmanare", "brända mandlar-kittet"). A package is a template - when a user selects one, it populates their booking cart which they can then adjust.
 
 **UPDATE**: packages are group-wide only (no personal scope). Anyone at or above `group_settings.package_manage_role` maintains them, and each package has a `visibility` level that controls who sees and can apply it. See [packages.md](packages.md).
