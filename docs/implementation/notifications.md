@@ -68,13 +68,18 @@ Each event has a recipient class (who gets it) and a trigger condition.
 |---|---|---|
 | `booking_needs_approval` | Booking submitted and ≥1 item requires approval, or `force_approval` set | Managers (off by default for non-managers) |
 | `booking_submitted_no_approval` | Booking submitted and auto-confirms (no approval needed) | Opt-in only - managers who want full visibility |
-| `booking_confirmed` | Status transitions to `confirmed` (auto or after approval) | Booking creator + used-by team members |
+| `booking_confirmed` | Status transitions to `confirmed` (auto or after approval; a resubmit with item changes sends `booking_items_changed` instead) | Booking creator + used-by team members |
 | `booking_rejected` | Manager rejects booking | Booking creator |
 | `booking_cancelled` | Booking cancelled by any party | Booking creator + used-by team members |
-| `booking_items_changed` | Booking edited and submitted again; item types added/removed since the previous submission | Same audience as that submission: managers when approval is required, otherwise team + managers |
+| `booking_items_changed` | Booking edited and submitted again; item types added/removed since the previous submission. The only message for that submit | Managers when approval is required (under the `booking_needs_approval` setting, marked as awaiting approval), otherwise team + managers |
 | `booking_reminder` | 1 day before `start_date` for `confirmed`/`picked_up` bookings | Booking creator + used-by team members |
 | `booking_overdue` | `end_date` has passed and booking is still `picked_up` | Booking creator + team members + managers |
+| `booking_commented` | A note is added to a booking | Booking creator + used-by team members, plus managers while `submitted`; never the author |
 | `booking_any_created` | Any booking created (draft or submitted) | Opt-in only - managers who want full group visibility |
+
+### Outcomes and messages
+
+Approve, reject and cancel name the actor in the booking team's message. Manager teams that already have a shared thread about the booking also get a one-line follow-up ("Godkänd av X") with the reason, whatever their shared-channel toggles say. Managers who were mailed the approval request get the outcome by mail too (not the actor, and following their `booking_needs_approval` preference), with manager wording (`booking_outcome_*` texts). Notifications for one booking are sent one action at a time (`lock.go`), so a quick approval still finds the request. Messages written on submit, approve or reject are included in chat and email. Bookings without a team are labelled with the booker's name.
 
 ### Item-change diffs
 

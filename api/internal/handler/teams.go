@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -429,7 +430,33 @@ func (h *TeamHandler) SetGChatSpace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := h.enableGchatChannel(r.Context(), claims.GroupID, id); err != nil {
+		slog.Error("failed to enable gchat as shared channel", "team", team.Name, "err", err)
+		WriteError(w, http.StatusInternalServerError, "failed to enable gchat channel")
+		return
+	}
+
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// enableGchatChannel adds Google Chat to the team's shared channels, so that
+// linking a space is enough to get notifications there.
+func (h *TeamHandler) enableGchatChannel(ctx context.Context, groupID string, teamID pgtype.UUID) error {
+	settings, err := h.Q.GetTeamNotificationSettings(ctx, db.GetTeamNotificationSettingsParams{ID: teamID, GroupID: groupID})
+	if err != nil {
+		return err
+	}
+	defaults, err := h.Q.GetGroupNotificationDefaults(ctx, groupID)
+	if err != nil {
+		return err
+	}
+	channels := notifications.EffectiveGruppkanalChannels(settings.GruppkanalChannels, defaults.DefaultGruppkanalChannels)
+	if slices.Contains(channels, "gchat") {
+		return nil
+	}
+	return h.Q.SetTeamGruppkanalChannels(ctx, db.SetTeamGruppkanalChannelsParams{
+		ID: teamID, GroupID: groupID, GruppkanalChannels: append(slices.Clone(channels), "gchat"),
+	})
 }
 
 // gchatAddBotError converts a raw AddBotToSpace error into a user-readable message.

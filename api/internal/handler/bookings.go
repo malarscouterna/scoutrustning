@@ -1088,22 +1088,12 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
-		if newStatus == "submitted" {
-			go notifications.SendBookingNeedsApproval(context.Background(), q, n, gn, b, u)
-		} else {
-			go notifications.SendBookingConfirmed(context.Background(), q, n, gn, b, u)
-			go notifications.SendBookingSubmittedNoApproval(context.Background(), q, n, gn, b, u)
-		}
-		if !changes.IsEmpty() {
-			// Mirror the submission audience: managers when approval is needed,
-			// otherwise team + managers (both receive the auto-confirm emails).
-			if newStatus == "submitted" {
-				go notifications.SendBookingItemsChangedToManagers(context.Background(), q, n, gn, b, changes, u)
-			} else {
-				go notifications.SendBookingItemsChangedToTeam(context.Background(), q, n, gn, b, changes, u)
-				go notifications.SendBookingItemsChangedToManagers(context.Background(), q, n, gn, b, changes, u)
-			}
-		}
+		go notifications.SendBookingSubmitted(context.Background(), q, n, gn, b, notifications.Submission{
+			NeedsApproval: newStatus == "submitted",
+			Changes:       changes,
+			ActorID:       claims.MemberID,
+			Message:       req.Message,
+		}, u)
 	}
 
 	WriteJSON(w, http.StatusOK, updated)
@@ -1142,7 +1132,7 @@ func (h *BookingHandler) Approve(w http.ResponseWriter, r *http.Request) {
 
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
-		go notifications.SendBookingConfirmed(context.Background(), q, n, gn, b, u)
+		go notifications.SendBookingApproved(context.Background(), q, n, gn, b, claims.MemberID, req.Message, u)
 	}
 
 	WriteJSON(w, http.StatusOK, updated)
@@ -1181,7 +1171,7 @@ func (h *BookingHandler) Reject(w http.ResponseWriter, r *http.Request) {
 
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
-		go notifications.SendBookingRejected(context.Background(), q, n, gn, b, u)
+		go notifications.SendBookingRejected(context.Background(), q, n, gn, b, claims.MemberID, req.Message, u)
 	}
 
 	WriteJSON(w, http.StatusOK, updated)
@@ -1254,6 +1244,16 @@ func (h *BookingHandler) AddNote(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to add note")
 		return
 	}
+
+	if h.Notifier != nil {
+		b := db.Booking{
+			ID: booking.ID, GroupID: booking.GroupID, CreatedBy: booking.CreatedBy,
+			UsedByTeamID: booking.UsedByTeamID, StartDate: booking.StartDate,
+			EndDate: booking.EndDate, Status: booking.Status, Title: booking.Title,
+		}
+		n, gn, q, u := h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
+		go notifications.SendBookingCommented(context.Background(), q, n, gn, b, claims.MemberID, req.Message, u)
+	}
 	WriteJSON(w, http.StatusCreated, event)
 }
 
@@ -1306,7 +1306,7 @@ func (h *BookingHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
-		go notifications.SendBookingCancelled(context.Background(), q, n, gn, b, u)
+		go notifications.SendBookingCancelled(context.Background(), q, n, gn, b, claims.MemberID, u)
 	}
 
 	WriteJSON(w, http.StatusOK, updated)

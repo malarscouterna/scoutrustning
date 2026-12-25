@@ -6,6 +6,12 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-25
 
+### Clearer booking notifications
+
+- One message per submit and audience; a resubmit sends only the item changes.
+- Approve, reject and cancel name the actor, with the reason, also in manager threads. New `booking_commented` event.
+- Personal bookings show the booker. Linking a Chat space enables Google Chat as a shared channel.
+
 ### Notifications reach the right people
 
 See [notifications.md](notifications.md#dispatch-and-suppression).
