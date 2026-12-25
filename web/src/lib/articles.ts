@@ -25,3 +25,11 @@ const REMOVAL_PRIORITY: Record<string, number> = {
 export function articleRemovalPriority(status: string): number {
 	return REMOVAL_PRIORITY[status] ?? 0;
 }
+
+/**
+ * Product-type name of a booking item. Articles without a commercial name are
+ * grouped, labelled and added by their common name, like availability does.
+ */
+export function productName(item: { commercial_name: string; common_name: string }): string {
+	return item.commercial_name || item.common_name;
+}

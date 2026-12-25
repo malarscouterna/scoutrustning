@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { productName } from '#lib/articles.ts';
 	import { createApiClient, type ArticleLink, type BookingItem } from '#lib/api/client.ts';
 	import ArticleLinks from '#lib/components/ArticleLinks.svelte';
 	import ImageViewer from '#lib/components/ImageViewer.svelte';
@@ -54,11 +55,11 @@
 		const m = new Map<string, QGroup>();
 		for (const i of items) {
 			if (i.individually_tracked) continue;
-			const k = `${i.commercial_name}|${i.location_name}`;
+			const k = `${productName(i)}|${i.location_name}`;
 			const isPicked = i.pickup_status === 'picked_up' || i.pickup_status === 'swapped';
 			const g = m.get(k);
 			if (g) { if (isPicked) g.picked.push(i); else g.notPicked++; }
-			else m.set(k, { key: k, name: i.commercial_name, loc: i.location_name, place: i.place, picked: isPicked ? [i] : [], notPicked: isPicked ? 0 : 1 });
+			else m.set(k, { key: k, name: productName(i), loc: i.location_name, place: i.place, picked: isPicked ? [i] : [], notPicked: isPicked ? 0 : 1 });
 		}
 		return [...m.values()];
 	});
@@ -75,12 +76,12 @@
 	let trackedImageGroups = $derived.by(() => {
 		const map = new Map<string, TrackedImageGroup>();
 		for (const item of tracked) {
-			const existing = map.get(item.commercial_name);
+			const existing = map.get(productName(item));
 			if (existing) {
 				existing.items.push(item);
 			} else {
-				map.set(item.commercial_name, {
-					commercialName: item.commercial_name,
+				map.set(productName(item), {
+					commercialName: productName(item),
 					imageIds: item.image_ids ?? [],
 					locationId: item.location_id,
 					description: item.article_description ?? '',
@@ -260,7 +261,7 @@
 
 <div class="space-y-1">
 	{#each groups as g}
-		{@const rep = g.picked[0] ?? items.find(i => !i.individually_tracked && i.commercial_name === g.name)}
+		{@const rep = g.picked[0] ?? items.find(i => !i.individually_tracked && productName(i) === g.name)}
 		{@const gImageIds = rep?.image_ids ?? []}
 		{@const expandable = hasExpandable(gImageIds, rep?.article_description ?? '', rep?.article_instructions ?? '', rep?.links ?? [])}
 		{@const expanded = expandedGroups.has(g.key)}
@@ -385,7 +386,7 @@
 				</div>
 				{#if form.status === 'delayed'}
 					<label class="block"><span class="text-xs text-neutral-600">{m.return_expected_date()}</span>
-						<input type="date" bind:value={form.expectedReturnDate} oninput={() => checkConflict(item.id, item.commercial_name, form.expectedReturnDate)} class="block border rounded px-2 py-1 text-sm w-full" /></label>
+						<input type="date" bind:value={form.expectedReturnDate} oninput={() => checkConflict(item.id, productName(item), form.expectedReturnDate)} class="block border rounded px-2 py-1 text-sm w-full" /></label>
 					{#if delayBlockedBy}
 						<p class="text-xs text-orange-600">⚠ {m.return_delay_blocks_booking()}</p>
 						<UserBadge userId={delayBlockedBy.userId} name={delayBlockedBy.name} picture={delayBlockedBy.picture} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { productName } from '#lib/articles.ts';
 	import { createApiClient, type ArticleLink, type BookingItem, type Issue } from '#lib/api/client.ts';
 	import ArticleLinks from '#lib/components/ArticleLinks.svelte';
 	import ImageViewer from '#lib/components/ImageViewer.svelte';
@@ -92,11 +93,11 @@
 		for (const item of activeItems) {
 			if (item.individually_tracked) continue;
 			const cat = statusCategory(item.article_status);
-			const key = `${item.commercial_name}|${item.location_name}|${cat}`;
+			const key = `${productName(item)}|${item.location_name}|${cat}`;
 			const existing = map.get(key);
 			if (existing) existing.items.push(item);
 			else map.set(key, {
-				commercialName: item.commercial_name,
+				commercialName: productName(item),
 				locationName: item.location_name,
 				place: item.place,
 				category: cat,
@@ -112,10 +113,10 @@
 	let trackedGroups = $derived.by(() => {
 		const map = new Map<string, TrackedGroup>();
 		for (const item of trackedItems) {
-			const existing = map.get(item.commercial_name);
+			const existing = map.get(productName(item));
 			if (existing) existing.items.push(item);
-			else map.set(item.commercial_name, {
-				commercialName: item.commercial_name,
+			else map.set(productName(item), {
+				commercialName: productName(item),
 				imageIds: item.image_ids ?? [],
 				locationId: item.location_id,
 				description: item.article_description ?? '',
@@ -158,7 +159,7 @@
 				const freshItems = await onUpdate();
 				const updatedItems = freshItems.filter(
 					(i) => !i.individually_tracked &&
-						i.commercial_name === group.commercialName &&
+						productName(i) === group.commercialName &&
 						i.location_name === group.locationName &&
 						statusCategory(i.article_status) === 'ok'
 				);
