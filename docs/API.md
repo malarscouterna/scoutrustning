@@ -533,9 +533,34 @@ Add articles to a booking by commercial_name and quantity. Eagerly assigns speci
 ```json
 {"commercial_name": "Sibley", "quantity": 2, "location_name": "Hajkförrådet"}
 ```
-`location_name` is optional - if omitted, assigns from any location.
+`location_name` is optional - if omitted, assigns from any location. `commercial_name` is the product type name: for articles without a commercial name it is their `common_name`, as in availability grouping.
 
 **Response** `201` | `400` | `404` | `409` (not enough available)
+
+### `POST /api/v1/bookings/{id}/apply-package`
+Add an equipment package's lines to a booking. Additive: quantities sum with what the booking already holds. One transaction and one ordinary item change: the booking is reopened to `draft` as for any item edit (only when at least one article was added), and the thread gets one merged `items_changed` event. Items that need approval are added as normal, except on a `picked_up` booking: it is never reopened for approval, so only articles with `approval_level` `none` are added to it (the rule the add-item sheet applies) and the shortfall is reported as `requires_approval`. Applies are serialised per group (transaction-scoped advisory lock), so concurrent applies never take the same article. Access: same as adding items (creator, primary-team member, a share with `edit` permission, or equipment manager) and the package must be visible to the caller.
+
+Lines that are stale or have fewer free articles than requested are added as far as possible and reported, never dropped silently.
+
+**Body**
+```json
+{"package_id": "uuid"}
+```
+
+**Response** `200`
+```json
+{
+  "added": 4,
+  "items": [
+    {"commercial_name": "Tält", "location_name": "Kammaren", "requested": 2, "added": 2, "reason": ""},
+    {"commercial_name": "Stormkök", "location_name": "Kammaren", "requested": 2, "added": 1, "reason": "insufficient_availability"},
+    {"commercial_name": "Gammal", "location_name": "Kammaren", "requested": 1, "added": 0, "reason": "stale"}
+  ]
+}
+```
+`added` at the top is the total number of articles added. `reason` is `""` (line added in full), `"stale"` (no non-archived article remains for the line), `"insufficient_availability"` (fewer free articles than requested for the booking's dates) or `"requires_approval"` (the booking is `picked_up` and the remaining free articles need approval). The response does not include the updated booking - refetch `GET /bookings/{id}`.
+
+**Errors** `400` (`booking is not editable`, `package_id required`) | `403` | `404` (booking, or package that does not exist, belongs to another group or is above the caller's access level) | `409` `package_archived`
 
 ### `DELETE /api/v1/bookings/{id}/items/{itemId}`
 Remove an item from an editable booking. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
@@ -913,6 +938,98 @@ Delete a team. Blocked if the team has active bookings (409).
 
 ---
 
+## Equipment packages
+
+Preconfigured sets of equipment a leader can add to a booking. A package is a group-wide template of lines; each line is a product type + location + quantity. See [`docs/implementation/packages.md`](implementation/packages.md).
+
+A line's `commercial_name` is the product type name used by availability grouping: the article's `commercial_name`, or its `common_name` when it has none. Lines survive individual articles being archived, lost or renumbered.
+
+Renames and moves: when an article update (`PUT /articles/{id}`, with or without `?group=true`), a bulk location move (`PUT /articles/bulk` with `location_id`) or a CSV import update (`POST /articles/import/confirm`) renames a product type or moves it to another location, the package lines follow, under the same conditions as article links except that lines are per location: a line moves only once no non-archived article remains under the old name at that location, otherwise the remaining copies keep it. The bulk and import paths decide once per distinct old (name, location), after all their updates and in the same transaction; if the copies of one old key end up under several new names or locations (for example two import rows renaming sibling copies differently), the line stays where it is (and shows as stale). If a package already has a line for the new name and location, the two are merged by summing quantities (capped at 999).
+
+Visibility: each package has `visibility` (`view`, `book`, `trusted`, `manager`). A caller whose access level is below it never sees the package - list omits it and get/update/delete/apply answer `404`.
+
+Managing (create, update, delete, catalog) requires `max_access` at least `group_settings.package_manage_role` (default `trusted`; see `permissions.package_manage` in `GET /me`), otherwise `403`. Error responses are `{"error": "<key>"}`.
+
+**Package object**
+```json
+{
+  "id": "uuid",
+  "name": "Spårarhajk",
+  "description": "Allt för en hajk",
+  "visibility": "book",
+  "archived": false,
+  "created_by": "3000002",
+  "created_at": "2026-12-25T10:00:00Z",
+  "updated_at": "2026-12-25T10:00:00Z",
+  "items": [
+    {
+      "id": "uuid",
+      "commercial_name": "Tält",
+      "location_id": "uuid",
+      "location_name": "Kammaren",
+      "quantity": 3,
+      "available_articles": 2,
+      "stale": false
+    }
+  ]
+}
+```
+`items` are ordered by `commercial_name`, then location name. `available_articles` is the number of non-archived articles (any condition, any booking state) in the line's group; `stale` is `true` when it is 0.
+
+### `GET /api/v1/packages`
+List the packages visible to the caller. Every package carries its `items` (current stale flags included), loaded in one query. Query `include_archived=true` also returns archived packages, but only for callers who meet `package_manage_role` (ignored otherwise; non-managers never see archived packages).
+
+**Response** `200` - array of package objects.
+
+### 🔒 `GET /api/v1/packages/catalog`
+The groups a package line may be newly added for: every product type + location with at least one non-archived article, independent of dates and booking state (items under repair or booked out are included). These are exactly the groups `POST`/`PUT` accept as new lines. Requires `package_manage_role`.
+
+**Response** `200`
+```json
+[
+  {"commercial_name": "Tält", "location_id": "uuid", "location_name": "Kammaren", "category_name": "Övrigt", "article_count": 3}
+]
+```
+Sorted by `commercial_name`, then location name.
+
+### `GET /api/v1/packages/{id}`
+**Response** `200` (package object) | `400` | `404` (missing, other group, above the caller's access level, or archived and caller does not meet `package_manage_role`)
+
+### 🔒 `POST /api/v1/packages`
+Create a package with its lines.
+
+**Body**
+```json
+{
+  "name": "Spårarhajk",
+  "description": "",
+  "visibility": "book",
+  "items": [{"commercial_name": "Tält", "location_id": "uuid", "quantity": 3}]
+}
+```
+`name` is required (trimmed, max 200 characters); `description` max 2000; `visibility` defaults to `book` and may not be above the caller's own access level; `items` is optional. Each line needs a non-empty `commercial_name`, a `location_id`, `quantity` from 1 to 999, no duplicate (`commercial_name`, `location_id`) pairs, at most 200 lines, and must match at least one non-archived article in the caller's group.
+
+**Response** `201` (package object) | `400` | `403`
+
+Error keys: `name_required`, `name_too_long`, `description_too_long`, `invalid_visibility`, `too_many_items`, `commercial_name_required`, `invalid_location_id`, `invalid_quantity`, `duplicate_item`, `unknown_article_group` (with `params.commercial_name` and `params.location_id`), and `403 visibility_above_access`.
+
+### 🔒 `PUT /api/v1/packages/{id}`
+Replace the whole package. The body is the same as for create, with these differences: omitted `visibility` or `archived` keep the stored value, and omitted `items` keeps the lines (an empty array removes them all). Lines are replaced atomically in one transaction; a line that stays keeps its `id`. Only lines new to the package are checked against existing articles, so a package whose articles were archived since can still be saved. Archive and unarchive with `"archived": true|false`.
+
+**Body**
+```json
+{"name": "Spårarhajk", "description": "", "visibility": "trusted", "archived": false, "items": [{"commercial_name": "Tält", "location_id": "uuid", "quantity": 4}]}
+```
+
+**Response** `200` (package object) | `400` | `403` (below `package_manage_role`, or `visibility_above_access`) | `404`
+
+### 🔒 `DELETE /api/v1/packages/{id}`
+Permanently delete a package and its lines. Only archived packages can be deleted.
+
+**Response** `204` | `403` | `404` | `409` `package_not_archived`
+
+---
+
 ## Locations
 
 ### `GET /api/v1/locations`
@@ -931,6 +1048,8 @@ List all locations for the group, ordered by sort_order.
 
 ### 🔒 `DELETE /api/v1/locations/{id}`
 **Response** `204` | `403` | `404` | `409` (`has_articles` with `count`)
+
+Package lines for the location are removed with it (a location can only be deleted once no article uses it, so those lines could never resolve again).
 
 ### `GET /api/v1/categories`
 List all categories for the group, ordered by sort_order.
@@ -1138,10 +1257,14 @@ Returns the authenticated user's resolved profile.
     "booking": "view",
     "article_edit": "manager",
     "issue_resolve": "manager",
-    "manager_notes": "manager"
+    "manager_notes": "manager",
+    "personal_booking": "book",
+    "package_manage": "trusted"
   }
 }
 ```
+`permissions.package_manage` is the minimum access level that may create, edit, archive and delete equipment packages (`book`, `trusted` or `manager`). A user may manage packages when `max_access` is at least that level.
+
 `language` is the resolved language (`sv` or `en`): user preference → group default → `sv`.
 
 `groups` lists every registered organisation the member belongs to (from all entity types in the JWT's `memberships` claim, filtered to ones with a matching DB tenant) - normally just one entry. `id` is the internal tenant key (`766` for a group, `district:111` for a district), while `scoutnet_id` is the entity ID in its own Scoutnet namespace; `type` is the Scoutnet entity type. `group_id`/`group_name`/`group_type` reflect whichever organisation is currently active, resolved from an `X-Active-Group-Id` header (set by the frontend from an `active-group-id` cookie) if present and valid, else the primary org, else the first match.
@@ -1284,6 +1407,7 @@ Returns group settings. SMTP key is returned masked.
   "default_access_troop": "book",
   "default_access_role": "book",
   "image_upload_role": "book",
+  "package_manage_role": "trusted",
   "default_language": "sv",
   "notification_channels": ["email"],
   "admin_email": "admin@example.com",
@@ -1305,6 +1429,8 @@ are read-only. They describe the SMTP configuration notification emails
 currently use: `custom` when the group has `smtp_host`, `system` when only
 `SMTP_DEFAULT_HOST` is configured, otherwise `none`. A custom host does not
 require a password: IP-authenticated relays are supported.
+
+`package_manage_role`: minimum access level (`book`, `trusted` or `manager`, default `trusted`) that may manage equipment packages. Writable through the partial `PUT /group-settings`; `view` and unknown values give `400 invalid_setting`. Every member can read the effective value as `permissions.package_manage` in `GET /me`.
 
 `notification_channels`: ordered list of active channel identifiers for this group. Currently always `["email"]`. Used by the frontend to determine which columns to render in the notification prefs table.
 

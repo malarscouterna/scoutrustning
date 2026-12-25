@@ -146,6 +146,7 @@ func main() {
 		r.Mount("/locations", locations.Routes())
 		r.Mount("/categories", categories.Routes())
 		r.Mount("/bookings", bookings.Routes())
+		r.Mount("/packages", (&handler.PackageHandler{Q: queries, Pool: pool, Perms: permCache}).Routes())
 		r.Mount("/teams", teams.Routes())
 		r.Mount("/group-settings", groupSettings.Routes())
 		r.Mount("/group-settings/notification-defaults", notifPrefsHandler.GroupRoutes())

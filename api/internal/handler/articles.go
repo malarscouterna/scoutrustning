@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -393,6 +394,11 @@ func (h *ArticleHandler) Update(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusInternalServerError, "failed to update group")
 			return
 		}
+		if err := movePackageLines(r.Context(), q, claims.GroupID, oldScope, existing.LocationID, newScope, updated.LocationID); err != nil {
+			slog.Error("failed to move package lines", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to update group")
+			return
+		}
 		if req.Links != nil && newScope == oldScope {
 			if err := replaceArticleLinks(r.Context(), q, claims.GroupID, newScope, claims.MemberID, linkInputs); err != nil {
 				slog.Error("failed to save article links", "error", err)
@@ -446,6 +452,11 @@ func (h *ArticleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	newScope := linkScopeKey(article.CommercialName, article.CommonName)
 	if err := applyLinkScopeChange(r.Context(), q, claims.GroupID, article.ID, oldScope, newScope); err != nil {
 		slog.Error("failed to move article links", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update article")
+		return
+	}
+	if err := movePackageLines(r.Context(), q, claims.GroupID, oldScope, existing.LocationID, newScope, article.LocationID); err != nil {
+		slog.Error("failed to move package lines", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to update article")
 		return
 	}
@@ -1049,9 +1060,7 @@ func (h *ArticleHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusBadRequest, "invalid location_id")
 			return
 		}
-		n, err := h.Q.BulkUpdateArticleLocation(ctx, db.BulkUpdateArticleLocationParams{
-			LocationID: locID, Ids: ids, GroupID: claims.GroupID,
-		})
+		n, err := h.bulkMoveArticles(ctx, claims.GroupID, ids, locID)
 		if err != nil {
 			slog.Error("failed to bulk update location", "error", err)
 			WriteError(w, http.StatusInternalServerError, "failed to update")
@@ -1086,6 +1095,38 @@ func (h *ArticleHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 		"updated":   updated,
 		"conflicts": []any{},
 	})
+}
+
+// bulkMoveArticles moves the articles to a location and, in the same
+// transaction, makes package lines follow the product types that left their old
+// location (see packageLineMoves).
+func (h *ArticleHandler) bulkMoveArticles(ctx context.Context, groupID string, ids []pgtype.UUID, locationID pgtype.UUID) (int64, error) {
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	q := h.Q.WithTx(tx)
+
+	var moves packageLineMoves
+	for _, id := range ids {
+		article, err := q.GetArticle(ctx, db.GetArticleParams{ID: id, GroupID: groupID})
+		if err != nil {
+			continue // not in this group: the update below skips it as well
+		}
+		scope := linkScopeKey(article.CommercialName, article.CommonName)
+		moves.add(scope, article.LocationID, scope, locationID)
+	}
+	n, err := q.BulkUpdateArticleLocation(ctx, db.BulkUpdateArticleLocationParams{
+		LocationID: locationID, Ids: ids, GroupID: groupID,
+	})
+	if err != nil {
+		return 0, err
+	}
+	if err := moves.apply(ctx, q, groupID); err != nil {
+		return 0, err
+	}
+	return n, tx.Commit(ctx)
 }
 
 // GroupCount adjusts the count of a quantity tracked article group.

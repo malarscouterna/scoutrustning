@@ -176,6 +176,7 @@ type GroupSetting struct {
 	BaseUrlLastError                 string             `json:"base_url_last_error"`
 	BaseUrlFailures                  int32              `json:"base_url_failures"`
 	NotificationFromName             string             `json:"notification_from_name"`
+	PackageManageRole                string             `json:"package_manage_role"`
 }
 
 type IssueArticle struct {
@@ -242,19 +243,20 @@ type Package struct {
 	GroupID     string             `json:"group_id"`
 	Name        string             `json:"name"`
 	Description string             `json:"description"`
-	Scope       string             `json:"scope"`
-	OwnerID     pgtype.Text        `json:"owner_id"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	Visibility  string             `json:"visibility"`
+	Archived    bool               `json:"archived"`
+	CreatedBy   pgtype.Text        `json:"created_by"`
 }
 
 type PackageItem struct {
-	ID         pgtype.UUID `json:"id"`
-	GroupID    string      `json:"group_id"`
-	PackageID  pgtype.UUID `json:"package_id"`
-	CategoryID pgtype.UUID `json:"category_id"`
-	ArticleID  pgtype.UUID `json:"article_id"`
-	Quantity   int32       `json:"quantity"`
+	ID             pgtype.UUID `json:"id"`
+	GroupID        string      `json:"group_id"`
+	PackageID      pgtype.UUID `json:"package_id"`
+	CommercialName string      `json:"commercial_name"`
+	LocationID     pgtype.UUID `json:"location_id"`
+	Quantity       int32       `json:"quantity"`
 }
 
 type ProductImage struct {

@@ -41,6 +41,7 @@ func (h *BookingHandler) Routes() chi.Router {
 	r.Post("/{id}/events", h.AddNote)
 	r.Put("/{id}", h.Update)
 	r.Post("/{id}/items", h.AddItems)
+	r.Post("/{id}/apply-package", h.ApplyPackage)
 	r.Delete("/{id}/items/{itemId}", h.RemoveItem)
 	r.Post("/{id}/submit", h.Submit)
 	r.Post("/{id}/reopen", h.Reopen)
@@ -810,72 +811,104 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	available, err := h.Q.AvailableArticlesExcludingBooking(r.Context(), db.AvailableArticlesExcludingBookingParams{
-		GroupID:          claims.GroupID,
-		ExcludeBookingID: bookingID,
-		ExcludeOwnItems:  true,
-		StartDate:        booking.StartDate,
-		EndDate:          booking.EndDate,
-	})
+	available, err := h.availableForNewItems(r.Context(), claims.GroupID, booking)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to check availability")
 		return
 	}
 
-	var matching []db.AvailableArticlesExcludingBookingRow
-	for _, a := range available {
-		if a.CommercialName == req.CommercialName {
-			if req.LocationName == "" || a.LocationName == req.LocationName {
-				matching = append(matching, a)
-			}
-		}
-	}
+	matching := pickAvailable(available, func(a db.AvailableArticlesExcludingBookingRow) bool {
+		return linkScopeKey(a.CommercialName, a.CommonName) == req.CommercialName &&
+			(req.LocationName == "" || a.LocationName == req.LocationName)
+	}, req.Quantity)
 
 	if len(matching) < req.Quantity {
 		WriteErrorWithParams(w, http.StatusConflict, "insufficient_availability", map[string]string{"available": fmt.Sprintf("%d", len(matching)), "requested": fmt.Sprintf("%d", req.Quantity)})
 		return
 	}
 
-	// Only downgrade the booking once the request is valid and the items are
-	// actually available: a failed add must leave the status untouched.
-	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
-
-	var added []db.BookingItem
-	for i := range req.Quantity {
-		item, err := h.Q.AddBookingItem(r.Context(), db.AddBookingItemParams{
-			GroupID:   claims.GroupID,
-			BookingID: bookingID,
-			ArticleID: matching[i].ID,
-		})
-		if err != nil {
-			slog.Error("failed to add booking item", "error", err)
-			WriteError(w, http.StatusInternalServerError, "failed to add item")
-			return
-		}
-		added = append(added, item)
-		LogArticleEvent(r.Context(), h.Q, claims, matching[i].ID, "booked", "Added to booking", map[string]string{
-			"booking_id": formatUUID(bookingID),
-		})
+	added, err := h.addArticlesToBooking(r.Context(), claims, &booking, matching)
+	if err != nil {
+		slog.Error("failed to add booking item", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to add item")
+		return
 	}
 
 	WriteJSON(w, http.StatusCreated, added)
+}
 
-	h.logItemsChangedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, len(added), 0)
+// availableForNewItems lists the articles that can still be added to the
+// booking for its date range: bookable, not reserved by another overlapping
+// booking and not already on this booking.
+func (h *BookingHandler) availableForNewItems(ctx context.Context, groupID string, booking db.GetBookingRow) ([]db.AvailableArticlesExcludingBookingRow, error) {
+	return h.Q.AvailableArticlesExcludingBooking(ctx, db.AvailableArticlesExcludingBookingParams{
+		GroupID:          groupID,
+		ExcludeBookingID: booking.ID,
+		ExcludeOwnItems:  true,
+		StartDate:        booking.StartDate,
+		EndDate:          booking.EndDate,
+	})
+}
+
+// pickAvailable returns up to limit of the available articles accepted by
+// match, in availability order.
+func pickAvailable(available []db.AvailableArticlesExcludingBookingRow, match func(db.AvailableArticlesExcludingBookingRow) bool, limit int) []db.AvailableArticlesExcludingBookingRow {
+	var picked []db.AvailableArticlesExcludingBookingRow
+	for _, a := range available {
+		if len(picked) == limit {
+			break
+		}
+		if match(a) {
+			picked = append(picked, a)
+		}
+	}
+	return picked
+}
+
+// addArticlesToBooking is the shared add-items path: it reopens the booking
+// for editing (only once the articles are known to be available), assigns the
+// articles, records one merged items_changed event for the whole batch and
+// applies the approval auto-transition. booking.Status is updated to the
+// effective status. Every statement goes through h.Q, so a caller that needs
+// atomicity passes a handler whose Q is bound to a transaction.
+func (h *BookingHandler) addArticlesToBooking(ctx context.Context, claims auth.Claims, booking *db.GetBookingRow, articles []db.AvailableArticlesExcludingBookingRow) ([]db.BookingItem, error) {
+	// Only downgrade the booking once the request is valid and the items are
+	// actually available: a failed add must leave the status untouched.
+	booking.Status = h.reopenForEdit(ctx, claims.GroupID, claims.MemberID, booking.ID, booking.Status)
+
+	added := make([]db.BookingItem, 0, len(articles))
+	for _, a := range articles {
+		item, err := h.Q.AddBookingItem(ctx, db.AddBookingItemParams{
+			GroupID:   claims.GroupID,
+			BookingID: booking.ID,
+			ArticleID: a.ID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		added = append(added, item)
+		LogArticleEvent(ctx, h.Q, claims, a.ID, "booked", "Added to booking", map[string]string{
+			"booking_id": formatUUID(booking.ID),
+		})
+	}
+
+	h.logItemsChangedEvent(ctx, claims.GroupID, booking.ID, claims.MemberID, len(added), 0)
 
 	// Auto-transition: if confirmed booking now has approval-required items, check level
 	if booking.Status == "confirmed" {
-		maxLevel, err := h.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
-			BookingID: bookingID, GroupID: claims.GroupID,
+		maxLevel, err := h.Q.BookingMaxApprovalLevel(ctx, db.BookingMaxApprovalLevelParams{
+			BookingID: booking.ID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
+			teamAccess := h.resolveBookingAccess(ctx, claims.GroupID, booking.UsedByTeamID)
 			if needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess) {
-				h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
-					ID: bookingID, GroupID: claims.GroupID, Status: "submitted",
+				h.Q.UpdateBookingStatus(ctx, db.UpdateBookingStatusParams{
+					ID: booking.ID, GroupID: claims.GroupID, Status: "submitted",
 				})
 			}
 		}
 	}
+	return added, nil
 }
 
 func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {

@@ -112,7 +112,7 @@ const createGroupSettingsDefaults = `-- name: CreateGroupSettingsDefaults :one
 INSERT INTO group_settings (group_id)
 VALUES ($1)
 ON CONFLICT (group_id) DO NOTHING
-RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name, package_manage_role
 `
 
 func (q *Queries) CreateGroupSettingsDefaults(ctx context.Context, groupID string) (GroupSetting, error) {
@@ -155,6 +155,7 @@ func (q *Queries) CreateGroupSettingsDefaults(ctx context.Context, groupID strin
 		&i.BaseUrlLastError,
 		&i.BaseUrlFailures,
 		&i.NotificationFromName,
+		&i.PackageManageRole,
 	)
 	return i, err
 }
@@ -216,7 +217,7 @@ func (q *Queries) GetGroupNotificationDefaults(ctx context.Context, groupID stri
 }
 
 const getGroupSettings = `-- name: GetGroupSettings :one
-SELECT group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name FROM group_settings
+SELECT group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name, package_manage_role FROM group_settings
 WHERE group_id = $1
 `
 
@@ -260,12 +261,13 @@ func (q *Queries) GetGroupSettings(ctx context.Context, groupID string) (GroupSe
 		&i.BaseUrlLastError,
 		&i.BaseUrlFailures,
 		&i.NotificationFromName,
+		&i.PackageManageRole,
 	)
 	return i, err
 }
 
 const getGroupSettingsForUpdate = `-- name: GetGroupSettingsForUpdate :one
-SELECT group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name FROM group_settings
+SELECT group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name, package_manage_role FROM group_settings
 WHERE group_id = $1
 FOR UPDATE
 `
@@ -310,6 +312,7 @@ func (q *Queries) GetGroupSettingsForUpdate(ctx context.Context, groupID string)
 		&i.BaseUrlLastError,
 		&i.BaseUrlFailures,
 		&i.NotificationFromName,
+		&i.PackageManageRole,
 	)
 	return i, err
 }
@@ -369,7 +372,7 @@ UPDATE group_settings SET
     base_url_failures = 0,
     updated_at = now()
 WHERE group_id = $2
-RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name, package_manage_role
 `
 
 type SetGroupBaseURLParams struct {
@@ -417,6 +420,7 @@ func (q *Queries) SetGroupBaseURL(ctx context.Context, arg SetGroupBaseURLParams
 		&i.BaseUrlLastError,
 		&i.BaseUrlFailures,
 		&i.NotificationFromName,
+		&i.PackageManageRole,
 	)
 	return i, err
 }
@@ -540,7 +544,7 @@ ON CONFLICT (group_id) DO UPDATE SET
     smtp_key_encrypted = $8,
     smtp_key_masked = $9,
     updated_at = now()
-RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name, package_manage_role
 `
 
 type UpsertGroupSMTPConfigParams struct {
@@ -605,6 +609,7 @@ func (q *Queries) UpsertGroupSMTPConfig(ctx context.Context, arg UpsertGroupSMTP
 		&i.BaseUrlLastError,
 		&i.BaseUrlFailures,
 		&i.NotificationFromName,
+		&i.PackageManageRole,
 	)
 	return i, err
 }
@@ -615,14 +620,14 @@ INSERT INTO group_settings (
     default_approval_level, default_access_unknown, default_access_troop,
     default_access_role, image_upload_role, booking_role, article_edit_role,
     issue_resolve_role, manager_notes_role, personal_booking_role, default_language,
-    draft_archive_days, rejected_archive_days
+    draft_archive_days, rejected_archive_days, package_manage_role
 )
 VALUES (
     $1,
     $2, $3, $4,
     $5, $6, $7, $8,
     $9, $10, $11, $12,
-    $13, $14
+    $13, $14, $15
 )
 ON CONFLICT (group_id) DO UPDATE SET
     default_approval_level = $2,
@@ -638,8 +643,9 @@ ON CONFLICT (group_id) DO UPDATE SET
     default_language = $12,
     draft_archive_days = $13,
     rejected_archive_days = $14,
+    package_manage_role = $15,
     updated_at = now()
-RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name
+RETURNING group_id, notification_email_from, smtp_key_encrypted, default_approval_level, default_access_unknown, default_access_troop, default_access_role, image_upload_role, booking_role, article_edit_role, issue_resolve_role, manager_notes_role, created_at, updated_at, default_language, smtp_host, smtp_port, smtp_tls, smtp_user, notification_defaults, logo_file_id, enabled_channels, gchat_service_account_json_encrypted, gchat_admin_email, default_gruppkanal_channels, smtp_key_masked, personal_booking_role, logo_square_file_id, draft_archive_days, rejected_archive_days, base_url, base_url_verified_at, base_url_checked_at, base_url_last_error, base_url_failures, notification_from_name, package_manage_role
 `
 
 type UpsertGroupSettingsParams struct {
@@ -657,6 +663,7 @@ type UpsertGroupSettingsParams struct {
 	DefaultLanguage      string `json:"default_language"`
 	DraftArchiveDays     int32  `json:"draft_archive_days"`
 	RejectedArchiveDays  int32  `json:"rejected_archive_days"`
+	PackageManageRole    string `json:"package_manage_role"`
 }
 
 func (q *Queries) UpsertGroupSettings(ctx context.Context, arg UpsertGroupSettingsParams) (GroupSetting, error) {
@@ -675,6 +682,7 @@ func (q *Queries) UpsertGroupSettings(ctx context.Context, arg UpsertGroupSettin
 		arg.DefaultLanguage,
 		arg.DraftArchiveDays,
 		arg.RejectedArchiveDays,
+		arg.PackageManageRole,
 	)
 	var i GroupSetting
 	err := row.Scan(
@@ -714,6 +722,7 @@ func (q *Queries) UpsertGroupSettings(ctx context.Context, arg UpsertGroupSettin
 		&i.BaseUrlLastError,
 		&i.BaseUrlFailures,
 		&i.NotificationFromName,
+		&i.PackageManageRole,
 	)
 	return i, err
 }

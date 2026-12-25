@@ -144,6 +144,7 @@ func (h *MeHandler) Get(w http.ResponseWriter, r *http.Request) {
 			"issue_resolve":    perms.IssueResolve,
 			"manager_notes":    perms.ManagerNotes,
 			"personal_booking": perms.PersonalBooking,
+			"package_manage":   perms.PackageManage,
 		},
 	})
 }

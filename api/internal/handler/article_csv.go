@@ -597,6 +597,8 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var created, updated, skipped, unitsAdded int
+	// Package lines follow renames made by update rows once all rows are applied.
+	var lineMoves packageLineMoves
 	// failRow aborts the whole transaction with a row-level error key.
 	failRow := func(rowNumber int, key string) {
 		WriteJSON(w, http.StatusBadRequest, map[string]any{
@@ -714,7 +716,22 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		newScope := linkScopeKey(fields.CommercialName, article.CommonName)
+		if !quantityTracked {
+			lineMoves.add(linkScopeKey(article.CommercialName, article.CommonName), article.LocationID, newScope, article.LocationID)
+		}
 		if quantityTracked {
+			oldScopes, err := q.ListGroupProductTypeKeys(ctx, db.ListGroupProductTypeKeysParams{
+				GroupID: claims.GroupID, CommonName: fields.CommonName, LocationID: article.LocationID,
+			})
+			if err != nil {
+				slog.Error("failed to read imported article group", "error", err)
+				WriteError(w, http.StatusInternalServerError, "failed to import")
+				return
+			}
+			for _, oldScope := range oldScopes {
+				lineMoves.add(oldScope, article.LocationID, newScope, article.LocationID)
+			}
 			if _, err := q.UpdateArticleGroupImportFields(ctx, db.UpdateArticleGroupImportFieldsParams{
 				CommercialName: fields.CommercialName,
 				Description:    fields.Description,
@@ -766,6 +783,11 @@ func (h *ArticleHandler) ImportConfirm(w http.ResponseWriter, r *http.Request) {
 		updated++
 	}
 
+	if err := lineMoves.apply(ctx, q, claims.GroupID); err != nil {
+		slog.Error("failed to move package lines for import", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to import")
+		return
+	}
 	if err := tx.Commit(ctx); err != nil {
 		slog.Error("failed to commit import", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to import")
