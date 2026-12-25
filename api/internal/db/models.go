@@ -248,6 +248,8 @@ type Package struct {
 	Visibility  string             `json:"visibility"`
 	Archived    bool               `json:"archived"`
 	CreatedBy   pgtype.Text        `json:"created_by"`
+	ImageID     pgtype.UUID        `json:"image_id"`
+	Tags        []string           `json:"tags"`
 }
 
 type PackageItem struct {

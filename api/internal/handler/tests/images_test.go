@@ -21,9 +21,6 @@ import (
 )
 
 func TestImageUpload(t *testing.T) {
-	images.InitVips()
-	t.Cleanup(images.ShutdownVips)
-
 	env := testutil.SetupTestEnv(t)
 	imageDir := t.TempDir()
 

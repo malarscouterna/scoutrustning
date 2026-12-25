@@ -958,6 +958,8 @@ Managing (create, update, delete, catalog) requires `max_access` at least `group
   "description": "Allt för en hajk",
   "visibility": "book",
   "archived": false,
+  "tags": ["Hajk", "Sommar"],
+  "image": {"id": "uuid", "file_id": "uuid", "format": "landscape", "title": "", "attribution": ""},
   "created_by": "3000002",
   "created_at": "2026-12-25T10:00:00Z",
   "updated_at": "2026-12-25T10:00:00Z",
@@ -974,7 +976,7 @@ Managing (create, update, delete, catalog) requires `max_access` at least `group
   ]
 }
 ```
-`items` are ordered by `commercial_name`, then location name. `available_articles` is the number of non-archived articles (any condition, any booking state) in the line's group; `stale` is `true` when it is 0.
+`tags` is always an array (never null). `image` is the cover image or `null`; the image files are served from `/api/v1/images/{file_id}.webp`, `{file_id}_thumb.webp` and `{file_id}_square.webp`. `items` are ordered by `commercial_name`, then location name. `available_articles` is the number of non-archived articles (any condition, any booking state) in the line's group; `stale` is `true` when it is 0.
 
 ### `GET /api/v1/packages`
 List the packages visible to the caller. Every package carries its `items` (current stale flags included), loaded in one query. Query `include_archived=true` also returns archived packages, but only for callers who meet `package_manage_role` (ignored otherwise; non-managers never see archived packages).
@@ -1007,14 +1009,16 @@ Create a package with its lines.
   "items": [{"commercial_name": "Tält", "location_id": "uuid", "quantity": 3}]
 }
 ```
-`name` is required (trimmed, max 200 characters); `description` max 2000; `visibility` defaults to `book` and may not be above the caller's own access level; `items` is optional. Each line needs a non-empty `commercial_name`, a `location_id`, `quantity` from 1 to 999, no duplicate (`commercial_name`, `location_id`) pairs, at most 200 lines, and must match at least one non-archived article in the caller's group.
+`name` is required (trimmed, max 200 characters); `description` max 2000; `tags` is optional (see below); `visibility` defaults to `book` and may not be above the caller's own access level; `items` is optional. Each line needs a non-empty `commercial_name`, a `location_id`, `quantity` from 1 to 999, no duplicate (`commercial_name`, `location_id`) pairs, at most 200 lines, and must match at least one non-archived article in the caller's group.
 
 **Response** `201` (package object) | `400` | `403`
 
-Error keys: `name_required`, `name_too_long`, `description_too_long`, `invalid_visibility`, `too_many_items`, `commercial_name_required`, `invalid_location_id`, `invalid_quantity`, `duplicate_item`, `unknown_article_group` (with `params.commercial_name` and `params.location_id`), and `403 visibility_above_access`.
+**Tags.** Each tag is trimmed with inner whitespace collapsed; empty tags are dropped and case-insensitive duplicates removed (the first spelling is kept). Tags are stored as typed: other packages' spellings are not applied, so a package can freely change the casing of its tags. At most 10 tags after normalising (`too_many_tags`), each at most 40 characters, counted as characters not bytes (`tag_too_long`). There is no tags endpoint: derive suggestions from the package list.
+
+Error keys: `name_required`, `too_many_tags`, `tag_too_long`, `name_too_long`, `description_too_long`, `invalid_visibility`, `too_many_items`, `commercial_name_required`, `invalid_location_id`, `invalid_quantity`, `duplicate_item`, `unknown_article_group` (with `params.commercial_name` and `params.location_id`), and `403 visibility_above_access`.
 
 ### 🔒 `PUT /api/v1/packages/{id}`
-Replace the whole package. The body is the same as for create, with these differences: omitted `visibility` or `archived` keep the stored value, and omitted `items` keeps the lines (an empty array removes them all). Lines are replaced atomically in one transaction; a line that stays keeps its `id`. Only lines new to the package are checked against existing articles, so a package whose articles were archived since can still be saved. Archive and unarchive with `"archived": true|false`.
+Replace the whole package. The body is the same as for create, with these differences: omitted `visibility`, `archived` or `tags` keep the stored value (`"tags": []` clears them), and omitted `items` keeps the lines (an empty array removes them all). Lines are replaced atomically in one transaction; a line that stays keeps its `id`. Only lines new to the package are checked against existing articles, so a package whose articles were archived since can still be saved. Archive and unarchive with `"archived": true|false`.
 
 **Body**
 ```json
@@ -1023,8 +1027,25 @@ Replace the whole package. The body is the same as for create, with these differ
 
 **Response** `200` (package object) | `400` | `403` (below `package_manage_role`, or `visibility_above_access`) | `404`
 
+### 🔒 `POST /api/v1/packages/{id}/image`
+Set or replace the package's cover image from a multipart upload. Same form fields (`file`, `title`, `description`, `format`, `shared`, `attribution`; `commercial_name` and `location_id` are not used), size limit, processing and error keys as `POST /images/product` (`file_too_large`, `file_required`, `read_failed`, `invalid_file_type`, `invalid_format`, `image_processing_failed`, `save_failed`, `db_insert_failed`). The previous cover's row is removed, and its files too unless another `product_images` row uses them. `image_upload_role` does not apply: `package_manage_role` is required instead, and the package must be visible to the caller.
+
+**Response** `200` (package object) | `400` | `403` | `404`
+
+### 🔒 `POST /api/v1/packages/{id}/image/from-shared`
+Set the cover from an existing image: one of the caller's group's own images or one with `shared = true`. The package gets its own `product_images` row on the same `file_id`, so deleting the source image (or the package) does not affect the other. Same access rules as above.
+
+**Body** `{"source_image_id": "uuid", "title": "", "description": ""}`
+
+**Response** `200` (package object) | `400` | `403` (`forbidden`, or `image_not_shared`) | `404` (`package not found`, or `source_image_not_found`)
+
+### 🔒 `DELETE /api/v1/packages/{id}/image`
+Remove the cover. Files are deleted only when no other row references them (and only after the database change is committed). Also `204` when there is no cover.
+
+**Response** `204` | `403` | `404`
+
 ### 🔒 `DELETE /api/v1/packages/{id}`
-Permanently delete a package and its lines. Only archived packages can be deleted.
+Permanently delete a package, its lines and its cover (row and, when unreferenced, files). Only archived packages can be deleted.
 
 **Response** `204` | `403` | `404` | `409` `package_not_archived`
 
@@ -1108,7 +1129,7 @@ Add a shared image to an article group. Creates a new `product_images` row refer
 **Response** `200` - same as upload
 
 ### `GET /api/v1/images/product`
-List product images for an article group.
+List product images for an article group. Rows that are a package cover are left out, so an article image that was also set as a package cover is listed with the article's own row (its own id, title and metadata).
 
 **Query parameters**: `commercial_name`, `location_id`
 
@@ -1138,7 +1159,7 @@ Reorder images for an article group. Manager only.
 **Body** (JSON): `{"commercial_name": "...", "location_id": "...", "image_ids": ["uuid", ...]}`
 
 ### 🔒 `DELETE /api/v1/images/product/{imageId}`
-Delete a product image. Removes from article `image_ids`, deletes `product_images` row. Files deleted only if no other rows reference the same `file_id`. Uploader or equipment manager can delete.
+Delete a product image. Removes from article `image_ids`, deletes `product_images` row. Files deleted only if no other rows reference the same `file_id`. Uploader or equipment manager can delete. The id of a package cover row is refused with `404 image_not_found` (covers are removed through `DELETE /packages/{id}/image`).
 
 **Query parameters**: `commercial_name`, `location_id`
 
@@ -1150,13 +1171,16 @@ Browse shared images across all groups plus own group's images. Attribution reso
 **Query parameters**: `search` (optional, filters on title/description)
 
 ### `GET /api/v1/images/my`
-List images uploaded by the current user, with usage counts (`own_group_count`, `other_group_count`).
+List images uploaded by the current user, with usage counts (`own_group_count`, `other_group_count`). Package covers made from an image of the same group are not counted as separate places (the cover survives deleting the image), except the listed row itself; in other groups a cover counts only when that group has no other row on the file.
 
 ### `GET /api/v1/images/my/{imageId}/articles`
 List article groups using a specific image (deduplicated by commercial_name + location).
 
+### `GET /api/v1/images/my/{imageId}/packages`
+List the packages in the caller's group whose cover is this image, so the UI can warn before a delete. Same rule as `DELETE /images/my/{imageId}`: only the uploader or a manager (`403 can_only_delete_own_images`; `404 image_not_found` for an unknown image). Response `200`: `[{"id": "uuid", "name": "Spårarhajk"}]`. A package the caller may not see (visibility above their access level, or archived while they lack `package_manage_role`) is returned as `{"id": null, "name": null}`, so the UI can say that a hidden package uses the image without naming it. The articles list above keeps its shape.
+
 ### `DELETE /api/v1/images/my/{imageId}`
-Delete own image. Removes from all articles' `image_ids` in the group, deletes row, deletes files if no other references.
+Delete own image. Removes from all articles' `image_ids` in the group, clears the cover of any package using it, deletes row, deletes files if no other references. Package covers uploaded through `POST /packages/{id}/image` appear in `GET /images/my` like any other upload (and in `GET /images/shared` for their own group, or for everyone when uploaded with `shared=true`).
 
 ### `POST /api/v1/images/issue`
 Upload an issue report image. Any authenticated user. No crop. Returns UUID for inclusion in issue report metadata.
