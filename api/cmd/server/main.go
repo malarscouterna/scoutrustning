@@ -189,7 +189,7 @@ func main() {
 		schedulerGChatNotifier = notifications.NoopNotifier{}
 	}
 	baseURL := getenv("APP_BASE_URL", "http://localhost:5173")
-	notifications.StartScheduler(queries, schedulerNotifier, baseURL)
+	notifications.StartScheduler(queries, schedulerNotifier, schedulerGChatNotifier, baseURL)
 
 	addr := getenv("ADDR", ":8080")
 	srv := &http.Server{Addr: addr, Handler: r}

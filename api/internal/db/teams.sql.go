@@ -108,19 +108,6 @@ func (q *Queries) DeleteTeam(ctx context.Context, arg DeleteTeamParams) error {
 	return err
 }
 
-const getManagerTeam = `-- name: GetManagerTeam :one
-SELECT id FROM teams
-WHERE group_id = $1 AND access_level = 'manager'
-LIMIT 1
-`
-
-func (q *Queries) GetManagerTeam(ctx context.Context, groupID string) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, getManagerTeam, groupID)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const getTeam = `-- name: GetTeam :one
 SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels FROM teams
 WHERE id = $1 AND group_id = $2
@@ -226,6 +213,32 @@ func (q *Queries) IsTeamMember(ctx context.Context, arg IsTeamMemberParams) (boo
 	var is_member bool
 	err := row.Scan(&is_member)
 	return is_member, err
+}
+
+const listManagerTeams = `-- name: ListManagerTeams :many
+SELECT id FROM teams
+WHERE group_id = $1 AND access_level = 'manager'
+ORDER BY name
+`
+
+func (q *Queries) ListManagerTeams(ctx context.Context, groupID string) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listManagerTeams, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listManagerTeamsWithMembers = `-- name: ListManagerTeamsWithMembers :many

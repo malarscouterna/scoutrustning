@@ -245,15 +245,9 @@ When a user wants to consolidate two active pickups into one, there is no merge 
 
 `go test ./internal/handler/tests/` has intermittently failed with "Container terminated" when another Docker build (for example `docker compose ... --build` during a web build) runs at the same time. A rerun alone passes. It looks like testcontainers/ryuk contention rather than a test or product failure. Consider serialising container builds in CI or giving testcontainers a dedicated network/ryuk configuration.
 
-## Flaky notification policy tests
-
-`TestPersonalEmailPolicy_BroadcastEmailConfigured` and `TestPersonalEmailPolicy_GchatSpaceConfigured` fail intermittently on repeated full-suite runs, including on a clean `HEAD` without local changes (observed 2026-12-02). The final run is green, so it looks like timing/ordering in the shared test environment rather than a product bug. Investigate and stabilise.
-
 ## Notifications - blocking gaps (feat/notifications branch)
 
 These must be resolved before the `feat/notifications` branch can merge.
-
-**GChat broadcast for issue events** - Partially fixed (IssueHandler gained `GChatNotifier`; `SendIssueCreated/Resolved/Commented` call `sendBroadcastGChat`). Full resolution tracked in Phase 3.7: `issue_resolved` and `issue_commented` need Gruppkanal system defaults, `sendBroadcastEmail` for all issue events, and teamID plumbing for personal email policy. See `docs/implementation/notifications-phase35.md` Phase 3.7.
 
 **Integration tests for team notification settings** - `GET /teams/{id}/notification-settings` and `PUT /teams/{id}/notification-settings` (team email, prefs, gruppkanal_channels) have zero test coverage. No external dependencies - same pattern as `notification_prefs_test.go`. Should cover: team member can read/write, non-member is rejected, gruppkanal_channels NULL/empty/explicit values resolve correctly.
 
@@ -262,6 +256,16 @@ These must be resolved before the `feat/notifications` branch can merge.
 **Integration test for PUT /teams/{id}/name** - trivial, no external dependencies.
 
 ## Notifications - deferred items
+
+**`booking_any_created` is never sent** - It can be configured in the settings UI but nothing triggers it. Implement it or remove it.
+
+**No settings rows for `booking_archive_warning` and `booking_item_blocked`** - Both are sent but cannot be turned off in the UI.
+
+**Long repeated messages** - Chat lists every unit on its own line on each booking event and repeats the full history on each issue comment.
+
+**Silent actions** - Pickup, return, auto-archive, automatic item swaps, deleting a reopened draft and `PUT /issues/{id}/assignees` (bulk assignment) send nothing.
+
+**Unreachable approval re-check** - `BookingHandler.Update` reopens a booking to draft before re-evaluating approval on a team change, so that block never runs. Remove it.
 
 **GChat card richness (Cards v2)** - `GChatNotifier.Send` currently posts plain text. Upgrade to `cardsV2` with a colour-coded header band (matching email event colours), key-value field widgets (dates, team, status, item count), and a CTA button row. All data is available from `BookingEmailData` / `IssueEmailData`. Phase 3.7 already adds the two-message thread structure (opener + detail) - card formatting is a pure visual upgrade on top of that and can be dropped in without structural changes.
 

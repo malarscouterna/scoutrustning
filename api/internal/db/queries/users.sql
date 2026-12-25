@@ -84,12 +84,12 @@ WITH updated AS (
 SELECT count(*) AS reset_count FROM updated;
 
 -- name: GetTeamMembersWithEmails :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email FROM users
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
 WHERE group_id = @group_id AND @team_id::uuid = ANY(team_ids)
 ORDER BY name;
 
 -- name: GetGroupManagers :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email FROM users
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
 WHERE group_id = @group_id AND max_access_level = 'manager'
 ORDER BY name;
 

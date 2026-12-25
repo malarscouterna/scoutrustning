@@ -27,11 +27,12 @@ LIMIT 1;
 SELECT enabled_channels FROM group_settings WHERE group_id = @group_id;
 
 -- name: GetBroadcastThreadMessageID :one
--- Returns the stored Message-ID for the first broadcast to a given thread+channel.
+-- Returns the stored Message-ID for the first broadcast a team got in a thread.
 SELECT message_id FROM notification_log
-WHERE thread_key = @thread_key
+WHERE group_id = @group_id
+  AND thread_key = @thread_key
   AND channel = @channel
-  AND user_id LIKE 'broadcast:%'
+  AND user_id = @user_id
   AND message_id IS NOT NULL
 ORDER BY created_at ASC
 LIMIT 1;

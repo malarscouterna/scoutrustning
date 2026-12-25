@@ -93,6 +93,10 @@ func (p NotificationPrefs) Policy(event EventKey) (PersonalEmailPolicy, bool) {
 	return "", false
 }
 
+// personalOnly events concern one named person: team and group personal-email
+// policies do not apply to them, only the person's own choice.
+var personalOnly = map[EventKey]bool{EventBookingRejected: true, EventIssueAssignedToMe: true}
+
 // BroadcastSystemDefaults returns the hardcoded system default for Gruppkanal delivery.
 // Most team/role events default to on. Personal events have no Gruppkanal.
 func BroadcastSystemDefaults() NotificationPrefs {
@@ -111,8 +115,9 @@ func BroadcastSystemDefaults() NotificationPrefs {
 		EventIssueCreated:               {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
 		EventIssueResolved:              {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
 		EventIssueCommented:             {Gruppkanal: on, PersonalEmailPolicy: PolicyIfNoBroadcast},
+		// The team hears about a rejection; the creator is always mailed.
+		EventBookingRejected: {Gruppkanal: on, PersonalEmailPolicy: PolicyAlways},
 		// Personal events — no Gruppkanal, always-on by default.
-		EventBookingRejected:   {PersonalEmailPolicy: PolicyAlways},
 		EventIssueAssignedToMe: {PersonalEmailPolicy: PolicyAlways},
 	}
 }
@@ -337,31 +342,19 @@ func resolvePersonalEmailPolicy(ctx context.Context, q *db.Queries, ds dispatchS
 	if up, ok := userPrefs.Policy(event); ok {
 		return up
 	}
-	if tp, ok := ds.team.Prefs.Policy(event); ok {
-		return tp
-	}
-	if gp, ok := ds.groupPrefs.Policy(event); ok {
-		return gp
+	if !personalOnly[event] {
+		if tp, ok := ds.team.Prefs.Policy(event); ok {
+			return tp
+		}
+		if gp, ok := ds.groupPrefs.Policy(event); ok {
+			return gp
+		}
 	}
 	sys := BroadcastSystemDefaults()
 	if ev, ok := sys[event]; ok && ev.PersonalEmailPolicy != "" {
 		return ev.PersonalEmailPolicy
 	}
 	return PolicyAlways
-}
-
-// HasConfiguredBroadcast reports whether any channel in the effective Gruppkanal list
-// has a real delivery endpoint configured on the team.
-func HasConfiguredBroadcast(effective []string, ts TeamNotifSettings) bool {
-	for _, ch := range effective {
-		if ch == "email" && ts.HasNotificationEmail {
-			return true
-		}
-		if ch == "gchat" && ts.HasGchatSpace {
-			return true
-		}
-	}
-	return false
 }
 
 // mustParseUUID parses a UUID string; returns zero UUID on error.

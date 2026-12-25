@@ -95,10 +95,10 @@ AND status NOT IN ('returned', 'cancelled');
 SELECT count(*) FROM teams
 WHERE group_id = @group_id AND access_level = 'manager';
 
--- name: GetManagerTeam :one
+-- name: ListManagerTeams :many
 SELECT id FROM teams
 WHERE group_id = @group_id AND access_level = 'manager'
-LIMIT 1;
+ORDER BY name;
 
 -- name: ListTeamsByNames :many
 SELECT * FROM teams
