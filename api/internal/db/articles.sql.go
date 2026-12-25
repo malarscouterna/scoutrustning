@@ -396,7 +396,10 @@ WHERE a.group_id = $1
         WHERE b.group_id = $1
             AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
             AND b.start_date <= $6
-            AND b.end_date >= $7
+            AND (b.end_date >= $7
+                OR (b.status = 'picked_up'
+                    AND bi.pickup_status IN ('picked_up', 'swapped')
+                    AND GREATEST(CURRENT_DATE, bi.expected_return_date) >= $7))
             AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
             AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
     )
@@ -420,6 +423,11 @@ type FindReplacementArticleParams struct {
 // ['ok'] for the delayed-return-swap opportunistic-upgrade case), not in the
 // given exclude list, and not held by any overlapping reserving booking
 // (draft, submitted, rejected, confirmed, approved, picked_up).
+//
+// A picked-up unit that hasn't come back is held until it is returned, so its
+// booking counts as ending no earlier than today (or the expected return date).
+// Going by end_date alone would offer an overdue unit as a replacement, and the
+// swap job would then bounce a waiting booking between the missing units.
 //
 // FOR UPDATE SKIP LOCKED so concurrent callers (the nightly job and a
 // manager's request-time swap) racing on the same candidate pool never pick
