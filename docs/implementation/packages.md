@@ -2,9 +2,13 @@
 
 ## Status
 
-First version: backend implemented (migration `00032`, `/api/v1/packages`,
-`POST /bookings/{id}/apply-package`); frontend not yet. The rest of this
-document is the full design.
+Note: the UI calls packages "kit" (all user-visible text in `sv.json`/`en.json`); API, database, keys and code keep the name `package`.
+
+First version: backend (migration `00032`, `/api/v1/packages`,
+`POST /bookings/{id}/apply-package`) and frontend (`PackagesTab`,
+`PackagePicker`, `PackageApplyResult`, shared `CatalogSearchList`) implemented.
+"Lägg till ett kit" (called "Fyll från paket" in the design below) is on the booking edit page (`BookPage`) and in pickup mode on the booking detail page.
+The rest of this document is the full design.
 
 **Included**
 - `packages` (name, description, `visibility`, `archived`, `created_by`) and
@@ -37,9 +41,13 @@ document is the full design.
 - `created_by` is nullable.
 - Lines follow product type renames and location moves, including bulk location moves and CSV import renames (see SPEC.md); tags keep the spelling typed, with no reuse of other packages' casing; on a `picked_up` booking, articles needing approval are not added (`requires_approval`).
 
+**Article page** (done in part): the page lists the visible, non-archived packages that contain the product at the article's location (`listPackages()` in `+page.server.ts`, matched on `productName()` plus `location_id`); a click opens the read-only `PackageViewDialog`. Users who meet `package_manage` get "Add to kit" (`AddToPackageSheet`): a searchable multi-select with a quantity per package; the line is the product at its location, not the single copy. Each package is re-read with `GET /packages/{id}` right before its `PUT` (which replaces every line) so nobody's change is overwritten, saved one by one, with per-package success or failure and retry for the failed ones only. Hidden for archived articles. Not done: creating a new package inline, the browse "compact indicator", per-line editing from the article page.
+
+**Read-only view and browse filter**: `PackageDetail` (cover, name, tags, description, visibility, lines with stale warning) is shared by `PackagePicker`, the settings tab (click a card or row; Edit and Close) and the article page, wrapped in `PackageViewDialog`. The `/browse` filter is the generic `MultiSelectCombobox` (ARIA combobox + multiselectable listbox; choices apply to the URL once when the list closes, because every URL change reloads the page data).
+
 **Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories, colours,
 change history (`package_events`), save-as-package from a booking, compare,
-article page integration, browse integration.
+creating a package from the article page, a package indicator in browse rows.
 
 ## Purpose
 

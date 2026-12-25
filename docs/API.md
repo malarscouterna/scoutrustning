@@ -940,7 +940,7 @@ Delete a team. Blocked if the team has active bookings (409).
 
 ## Equipment packages
 
-Preconfigured sets of equipment a leader can add to a booking. A package is a group-wide template of lines; each line is a product type + location + quantity. See [`docs/implementation/packages.md`](implementation/packages.md).
+Preconfigured sets of equipment a leader can add to a booking. The UI calls packages "kit" (Swedish and English "kits"); the API, database and code keep the name `package`. A package is a group-wide template of lines; each line is a product type + location + quantity. See [`docs/implementation/packages.md`](implementation/packages.md).
 
 A line's `commercial_name` is the product type name used by availability grouping: the article's `commercial_name`, or its `common_name` when it has none. Lines survive individual articles being archived, lost or renumbered.
 

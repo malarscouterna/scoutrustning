@@ -18,6 +18,7 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Bläddra utrustning](#bläddra-utrustning)
   - [Bilder](#bilder)
   - [Boka utrustning](#boka-utrustning)
+  - [Lägg till ett kit](#lägg-till-ett-kit)
   - [Dela en bokning](#dela-en-bokning)
   - [Profilkort för personer](#profilkort-för-personer)
   - [Hur tilldelning fungerar](#hur-tilldelning-fungerar)
@@ -31,6 +32,7 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
 - [Del 2: För utrustningsansvariga](#del-2-för-utrustningsansvariga)
   - [Godkänna bokningar](#godkänna-bokningar)
   - [Hantera ärenden](#hantera-ärenden)
+  - [Hantera kit](#hantera-kit)
   - [Artikelstatus](#artikelstatus)
   - [Hantera bilder](#hantera-bilder)
   - [Trasiga länkar](#trasiga-länkar)
@@ -67,7 +69,7 @@ Under **Utrustning** ser du allt som finns att boka. Artiklarna är grupperade e
 
 Varje grupp visar hur många som finns tillgängliga för valt inventeringsdatum, till exempel **3/5 st**. Klicka på en grupp för att se de enskilda artiklarna, var de står, och vilken status de har.
 
-Du kan filtrera på kategori, förråd, status och godkännandenivå, samt söka i fritext. Under **Tillgänglighet** visas inventeringsläget för valt datum, med **Idag** som förval. Välj ett annat datum för att se vad som är ledigt då, och kryssa i **Visa endast tillgängliga** för att dölja sådant som inte går att boka. Utrustningsansvariga som vill se arkiverade artiklar kryssar i **Visa arkiverade** bland filtren, och byter till vyn **Hanteringsläge** (bredvid **Lista** och **Rutnät**) för att skapa artiklar och ändra flera åt gången.
+Du kan filtrera på kategori, förråd, kit, status och godkännandenivå, samt söka i fritext. Filtret **Kit** visas när det finns kit du får se. Det är ett sökbart fält: klicka i det, skriv för att söka på kitets namn eller taggar och bocka för ett eller flera kit i listan. Välj **Klar** eller klicka utanför för att använda valet - sidan uppdateras först då, så du kan bocka för flera i lugn och ro. Valda kit visas som små knappar i fältet och tas bort med **×**, och **Rensa val** tar bort alla. Du ser bara utrustning som ingår i något av de valda kiten, till exempel för att visa vad som finns i tre hajkkit. Alla artiklar av en utrustningstyp på platsen som kitet pekar ut visas, inte bara det antal kitet föreslår. Kitfiltret kombineras med övriga filter och fungerar också när du bokar. Fältet går att styra med tangentbordet: piltangenter flyttar i listan, Enter bockar för, Esc stänger. Under **Tillgänglighet** visas inventeringsläget för valt datum, med **Idag** som förval. Välj ett annat datum för att se vad som är ledigt då, och kryssa i **Visa endast tillgängliga** för att dölja sådant som inte går att boka. Utrustningsansvariga som vill se arkiverade artiklar kryssar i **Visa arkiverade** bland filtren, och byter till vyn **Hanteringsläge** (bredvid **Lista** och **Rutnät**) för att skapa artiklar och ändra flera åt gången.
 
 Du kan välja listvy eller rutnät med bilder, gruppera efter kategori eller förråd, och sortera efter namn, kategori, plats eller godkännandenivå. Rutnätet visar fyrkantiga bildkort med namn, en godkännandeprick och antal tillgängliga. Kategori och förråd visas under bilden när det inte redan framgår av grupperingen, och all information finns när du öppnar kortet. Använd förstoringsknappen på bilden för att se bilden i fullskärm. I rutnätsvyn öppnas detaljerna i en fullbreddspanel direkt under den rad du klickade på. Längst ner kan du skriva ut eller exportera den filtrerade listan.
 
@@ -89,7 +91,7 @@ Många artiklar har bilder som visar hur de ser ut. Bilderna visas när du expan
 
 Du kan också välja att **dela bilden** med andra kårer. Då anger du vem som tagit bilden (förnamn, fullständigt namn, eller egen text). Delade bilder visas bakom scoutinloggning.
 
-På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Där kan du redigera titel, beskrivning och delningsinställningar, samt se vilka artiklar bilden är kopplad till.
+På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Där kan du redigera titel, beskrivning och delningsinställningar, samt se vilka artiklar och kit bilden är kopplad till. När du tar bort en bild nämns de kit som förlorar sin omslagsbild i bekräftelsen. Används bilden av ett kit du inte kan se får du veta det också.
 
 ### Boka utrustning
 
@@ -141,6 +143,25 @@ En personlig bokning gäller dig som person i stället för en avdelning eller r
 - Personliga bokningar kräver alltid godkännande från utrustningsansvarig, oavsett vilka artiklar de innehåller.
 - Vem som får skapa personliga bokningar styrs av kårinställningen **Skapa personlig bokning** (standard: alla som får boka).
 - I bokningslistan visas personliga bokningar med märket **Personlig** och skaparens namn, så utrustningsansvariga kan se vems bokning det är.
+
+### Lägg till ett kit
+
+Ett kit är en färdig uppsättning utrustning, till exempel allt som behövs för en hajk. Knappen **Lägg till ett kit** finns på redigeringssidan för din bokning (bredvid **Lägg till utrustning**) och på bokningssidan när du hämtar ut utrustning (bredvid **+ Lägg till utrustning**).
+
+1. Klicka **Lägg till ett kit**. Kiten visas som rutnät med omslagsbilder (eller som lista - byt med **Lista**/**Rutnät**, valet sparas). Sök på namn, beskrivning eller tagg, eller klicka på en eller flera taggar för att filtrera - då visas kit som har alla valda taggar. **Rensa filter** återställer.
+2. Klicka på ett kit för att se bild, beskrivning och exakt vad det innehåller. **← Tillbaka** tar dig till listan igen med dina sökord, taggval och scrollposition kvar.
+3. Klicka **Lägg till i bokningen**. Utrustningen läggs till utöver det som redan finns i bokningen.
+4. Överst på sidan visas en sammanfattning av vad som lades till. Den ligger kvar tills du stänger den.
+
+**Bra att veta:**
+
+- Kitet läggs till för bokningens sparade datum. Har du ändrat datum på redigeringssidan måste du spara dem först - tills dess är knappen avstängd.
+- Om bokningen redan var inskickad eller godkänd öppnas den som utkast när något läggs till, precis som vid andra ändringar, och måste skickas in igen.
+- Antalen i ett kit är förslag. Du kan ta bort eller lägga till artiklar i bokningen efteråt som vanligt.
+- Är utrustningen upptagen under bokningens datum, eller finns den inte kvar, läggs så många som möjligt till. Sammanfattningen visar varje rad som inte kunde läggas till fullt ut och varför.
+- När du bygger en bokning läggs artiklar som kräver godkännande till som vanligt och märks i listan, precis som när du lägger till dem en och en. Vid utlämning läggs de inte till - de raderna visas i sammanfattningen med orsaken att de kräver godkännande.
+- Du ser bara kit som är synliga för din åtkomstnivå. Ser du inga kit har ingen skapat något som du får använda än.
+- På en artikels sida visas under **Ingår i kit** vilka kit utrustningstypen ingår i, med antal. Klicka på ett kit för att se vad det innehåller.
 
 ### Dela en bokning
 
@@ -314,6 +335,22 @@ Tryck **Kompakt vy** för att visa en kompakt lista anpassad för papper. Där s
 - Filerna får automatiskt ett namn med kår, plats och datum.
 - **Standardvy** tar dig tillbaka till den vanliga ärendelistan.
 - Navigation, filter och knappar tas bort automatiskt i utskriften.
+
+### Hantera kit
+
+*(Kräver behörigheten att hantera kit - som standard betrodd eller högre)*
+
+Under **Profil → Kit** skapar och underhåller du kiten som ledare kan fylla en bokning från. Klicka på ett kit i listan för att se det skrivskyddat (bild, taggar, beskrivning, synlighet och innehåll, även för arkiverade kit). Därifrån når du **Redigera**; knapparna på kortet (redigera, arkivera, återställ, ta bort) fungerar som vanligt.
+
+- **Nytt kit** - ange namn, beskrivning och vem kitet ska vara synligt för (den nivån och högre). Du kan inte göra ett kit synligt för en högre nivå än din egen.
+- **Innehåll** - lägg till utrustning med **+ Lägg till utrustning**. En rad är en produkttyp på en plats, med ett föreslaget antal. Antalet får vara högre än antalet artiklar som finns, men då visas en varning eftersom en bokning inte kan få hela antalet.
+- **Rader som saknar artiklar** - om alla artiklar för en rad har arkiverats grånas raden och varnas för. Den hoppas över när kitet används. Ta bort raden eller byt ut den.
+- **Taggar** - skriv en tagg och tryck Enter eller komma. Använd taggar för åldersgrupp eller aktivitet, till exempel Spårare, Upptäckare, Vandring eller Vinter. Taggar som redan används i kåren föreslås, och ett kit kan ha högst 10 taggar.
+- **Omslagsbild** - ladda upp en bild eller välj en delad bild. En bild kräver ett sparat kit: när du sparar ett nytt kit blir du kvar i redigeringen så att du kan lägga till bilden direkt. Bilden sparas separat - misslyckas den är kitet ändå sparat. Du behöver behörigheten att hantera kit, inte bilduppladdningsbehörigheten.
+- **Arkivera och återställ** - ett arkiverat kit syns inte för ledare. Visa dem med **Visa arkiverade kit**. Ett arkiverat kit kan återställas eller tas bort permanent.
+- **Lägg till från en artikel** - på en artikels sida finns **Lägg till i kit**. Välj ett eller flera kit (sök på namn eller tagg) och antal, och spara. Raden gäller utrustningstypen på artikelns plats, inte bara just den artikeln. Kit som redan har raden visas med sitt antal och kan inte väljas igen. Varje kit sparas för sig: om något misslyckas ser du vilket och kan försöka igen bara för det. Knappen finns inte för arkiverade artiklar.
+
+Utrustningsansvariga väljer vilken åtkomstnivå som får hantera kit under **Profil → Kårinställningar → Behörigheter → Hantera kit**.
 
 ### Artikelstatus
 
@@ -510,6 +547,5 @@ När Google Chat är anslutet kan du under **Avdelningskopplingar** länka varje
 
 Funktioner som planeras men inte är byggda ännu:
 
-- Paket: färdiga utrustningsset för vanliga scenarier (t.ex. "hajk för 8 utmanare")
 - Inventariehantering i appen: bulk-åtgärder på utrustningssidan (statusbyte, flytt mellan platser, arkivering) och redigering av enskilda exemplar i antalsspårade grupper
 - Statistik och rapporter (utlåningshistorik per artikel, person, förråd)
