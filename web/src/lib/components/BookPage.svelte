@@ -4,16 +4,20 @@
 		type Booking,
 		type BookingCallerAccess,
 		type BookingItem,
+		type ApplyPackageResult,
+		type EquipmentPackage,
 		type Team,
 		ApiError
 	} from '#lib/api/client.ts';
 	import { isManager as isManagerUser, canBookPersonal } from '#lib/user.ts';
-	import { articleRemovalPriority } from '#lib/articles.ts';
+	import { articleRemovalPriority, productName } from '#lib/articles.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import BookingItemsList from '#lib/components/BookingItemsList.svelte';
 	import BookingCommentThread from '#lib/components/BookingCommentThread.svelte';
+	import PackagePicker from '#lib/components/PackagePicker.svelte';
+	import PackageApplyResult from '#lib/components/PackageApplyResult.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
@@ -124,6 +128,15 @@
 	let submitted = $state(false);
 	let reopenedFrom = $state<string | null>(null);
 
+	// The dates the server holds. Applying a package checks availability against
+	// these, so the button waits until the dates on screen have been saved.
+	let savedStartDate = $state(untrack(() => data.existing?.booking.start_date ?? ''));
+	let savedEndDate = $state(untrack(() => data.existing?.booking.end_date ?? ''));
+	let datesSaved = $derived(startDate === savedStartDate && endDate === savedEndDate);
+	let showPackagePicker = $state(false);
+	// Outcome of the last "fill from package"; stays visible until dismissed.
+	let packageOutcome = $state<{ result: ApplyPackageResult; packageName: string } | null>(null);
+
 	// Conflict detection
 	let conflictingIds = $state<Set<string>>(new Set());
 	let hasConflicts = $derived(conflictingIds.size > 0);
@@ -218,19 +231,24 @@
 		saving = true;
 		error = '';
 		conflictingIds = new Set();
+		// Capture what is sent: the inputs stay editable while the request runs.
+		const sentStart = startDate;
+		const sentEnd = endDate;
 		try {
 			await api.updateBooking(bookingId, {
-				start_date: startDate,
-				end_date: endDate,
+				start_date: sentStart,
+				end_date: sentEnd,
 				title,
 				used_by_team_id: selectedUnit || ''
 			});
+			savedStartDate = sentStart;
+			savedEndDate = sentEnd;
 			// Check for conflicts after date change. exclude_own_items must be
 			// false here: we're revalidating the booking's own current items
 			// against the (possibly unchanged) date range, not offering new
 			// items to add - the default (true) would flag every held item
 			// as unavailable since it excludes them from the result set.
-			const available = await api.listAvailableArticles(startDate, endDate, { exclude_booking_id: bookingId, exclude_own_items: false });
+			const available = await api.listAvailableArticles(sentStart, sentEnd, { exclude_booking_id: bookingId, exclude_own_items: false });
 
 			const availableIds = new Set(available.map((a) => a.id));
 			const conflicts = new Set(cartItems.filter((item) => !availableIds.has(item.article_id)).map((item) => item.article_id));
@@ -259,6 +277,25 @@
 		}
 	}
 
+	async function handlePackageApplied(result: ApplyPackageResult, pkg: EquipmentPackage) {
+		showPackagePicker = false;
+		error = '';
+		try {
+			const detail = await api.getBooking(bookingId!);
+			cartItems = detail.items;
+			cart.refresh(); // Notify FloatingCart to reload
+			// Only a pre-checkout booking is reopened, and only when something was
+			// added. Trust the stored status: a picked_up booking stays picked_up.
+			const status = data.existing?.booking.status;
+			if (status && status !== 'draft' && detail.booking.status === 'draft' && !reopenedFrom) {
+				reopenedFrom = status;
+			}
+		} catch (e) {
+			error = translateError(e);
+		}
+		packageOutcome = { result, packageName: pkg.name };
+	}
+
 	async function removeFromCart(itemId: string) {
 		if (!bookingId) return;
 		error = '';
@@ -280,7 +317,7 @@
 
 	async function removeOneFromCart(commercialName: string, locationName: string) {
 		if (!bookingId) return;
-		const matching = cartItems.filter((i) => i.commercial_name === commercialName && i.location_name === locationName);
+		const matching = cartItems.filter((i) => productName(i) === commercialName && i.location_name === locationName);
 		if (matching.length === 0) return;
 		// Sort by status to remove low-priority items first
 		matching.sort(
@@ -419,6 +456,16 @@
 			<div class="bg-red-50 border border-red-200 rounded p-3 mb-4 text-red-800 text-sm">{error}</div>
 		{/if}
 
+		{#if packageOutcome}
+			<div class="mb-4">
+				<PackageApplyResult
+					result={packageOutcome.result}
+					packageName={packageOutcome.packageName}
+					reopened={false}
+					onDismiss={() => packageOutcome = null}
+				/>
+			</div>
+		{/if}
 		{#if reopenedFrom}
 			<div class="bg-blue-50 border border-blue-200 rounded p-3 mb-4 text-blue-900 text-sm">
 				{m.page_book_reopened_banner()}
@@ -517,6 +564,13 @@
 			<!-- svelte-ignore a11y_click_events_have_key_events --><!-- svelte-ignore a11y_no_static_element_interactions -->
 			<scout-button
 				type="button"
+				variant="outlined"
+				onclick={() => showPackagePicker = true}
+				disabled={!datesSaved || saving ? true : undefined}
+			>{m.package_btn_fill()}</scout-button>
+			<!-- svelte-ignore a11y_click_events_have_key_events --><!-- svelte-ignore a11y_no_static_element_interactions -->
+			<scout-button
+				type="button"
 				variant="primary"
 				onclick={submitBooking}
 				disabled={cartItems.length === 0 || !startDate || !endDate || hasConflicts || submitting ? true : undefined}
@@ -524,6 +578,17 @@
 				{submitting ? '...' : m.page_booking_btn_submit()}
 			</scout-button>
 		</div>
+		{#if !datesSaved}
+			<p class="text-xs text-neutral-500 mt-2">{m.package_unsaved_dates_hint()}</p>
+		{/if}
+
+		{#if showPackagePicker && bookingId}
+			<PackagePicker
+				{bookingId}
+				onApplied={handlePackageApplied}
+				onClose={() => showPackagePicker = false}
+			/>
+		{/if}
 
 		<!-- Cancel - separated so it's not accidentally tapped -->
 		{#if cancellable}
