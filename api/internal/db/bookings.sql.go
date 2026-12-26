@@ -348,6 +348,43 @@ func (q *Queries) CleanupStaleDrafts(ctx context.Context, arg CleanupStaleDrafts
 	return err
 }
 
+const collectAllBookingItems = `-- name: CollectAllBookingItems :many
+UPDATE booking_items bi SET pickup_status = 'picked_up'
+FROM articles a
+WHERE a.id = bi.article_id AND a.group_id = bi.group_id
+    AND bi.booking_id = $1 AND bi.group_id = $2 AND bi.pickup_status IS NULL
+    AND ($3::boolean OR a.status NOT IN ('reported_unusable', 'reported_missing'))
+RETURNING bi.article_id
+`
+
+type CollectAllBookingItemsParams struct {
+	BookingID          pgtype.UUID `json:"booking_id"`
+	GroupID            string      `json:"group_id"`
+	IncludeUnavailable bool        `json:"include_unavailable"`
+}
+
+// Marks every item without a pickup status as picked up. Unless
+// include_unavailable is set, articles that cannot be picked up are left out.
+func (q *Queries) CollectAllBookingItems(ctx context.Context, arg CollectAllBookingItemsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, collectAllBookingItems, arg.BookingID, arg.GroupID, arg.IncludeUnavailable)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var article_id pgtype.UUID
+		if err := rows.Scan(&article_id); err != nil {
+			return nil, err
+		}
+		items = append(items, article_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createBooking = `-- name: CreateBooking :one
 INSERT INTO bookings (
     group_id, created_by, used_by_team_id, used_by_external,
@@ -1774,6 +1811,25 @@ type RestoreReleasedBookingItemParams struct {
 
 func (q *Queries) RestoreReleasedBookingItem(ctx context.Context, arg RestoreReleasedBookingItemParams) error {
 	_, err := q.db.Exec(ctx, restoreReleasedBookingItem, arg.ID, arg.GroupID, arg.BookingID)
+	return err
+}
+
+const returnAllBookingItems = `-- name: ReturnAllBookingItems :exec
+UPDATE booking_items
+SET pickup_status = COALESCE(pickup_status, 'picked_up'), return_status = 'returned_ok', expected_return_date = NULL
+WHERE booking_id = $1 AND group_id = $2
+    AND pickup_status IS DISTINCT FROM 'not_picked_up'
+`
+
+type ReturnAllBookingItemsParams struct {
+	BookingID pgtype.UUID `json:"booking_id"`
+	GroupID   string      `json:"group_id"`
+}
+
+// Closes a booking whose pickup and return were never recorded. Items released
+// by a finished pickup were never collected and stay as they are.
+func (q *Queries) ReturnAllBookingItems(ctx context.Context, arg ReturnAllBookingItemsParams) error {
+	_, err := q.db.Exec(ctx, returnAllBookingItems, arg.BookingID, arg.GroupID)
 	return err
 }
 

@@ -27,11 +27,13 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Hämta ut utrustning](#hämta-ut-utrustning)
   - [Skriva ut en hämtlista](#skriva-ut-en-hämtlista)
   - [Lämna tillbaka](#lämna-tillbaka)
+  - [Stäng en bokning i efterhand](#stäng-en-bokning-i-efterhand)
   - [Försenade återlämningar](#försenade-återlämningar)
   - [Rapportera problem](#rapportera-problem)
   - [Kontakta utrustningsansvariga](#kontakta-utrustningsansvariga)
 - [Del 2: För utrustningsansvariga](#del-2-för-utrustningsansvariga)
   - [Godkänna bokningar](#godkänna-bokningar)
+  - [Bokningar som inte avslutats](#bokningar-som-inte-avslutats)
   - [Hantera ärenden](#hantera-ärenden)
   - [Hantera kit](#hantera-kit)
   - [Artikelstatus](#artikelstatus)
@@ -247,6 +249,8 @@ När din bokning är bekräftad (eller godkänd) kan du hämta ut utrustningen:
 6. Behöver du hämta fler saker? Klicka **Lägg till utrustning** för att söka och lägga till fler artiklar direkt i utlämningsläget. Lägger du till något som kräver godkännande innan något är avbockat blir bokningen ett utkast igen, och du behöver skicka in den på nytt.
 7. Om något inte finns i förrådet kan du klicka **Avsluta utlämning** när minst en artikel är hämtad. Artiklar du inte hämtat markeras "Ej hämtad", frigörs för andra bokningar och behöver inte lämnas tillbaka.
 
+Har du allt med dig kan du klicka **Markera allt som hämtat** högst upp i listan.
+
 Bokningen kan inte redigeras (datum, avdelning/roll eller titel) så länge något är avbockat. Fler artiklar lägger du i stället till med **Lägg till utrustning** i utlämningsläget - de hamnar i samma bokning.
 
 Alla som tillhör samma avdelning eller roll kan se och hantera bokningen, det behöver inte vara samma person som skapade den. Det gäller hela flödet: se bokningsdetaljer, följa godkännandekonversationen, hämta ut, och lämna tillbaka. Bokningar som delats med dig har samma åtkomst enligt din behörighet, se avsnittet Dela en bokning. Det går till och med att vara inne i bokningen flera samtidigt, ifall ni står tillsammans för att hämta ut saker eller har delat upp er på olika förråd.
@@ -272,6 +276,17 @@ När det är dags att lämna tillbaka:
 5. Du behöver inte lämna tillbaka allt på en gång. Delåterlämningar fungerar: en ledare lämnar tre saker på söndag, en annan lämnar resten på måndag.
 
 Bokningen stängs automatiskt när alla artiklar är återlämnade.
+
+### Stäng en bokning i efterhand
+
+Har bokningens slutdatum passerat utan att något är avbockat visas knappen **Stäng bokningen**. Den finns också på en bokning som står som uthämtad utan att något är avbockat. Välj vad som hände:
+
+- **Ingenting hämtades någonsin ut**: bokningen avbokas och utrustningen blir fri.
+- **Hämtat och återlämnat, men inte noterat**: allt registreras som återlämnat och OK.
+
+I båda fallen står det i kommentarstråden vem som stängde bokningen och att det registrerades i efterhand. Är något trasigt eller saknas ska du i stället klicka **Öppna återlämningslistan** i samma ruta. Då markeras allt som hämtat och du går igenom den vanliga återlämningen.
+
+Alla som kan hämta ut och lämna tillbaka bokningen kan registrera att den hämtats och lämnats tillbaka. **Ingenting hämtades någonsin ut** avbokar bokningen och visas därför bara för den som får avboka: bokaren, medlemmar i bokningens avdelning eller roll och utrustningsansvariga, men inte den som fått bokningen delad med sig. Inget stängs automatiskt.
 
 ### Försenade återlämningar
 
@@ -314,6 +329,10 @@ Bokningar som väntar på godkännande visas direkt på **startsidan** (om det f
 - **Neka**: bokningen får status **Nekad** och ligger kvar medan nedräkningen till automatisk arkivering gäller. Bokaren kan redigera, kommentera och skicka in den igen. Skriv gärna en kommentar så bokaren vet varför.
 
 Du kan också skriva kommentarer i bokningens konversationstråd utan att godkänna eller neka, till exempel för att ställa en fråga.
+
+### Bokningar som inte avslutats
+
+På startsidan listas under **Inte avslutade** de bekräftade bokningar vars slutdatum passerat utan att någon utlämning noterats. Öppna bokningen för att se vem som bokat och stäng den, se [Stäng en bokning i efterhand](#stäng-en-bokning-i-efterhand).
 
 ### Hantera ärenden
 

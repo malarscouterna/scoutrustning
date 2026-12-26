@@ -314,6 +314,18 @@ Any leader with access to the booking (creator, or unit member if unit booking) 
 - "Påbörja återlämning" is shown only when something is collected.
 - `POST /bookings/{id}/pickup` remains for API compatibility and changes nothing.
 
+#### Closing a booking afterwards
+
+Bookings whose pickup was never recorded would otherwise stay open. Nothing closes automatically.
+
+- **When**: a `confirmed` or `approved` booking past its end date (Europe/Stockholm), or a `picked_up` booking with nothing collected. Anyone who can do pickup and return for it, managers included.
+- **Access**: "picked up and returned" follows pickup and return, edit shares included. "Never picked up" cancels the booking, so it follows cancel: the owner, the primary team and managers.
+- **Outcomes** (`POST /bookings/{id}/close`): nothing was ever picked up (`cancelled`), or it was picked up and returned without being recorded (`returned`, all items `returned_ok`). The thread records who closed it and that it was registered afterwards. No pickup or return article history is written, since its dates would be invented.
+- **Broken or missing**: the dialog points to the return list instead, which marks everything collected (`POST /bookings/{id}/collect-all`) and continues with the ordinary return checklist.
+- **Follow-up**: the dashboard lists ended `confirmed` and `approved` bookings with their owners under "Inte avslutade" for managers. A reminder notification is in the backlog.
+
+The pickup list also has "Markera allt som hämtat", using the same `collect-all` endpoint.
+
 ### Leader: Return equipment
 
 Any leader with access to the booking can do (partial) returns. Different leaders can return different items at different times.

@@ -148,6 +148,8 @@ export interface MergeCandidate {
 /** The caller's relationship to a booking, as returned by GET /bookings/{id}. */
 export type BookingCallerAccess = 'owner' | 'manager' | 'edit' | 'view' | '';
 
+export type CloseOutcome = 'never_picked_up' | 'returned_unrecorded';
+
 export interface BookingDetail {
 	booking: Booking;
 	items: BookingItem[];
@@ -157,6 +159,8 @@ export interface BookingDetail {
 	shares: BookingShare[];
 	caller_access: BookingCallerAccess;
 	can_manage_shares: boolean;
+	/** True when nothing is recorded as collected and the booking can be closed afterwards. */
+	can_close: boolean;
 }
 
 export interface BookingItem {
@@ -770,6 +774,10 @@ export function createApiClient(opts: FetchOptions = {}) {
 			requestMut<{ booking: Booking; items_moved: number }>(`/bookings/${id}/merge`, 'POST', { source_booking_id: sourceBookingId }, opts),
 		copyBooking: (id: string, dates?: { start_date: string; end_date: string }) =>
 			requestMut<{ booking: Booking; items_copied: number; items_total: number }>(`/bookings/${id}/copy`, 'POST', dates ?? {}, opts),
+		collectAll: (id: string) =>
+			requestMut<{ collected: number }>(`/bookings/${id}/collect-all`, 'POST', {}, opts),
+		closeBooking: (id: string, outcome: CloseOutcome) =>
+			requestMut<Booking>(`/bookings/${id}/close`, 'POST', { outcome }, opts),
 		finishPickup: (id: string) =>
 			requestMut<{ released: number; picked: number }>(`/bookings/${id}/finish-pickup`, 'POST', {}, opts),
 		updateItemPickup: (bookingId: string, itemId: string, pickupStatus: string, articleStatus?: string, comment?: string, imageIds?: string[]) =>

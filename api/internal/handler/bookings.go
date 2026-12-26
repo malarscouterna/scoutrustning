@@ -55,6 +55,8 @@ func (h *BookingHandler) Routes() chi.Router {
 	r.Post("/{id}/reject", auth.RequireRole("equipment_manager")(http.HandlerFunc(h.Reject)).ServeHTTP)
 	r.Post("/{id}/pickup", h.Pickup)
 	r.Post("/{id}/finish-pickup", h.FinishPickup)
+	r.Post("/{id}/collect-all", h.CollectAll)
+	r.Post("/{id}/close", h.Close)
 	r.Put("/{id}/items/{itemId}/pickup", h.UpdateItemPickup)
 	r.Post("/{id}/items/{itemId}/swap", h.SwapItem)
 	r.Post("/{id}/return", h.Return)
@@ -404,6 +406,7 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 		"auto_approves":     autoApproves,
 		"archive_deadline":  archiveDeadline(r.Context(), h.Q, claims.GroupID, booking.ID, booking.Status, booking.CreatedAt, booking.UpdatedAt),
 		"blocked_items":     blockedItems,
+		"can_close":         canClose(booking, items, time.Now()),
 		"shares":            bookingShareResponses(shares),
 		"caller_access":     h.callerAccess(r.Context(), claims, access, permission),
 		"can_manage_shares": h.canManageBooking(r.Context(), claims, access),

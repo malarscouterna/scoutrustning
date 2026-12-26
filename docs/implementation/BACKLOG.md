@@ -2,6 +2,10 @@
 
 Deferred work items - things to grab when there's time, smaller tasks set aside during major work. When an item is completed, move it to [accomplished.md](accomplished.md).
 
+## Reminder for bookings that were never closed
+
+A notification about `confirmed` and `approved` bookings past their end date with no recorded pickup, to the booker and team (and possibly a digest to managers). The dashboard section "Inte avslutade" lists them today; see "Closing a booking afterwards" in [SPEC.md](SPEC.md). Deduplicate through `notification_log` like the overdue reminder. Nothing should close automatically.
+
 ## Let member groups book a district's equipment
 
 Phase 2 of [organisation-types.md](organisation-types.md). Districts are now valid tenants, but only people who hold a district role in ScoutID can use them. To let a district lend equipment to its member kårer:
@@ -270,3 +274,7 @@ Ticking a `not_picked_up` item as picked up, or undoing a return, reclaims the a
 ## Swapped-in article with a higher approval level
 
 A swap (automatic or manual) can put an article on a booking that needs a higher approval level than the one it replaces, without re-evaluating approval.
+
+## Ended bookings first in the delayed-return swap queue
+
+`FindWaitingBookingItemsForArticle` orders by start date and only the earliest booking is resolved per call. A `confirmed` booking that has ended and was never closed still counts as waiting, so it can sit first in the queue and keep a booking that is really waiting from getting the replacement.

@@ -6,9 +6,17 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Closing as never picked up follows the cancel permission
+
+An edit share could cancel an ended booking through "Stäng bokningen". Closing as never picked up now needs the same access as cancelling (owner, primary team, managers), and the dialog only offers it to them.
+
 ### Merge owner and approval rules adjusted
 
 Bookings can be merged when they share the booker, the team or the external borrower. An earlier approval carries over when the dates are about the same (at most 2 days outside the approved period). See "Merging bookings" in [SPEC.md](SPEC.md).
+
+### Close bookings afterwards
+
+"Stäng bokningen" on an ended booking with no recorded pickup, "Markera allt som hämtat" on the pickup list, and an "Inte avslutade" dashboard section for managers. See "Closing a booking afterwards" in [SPEC.md](SPEC.md).
 
 ### A pickup starts with the first ticked item
 
