@@ -388,7 +388,7 @@
 								onclick={() => markQuantityGroup(group, group.items.length)}
 								class="text-xs bg-orange-600 text-white px-3 py-1 rounded"
 								disabled={loading}
-							>{m.pickup_btn_pick_anyway()}</button>
+							>{m.btn_confirm()}</button>
 							<button
 								onclick={() => removeFromBooking(group)}
 								class="text-xs text-red-600 underline"
@@ -512,12 +512,12 @@
 					{:else if swappingItemId !== item.id}
 						{#if unusable}
 							<button onclick={() => startSwap(item)} class="text-xs bg-blue-700 text-white px-2 py-1 rounded">{m.pickup_btn_swap()}</button>
-							<button onclick={() => markPickup(item.id, 'picked_up')} class="text-xs text-neutral-500 underline px-1">{m.pickup_btn_pick_anyway()}</button>
+							<button onclick={() => markPickup(item.id, 'picked_up')} class="text-xs text-neutral-500 underline px-1">{m.btn_confirm()}</button>
 						{:else if reported}
-							<button onclick={() => markPickup(item.id, 'picked_up')} class="text-xs bg-green-700 text-white px-2 py-1 rounded">{m.pickup_btn_pick_anyway()}</button>
+							<button onclick={() => markPickup(item.id, 'picked_up')} class="text-xs bg-green-700 text-white px-2 py-1 rounded">{m.btn_confirm()}</button>
 							<button onclick={() => startSwap(item)} class="text-xs text-blue-700 underline px-1">{m.pickup_btn_swap()}</button>
 						{:else}
-							<button onclick={() => markPickup(item.id, 'picked_up')} class="text-xs bg-green-700 text-white px-2 py-1 rounded">{m.pickup_status_picked_up()}</button>
+							<button onclick={() => markPickup(item.id, 'picked_up')} class="text-xs bg-green-700 text-white px-2 py-1 rounded">{m.btn_confirm()}</button>
 							<button onclick={() => { issueSheetArticle = { id: item.article_id, name: item.common_name }; pendingSwapArticleId = item.article_id; }} class="text-xs bg-orange-600 text-white px-2 py-1 rounded">{m.report_issue_title()}</button>
 							<button onclick={() => startSwap(item)} class="text-xs text-blue-700 underline px-1">{m.pickup_btn_swap()}</button>
 						{/if}
