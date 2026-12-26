@@ -357,7 +357,7 @@
 						<p class="text-xs text-green-800 mb-2" role="status">{m.package_created_add_cover()}</p>
 					{/if}
 					{#if draftImage}
-						<div class="flex justify-start bg-neutral-100 rounded p-1 mb-2 w-fit max-w-full">
+						<div class="flex justify-start mb-2 w-fit max-w-full">
 							<PackageCover image={draftImage} alt={draftImage.title || draftName} mode="detail" />
 						</div>
 					{/if}

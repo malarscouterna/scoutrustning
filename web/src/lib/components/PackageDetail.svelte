@@ -14,7 +14,7 @@
 </script>
 
 {#if pkg.image}
-	<div class="flex justify-center bg-neutral-100 rounded p-1">
+	<div class="flex justify-center">
 		<PackageCover image={pkg.image} alt={pkg.image.title || pkg.name} mode="detail" />
 	</div>
 {/if}

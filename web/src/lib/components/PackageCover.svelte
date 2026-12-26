@@ -6,40 +6,30 @@
 		image: PackageImage | null;
 		/** Alt text; leave empty when the package name is shown right next to the cover. */
 		alt?: string;
-		/** `tile` fills its (square) parent; `detail` keeps the image's own proportions. */
+		/** `tile` fits the image inside its parent's box; `detail` is limited in height. */
 		mode?: 'tile' | 'detail';
 	}
 
 	let { image, alt = '', mode = 'tile' }: Props = $props();
 
-	// Like browse tiles: use the square variant, fall back to the thumbnail when it
-	// is missing. Failures are tracked per file so a replaced cover retries.
-	let squareFailedFor = $state<string | null>(null);
-	let thumbFailedFor = $state<string | null>(null);
+	// Always the thumbnail, which has the cover's own proportions (never the
+	// blurred-fill square variant). Failure is tracked per file so a replaced
+	// cover retries.
+	let failedFor = $state<string | null>(null);
 
-	let src = $derived.by(() => {
-		if (!image) return null;
-		const id = image.file_id;
-		if (mode === 'tile' && squareFailedFor !== id) return `/api/v1/images/${id}_square.webp`;
-		if (thumbFailedFor !== id) return `/api/v1/images/${id}_thumb.webp`;
-		return null;
-	});
-
-	function handleError() {
-		if (!image) return;
-		if (mode === 'tile' && squareFailedFor !== image.file_id) squareFailedFor = image.file_id;
-		else thumbFailedFor = image.file_id;
-	}
+	let src = $derived(
+		image && failedFor !== image.file_id ? `/api/v1/images/${image.file_id}_thumb.webp` : null
+	);
 </script>
 
 {#if src}
 	<img
 		{src}
 		{alt}
-		class={mode === 'tile' ? 'h-full w-full object-cover' : 'max-h-48 max-w-full rounded object-contain'}
+		class={mode === 'tile' ? 'h-full w-full object-contain' : 'max-h-48 max-w-full rounded object-contain'}
 		loading="lazy"
 		decoding="async"
-		onerror={handleError}
+		onerror={() => (failedFor = image?.file_id ?? null)}
 	/>
 {:else if mode === 'tile'}
 	<span class="flex h-full w-full items-center justify-center bg-neutral-100 px-1 text-center text-xs text-neutral-500">

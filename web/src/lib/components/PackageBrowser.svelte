@@ -125,11 +125,11 @@
 					<li class="border rounded overflow-hidden flex flex-col" class:bg-neutral-50={pkg.archived}>
 						{#if onSelect}
 							<button type="button" data-package-id={pkg.id} onclick={() => onSelect(pkg)} class="block text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 focus-visible:outline-none">
-								<span class="block aspect-square w-full overflow-hidden bg-neutral-100"><PackageCover image={pkg.image} /></span>
+								<span class="block h-30 w-full overflow-hidden"><PackageCover image={pkg.image} /></span>
 								{@render cardText(pkg, true)}
 							</button>
 						{:else}
-							<div class="aspect-square w-full overflow-hidden bg-neutral-100"><PackageCover image={pkg.image} /></div>
+							<div class="h-30 w-full overflow-hidden"><PackageCover image={pkg.image} /></div>
 							<div class="flex-1">{@render cardText(pkg, true)}</div>
 						{/if}
 						{#if extra}<div class="px-2 pb-1">{@render extra(pkg)}</div>{/if}
@@ -144,7 +144,7 @@
 						<!-- Actions wrap below the text on narrow screens so the name keeps its width. -->
 						<div class="flex flex-wrap items-start gap-x-3 gap-y-2">
 							{#if pkg.image}
-								<span class="block h-14 w-14 shrink-0 overflow-hidden rounded bg-neutral-100"><PackageCover image={pkg.image} /></span>
+								<span class="block h-14 w-[4.7rem] shrink-0 overflow-hidden rounded"><PackageCover image={pkg.image} /></span>
 							{/if}
 							<div class="min-w-0 flex-1 basis-40">
 								{#if onSelect}
