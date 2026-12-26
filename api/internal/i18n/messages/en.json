@@ -32,6 +32,7 @@
   "event_type_count_changed": "Count changed",
   "event_type_returned": "Returned",
   "event_type_booked": "Booked",
+  "event_type_unbooked": "Removed from booking",
   "event_type_picked_up": "Picked up",
   "event_type_note": "Comment",
   "team_access_view": "View",

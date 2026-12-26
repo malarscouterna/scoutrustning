@@ -323,3 +323,42 @@ func formatPgUUID(u pgtype.UUID) string {
 	b := u.Bytes
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
+
+// Removing an item is logged on the article, and counts as taking part in the
+// booking.
+func TestUsers_OpenBookingsAfterRemovingAnItem(t *testing.T) {
+	f := newPkgFixture(t)
+	leader := f.env.ClientAs("leader-yggdrasil")
+	tent := f.article(t, "Tält", "Tält 1", "Kammaren")
+	id := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), "2027-05-01", "2027-05-03")
+	status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+id+"/items", map[string]any{"commercial_name": "Tält", "quantity": 1})
+	wantStatus(t, status, http.StatusCreated, body)
+	itemID := decodeList(t, body)[0]["id"].(string)
+
+	// The manager neither owns the booking nor has done anything else with it.
+	status, body = doJSON(t, f.manager, "DELETE", "/api/v1/bookings/"+id+"/items/"+itemID, nil)
+	wantStatus(t, status, http.StatusNoContent, body)
+
+	status, body = doJSON(t, f.manager, "GET", "/api/v1/articles/"+tent+"/events", nil)
+	wantStatus(t, status, http.StatusOK, body)
+	var managerID string
+	for _, e := range decodeMap(t, body)["events"].([]any) {
+		event := e.(map[string]any)
+		if event["event_type"] == "unbooked" {
+			if event["metadata"].(map[string]any)["booking_id"] != id {
+				t.Fatalf("expected the booking on the event, got %v", event["metadata"])
+			}
+			managerID = event["actor_id"].(string)
+		}
+	}
+	if managerID == "" {
+		t.Fatalf("expected an unbooked event, got %s", body)
+	}
+
+	status, body = doJSON(t, f.manager, "GET", "/api/v1/users/"+managerID, nil)
+	wantStatus(t, status, http.StatusOK, body)
+	open, _ := decodeMap(t, body)["open_bookings"].([]any)
+	if len(open) != 1 || open[0].(map[string]any)["id"] != id {
+		t.Fatalf("expected the booking among the manager's open bookings, got %v", open)
+	}
+}

@@ -348,7 +348,7 @@ Get the event history for an article. Returns logged events (status changes, iss
 }
 ```
 
-Event types: `status_change`, `issue_reported`, `issue_resolved`, `count_changed`, `booked`, `picked_up`, `returned`, `note`.
+Event types: `status_change`, `issue_reported`, `issue_resolved`, `count_changed`, `booked`, `unbooked`, `picked_up`, `returned`, `note`.
 
 Events with attached images have `image_ids` (array of UUID strings) in the `metadata` object.
 
@@ -1243,7 +1243,7 @@ Share picker for bookings. Requires at least `book` access (view-level users get
 ### `GET /api/v1/users/{id}`
 Returns another group member's info for the user info card: name, profile picture, notification email, team affiliations, and open bookings. Any authenticated group member can call this.
 
-`open_bookings` includes bookings the user owns, or has participated in via a non-management action (add items, pickup, return - logged on `article_events`). Submit/approve/reject don't count. Status filter depends on the caller's role: managers see all non-terminal statuses (`draft, submitted, approved, rejected, confirmed, picked_up`); non-managers see only `submitted, approved, confirmed, picked_up`.
+`open_bookings` includes bookings the user owns, or has participated in via a non-management action (add or remove items, pickup, return - logged on `article_events`). Submit/approve/reject don't count. Status filter depends on the caller's role: managers see all non-terminal statuses (`draft, submitted, approved, rejected, confirmed, picked_up`); non-managers see only `submitted, approved, confirmed, picked_up`.
 
 `issues` lists open/in-progress issues the target user reported or is assigned to. Only populated when the *caller* has `issue_resolve` permission - otherwise an empty array (not a 403, since the rest of the response is still valid).
 

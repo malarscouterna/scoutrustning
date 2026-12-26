@@ -955,11 +955,11 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to check items")
 		return
 	}
-	var removedName string
+	var articleID pgtype.UUID
 	found := false
 	for _, item := range items {
 		if item.ID == itemID {
-			removedName = item.CommonName
+			articleID = item.ArticleID
 			found = true
 			break
 		}
@@ -981,9 +981,10 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if removedName != "" {
-		h.logItemsChangedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, 0, 1)
-	}
+	LogArticleEvent(r.Context(), h.Q, claims, articleID, "unbooked", "Removed from booking", map[string]string{
+		"booking_id": formatUUID(bookingID),
+	})
+	h.logItemsChangedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, 0, 1)
 
 	// Auto-transition: if submitted booking no longer needs approval, auto-confirm
 	if booking.Status == "submitted" {
