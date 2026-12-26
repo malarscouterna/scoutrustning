@@ -593,7 +593,7 @@ Optional fields, used to add what a compared booking is short of: `"missing_only
 **Errors** `400` (`booking is not editable`, `package_id required`) | `403` | `404` (booking, or package that does not exist, belongs to another group or is above the caller's access level) | `409` `package_archived`
 
 ### `DELETE /api/v1/bookings/{id}/items/{itemId}`
-Remove an item from an editable booking. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
+Remove an item from an editable booking. Access: creator, primary-team member, a share with `edit` permission, or equipment manager. Removing the only collected item of a `picked_up` booking restores the status it had before the pickup.
 
 **Response** `204` | `400` | `403` | `404`
 
@@ -602,6 +602,8 @@ Submit a draft booking. Access: creator, primary-team member, a share with `edit
 - `none` items: always auto-confirmed
 - `low` items: auto-confirmed for `trusted` and `manager` teams, needs approval for `book`-level teams and personal bookings
 - `high` items: always needs manager approval (including managers - they can approve their own)
+
+A `picked_up` booking cannot be submitted (`400`).
 
 If `force_approval` is true, the booking always goes to `submitted` regardless of approval levels - useful when the leader wants a manager to review even freely bookable items.
 
@@ -829,6 +831,8 @@ Sending an empty string clears the pickup status, and any return registered for 
 ```json
 {"pickup_status": "picked_up"}
 ```
+`409 item_held_by_other_booking` (`params.name`) when the change would reserve a released (`not_picked_up`) or returned item again while another booking holds the article. The same applies to `PUT .../items/{itemId}/return` when undoing a return or changing it to `delayed`.
+
 Valid `pickup_status` values for this endpoint: `picked_up`, `""` (undo). Swaps set `swapped` via the swap endpoint, and finishing a partial pickup sets `not_picked_up` via `POST /bookings/{id}/finish-pickup`.
 
 To report an issue discovered at pickup, use `POST /api/v1/issues` separately after marking the item.

@@ -943,7 +943,8 @@ const getBookingsPastArchiveDeadline = `-- name: GetBookingsPastArchiveDeadline 
 SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.used_by_external_contact, b.status, b.start_date, b.end_date, b.title, b.created_at, b.updated_at
 FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
-WHERE (
+WHERE ($1::uuid IS NULL OR b.id = $1::uuid)
+    AND (
     (b.status = 'draft' AND gs.draft_archive_days > 0
         AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
             WHERE e.booking_id = b.id AND e.group_id = b.group_id
@@ -951,13 +952,15 @@ WHERE (
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval <= now())
-)
+
+    )
 `
 
 // Bookings whose auto-archive deadline has passed (all groups) - cancelled and released
-// by the hourly archive job.
-func (q *Queries) GetBookingsPastArchiveDeadline(ctx context.Context) ([]Booking, error) {
-	rows, err := q.db.Query(ctx, getBookingsPastArchiveDeadline)
+// by the hourly archive job. booking_id narrows it to one booking, to check again
+// under the assignment lock.
+func (q *Queries) GetBookingsPastArchiveDeadline(ctx context.Context, bookingID pgtype.UUID) ([]Booking, error) {
+	rows, err := q.db.Query(ctx, getBookingsPastArchiveDeadline, bookingID)
 	if err != nil {
 		return nil, err
 	}
@@ -1662,8 +1665,8 @@ type LockBookingsForMergeParams struct {
 	BookingIds []pgtype.UUID `json:"booking_ids"`
 }
 
-// Returns and cancellations do not take the assignment lock, so a merge also
-// locks the two bookings and their items until it commits.
+// A merge also locks the two bookings and their items until it commits, so
+// that no writer outside the assignment lock can change them.
 func (q *Queries) LockBookingsForMerge(ctx context.Context, arg LockBookingsForMergeParams) error {
 	_, err := q.db.Exec(ctx, lockBookingsForMerge, arg.GroupID, arg.BookingIds)
 	return err

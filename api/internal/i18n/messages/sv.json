@@ -818,6 +818,7 @@
   "error_expected_return_date_required_when_return_status_is_delayed": "Förväntat returdatum krävs vid försenad återlämning.",
   "error_pickup_status_must_be_picked_up_or_empty": "Uthämtningsstatus måste vara uthämtad eller tom.",
   "error_pickup_requires_picked_item": "Markera minst ett föremål som hämtat innan du avslutar utlämningen.",
+  "error_item_held_by_other_booking": "{name} är bokad i en annan bokning och kan inte tas tillbaka.",
   "error_pickup_add_requires_approval": "Utrustningen kräver godkännande och kan inte läggas till vid utlämning. Gör en separat bokning för den.",
   "error_booking_must_be_confirmed_approved_or_picked_up": "Bokningen måste vara bekräftad, godkänd eller uthämtad.",
   "error_return_status_must_be_returned_ok_delayed_reported_usable_reported_unusable_missing_or_empty": "Ogiltig returstatus.",

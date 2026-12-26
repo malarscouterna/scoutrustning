@@ -267,10 +267,6 @@ These must be resolved before the `feat/notifications` branch can merge.
 
 **Caddy on-demand TLS ask endpoint** - A deployment using Caddy `on_demand_tls` could authorise certificate issuance by consulting `group_settings.base_url`. No endpoint exists yet; current deployments add custom hosts to the Caddy site block explicitly. Would remove the manual proxy step from the custom-domain checklist.
 
-## Reclaiming an article without an availability check
-
-Ticking a `not_picked_up` item as picked up, or undoing a return, reclaims the article without checking that it has not been given to another booking.
-
 ## Swapped-in article with a higher approval level
 
 The automatic swaps (on a date change, on archive, and for delayed or broken items, including the nightly job) pick an equivalent unit without looking at its approval level. They can put an article on a booking that needs a higher approval level than the one it replaces, without re-evaluating approval. The manual swap at pickup does check it.

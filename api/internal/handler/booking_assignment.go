@@ -13,10 +13,11 @@ import (
 )
 
 // Every path that assigns an article to a booking (adding items, applying a
-// package, copying, and swapping: at pickup, on a date change, for a delayed or
-// broken item, nightly and on archive) checks availability and writes in one
-// transaction that holds the group's assignment lock, so two of them can never
-// hand out the same article.
+// package, copying, merging, reclaiming a released or returned item, and
+// swapping: at pickup, on a date change, for a delayed or broken item, nightly
+// and on archive) checks availability and writes in one transaction that holds
+// the group's assignment lock, so two of them can never hand out the same
+// article. Status changes take the same lock and read the booking under it.
 //
 // Code holding the lock must only query through that transaction. Asking the
 // pool for a second connection while others hold theirs waiting for the lock
@@ -47,12 +48,21 @@ func (h *BookingHandler) bound(q *db.Queries) *BookingHandler {
 	return &txh
 }
 
-// lockBookingForAssignment starts an assignment transaction and re-reads the
-// booking inside it, since it may have changed while waiting for the lock. The
-// caller checks the status again, uses the returned handler for everything
-// until the commit and defers the rollback. On failure the response has been
-// written and ok is false.
+// lockBookingForAssignment is lockBooking for changes that need the right to
+// edit the booking.
 func (h *BookingHandler) lockBookingForAssignment(w http.ResponseWriter, r *http.Request, claims auth.Claims, bookingID pgtype.UUID) (*BookingHandler, pgx.Tx, db.GetBookingRow, bool) {
+	return h.lockBooking(w, r, claims, bookingID, (*BookingHandler).canEditBooking)
+}
+
+// lockBooking starts an assignment transaction and reads the booking inside it,
+// since it may have changed while waiting for the lock. Every change of a
+// booking's status or reservations goes through it (or beginAssignment), so
+// that none acts on a stale status. The caller checks the status, uses the
+// returned handler for everything until the commit and defers the rollback. On
+// failure the response has been written and ok is false.
+func (h *BookingHandler) lockBooking(w http.ResponseWriter, r *http.Request, claims auth.Claims, bookingID pgtype.UUID,
+	allowed func(*BookingHandler, context.Context, auth.Claims, bookingAccess) bool,
+) (*BookingHandler, pgx.Tx, db.GetBookingRow, bool) {
 	var booking db.GetBookingRow
 	tx, txQ, err := beginAssignment(r.Context(), h.Pool, h.Q, claims.GroupID)
 	if err != nil {
@@ -66,7 +76,7 @@ func (h *BookingHandler) lockBookingForAssignment(w http.ResponseWriter, r *http
 		WriteError(w, http.StatusNotFound, "booking not found")
 		return nil, nil, booking, false
 	}
-	if !txh.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+	if !allowed(txh, r.Context(), claims, accessFromGetBookingRow(booking)) {
 		tx.Rollback(r.Context()) //nolint:errcheck
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return nil, nil, booking, false
