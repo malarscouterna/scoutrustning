@@ -47,6 +47,7 @@ func (h *PackageHandler) Routes() chi.Router {
 	r.Get("/catalog", h.Catalog)
 	r.Post("/", h.Create)
 	r.Get("/{id}", h.Get)
+	r.Get("/{id}/events", h.Events)
 	r.Put("/{id}", h.Update)
 	r.Delete("/{id}", h.Delete)
 	r.Post("/{id}/image", h.UploadImage)
@@ -432,6 +433,11 @@ func (h *PackageHandler) Create(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to create package")
 		return
 	}
+	if err := logPackageEvents(r, q, claims, pkg, packageEvent{"created", map[string]string{"name": pkg.Name}}); err != nil {
+		slog.Error("failed to log package event", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to create package")
+		return
+	}
 	out, err := packageResponses(r, q, claims.GroupID, []db.Package{pkg})
 	if err != nil {
 		slog.Error("failed to load package items", "error", err)
@@ -526,10 +532,10 @@ func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var oldLines, newLines []db.ListPackageItemsRow
 	if req.Items != nil {
-		current, err := q.ListPackageItems(r.Context(), db.ListPackageItemsParams{
-			GroupID: claims.GroupID, PackageIds: []pgtype.UUID{pkg.ID},
-		})
+		lineParams := db.ListPackageItemsParams{GroupID: claims.GroupID, PackageIds: []pgtype.UUID{pkg.ID}}
+		current, err := q.ListPackageItems(r.Context(), lineParams)
 		if err != nil {
 			slog.Error("failed to load package items", "error", err)
 			WriteError(w, http.StatusInternalServerError, "failed to save package")
@@ -544,6 +550,12 @@ func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := h.saveLines(r, q, claims.GroupID, pkg.ID, lines); err != nil {
 			slog.Error("failed to save package lines", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to save package")
+			return
+		}
+		oldLines = current
+		if newLines, err = q.ListPackageItems(r.Context(), lineParams); err != nil {
+			slog.Error("failed to load package items", "error", err)
 			WriteError(w, http.StatusInternalServerError, "failed to save package")
 			return
 		}
@@ -566,6 +578,11 @@ func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
 	updated, err := q.UpdatePackage(r.Context(), params)
 	if err != nil {
 		slog.Error("failed to update package", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to save package")
+		return
+	}
+	if err := logPackageEvents(r, q, claims, updated, packageChanges(pkg, updated, oldLines, newLines)...); err != nil {
+		slog.Error("failed to log package event", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to save package")
 		return
 	}

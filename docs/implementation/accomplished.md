@@ -662,3 +662,7 @@ Long booking logs are collapsed in the thread UI. Entries with a message a perso
 ### Archive rule on all status changes
 
 The status endpoint, the article edit and quantity count reduction now archive by the same rule as bulk archive, under the assignment lock. The UI lists the blocking bookings.
+
+### Kit change history
+
+Who changed a kit and when, stored in `package_events` (migration 00036) and shown collapsibly in the kit edit form. See [packages.md](packages.md).

@@ -270,6 +270,24 @@ export interface EquipmentPackage {
 	items: PackageItem[];
 }
 
+export interface PackageEvent {
+	id: string;
+	user_id: string;
+	user_name: string;
+	user_picture: string | null;
+	event_type: string;
+	detail: {
+		name?: string;
+		from?: string;
+		to?: string;
+		commercial_name?: string;
+		location_name?: string;
+		quantity?: number;
+		old_quantity?: number;
+	};
+	created_at: string;
+}
+
 export interface PackageCatalogEntry {
 	commercial_name: string;
 	location_id: string;
@@ -686,6 +704,7 @@ export function createApiClient(opts: FetchOptions = {}) {
 		listPackages: (includeArchived = false) =>
 			request<EquipmentPackage[]>(`/packages${includeArchived ? '?include_archived=true' : ''}`, opts),
 		getPackage: (id: string) => request<EquipmentPackage>(`/packages/${id}`, opts),
+		listPackageEvents: (id: string) => request<PackageEvent[]>(`/packages/${id}/events`, opts),
 		getPackageCatalog: () => request<PackageCatalogEntry[]>('/packages/catalog', opts),
 		createPackage: (data: PackageInput) => requestMut<EquipmentPackage>('/packages', 'POST', data, opts),
 		updatePackage: (id: string, data: PackageInput) =>

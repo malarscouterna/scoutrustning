@@ -165,3 +165,16 @@ ORDER BY lower(p.name);
 -- name: ProductImageIsPackageCover :one
 -- Whether the product_images row is the cover of any package.
 SELECT EXISTS (SELECT 1 FROM packages WHERE image_id = @image_id) AS is_cover;
+
+-- name: CreatePackageEvent :exec
+INSERT INTO package_events (group_id, package_id, user_id, event_type, detail)
+VALUES (@group_id, @package_id, @user_id, @event_type, @detail);
+
+-- name: ListPackageEvents :many
+-- A package's edit history, newest first.
+SELECT pe.id, pe.user_id, pe.event_type, pe.detail, pe.created_at,
+    u.name AS user_name, u.picture AS user_picture
+FROM package_events pe
+JOIN users u ON u.id = pe.user_id AND u.group_id = pe.group_id
+WHERE pe.group_id = @group_id AND pe.package_id = @package_id
+ORDER BY pe.created_at DESC, pe.id;

@@ -273,7 +273,6 @@ First version of [packages.md](packages.md) ships the backend with name, descrip
 
 - **Package categories** - `package_categories` table, `packages.category_id`, grouping in the settings list; deleting a category uncategorizes its packages.
 - **Colours** - `packages.color` (palette token or hex), `ColorSwatchPicker`, contrast helper.
-- **Change history** - `package_events` trail (created, renamed, item added/removed/quantity changed, visibility changed, archived).
 - **Save as package** - create a package from the items of an existing booking.
 - **Compare** - compare a booking against a package.
 - **Article page, remainder** - create a new package inline from "Add to kit"; edit or remove a line from the article page.

@@ -1012,6 +1012,30 @@ Sorted by `commercial_name`, then location name.
 ### `GET /api/v1/packages/{id}`
 **Response** `200` (package object) | `400` | `404` (missing, other group, above the caller's access level, or archived and caller does not meet `package_manage_role`)
 
+### 🔒 `GET /api/v1/packages/{id}/events`
+The package's edit history, newest first. Requires `package_manage_role` and that the package is visible to the caller. The history is deleted with the package.
+
+**Response** `200` | `403` | `404`
+```json
+[
+  {
+    "id": "uuid", "user_id": "3000002", "user_name": "Gillis", "user_picture": null,
+    "event_type": "item_quantity_changed",
+    "detail": {"commercial_name": "Sibley", "location_id": "uuid", "location_name": "Kammaren", "quantity": 3, "old_quantity": 1},
+    "created_at": "2026-06-01T10:00:00Z"
+  }
+]
+```
+
+| `event_type` | `detail` |
+|---|---|
+| `created` | `name` |
+| `renamed`, `visibility_changed` | `from`, `to` |
+| `item_added`, `item_removed`, `item_quantity_changed` | `commercial_name`, `location_id`, `location_name`, `quantity` (and `old_quantity` for a change) |
+| `archived`, `unarchived` | empty |
+
+One save can log several events. Description, tag and cover changes are not logged, and neither are lines that move because their articles were renamed or relocated.
+
 ### 🔒 `POST /api/v1/packages`
 Create a package with its lines.
 

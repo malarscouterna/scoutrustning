@@ -1219,5 +1219,13 @@
   "page_browse_package_filter_clear": "Clear selection",
   "page_browse_package_filter_done": "Done",
   "page_browse_package_filter_toggle_aria": "Show or hide the list of kits",
-  "page_browse_package_filter_remove_aria": "Remove {name} from the filter"
+  "page_browse_package_filter_remove_aria": "Remove {name} from the filter",
+  "package_event_created": "Created the kit",
+  "package_event_renamed": "Renamed from \"{from}\" to \"{to}\"",
+  "package_event_item_added": "Added {quantity} × {name} ({location})",
+  "package_event_item_removed": "Removed {name} ({location})",
+  "package_event_item_quantity_changed": "Changed the quantity of {name} ({location}) from {from} to {to}",
+  "package_event_visibility_changed": "Changed visibility from {from} to {to}",
+  "package_event_archived": "Archived the kit",
+  "package_event_unarchived": "Restored the kit"
 }

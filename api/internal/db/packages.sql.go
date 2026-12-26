@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -76,6 +77,30 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		&i.Tags,
 	)
 	return i, err
+}
+
+const createPackageEvent = `-- name: CreatePackageEvent :exec
+INSERT INTO package_events (group_id, package_id, user_id, event_type, detail)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type CreatePackageEventParams struct {
+	GroupID   string          `json:"group_id"`
+	PackageID pgtype.UUID     `json:"package_id"`
+	UserID    string          `json:"user_id"`
+	EventType string          `json:"event_type"`
+	Detail    json.RawMessage `json:"detail"`
+}
+
+func (q *Queries) CreatePackageEvent(ctx context.Context, arg CreatePackageEventParams) error {
+	_, err := q.db.Exec(ctx, createPackageEvent,
+		arg.GroupID,
+		arg.PackageID,
+		arg.UserID,
+		arg.EventType,
+		arg.Detail,
+	)
+	return err
 }
 
 const deleteMergedPackageItems = `-- name: DeleteMergedPackageItems :exec
@@ -298,6 +323,59 @@ func (q *Queries) ListPackageCatalog(ctx context.Context, groupID string) ([]Lis
 			&i.LocationName,
 			&i.CategoryName,
 			&i.ArticleCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPackageEvents = `-- name: ListPackageEvents :many
+SELECT pe.id, pe.user_id, pe.event_type, pe.detail, pe.created_at,
+    u.name AS user_name, u.picture AS user_picture
+FROM package_events pe
+JOIN users u ON u.id = pe.user_id AND u.group_id = pe.group_id
+WHERE pe.group_id = $1 AND pe.package_id = $2
+ORDER BY pe.created_at DESC, pe.id
+`
+
+type ListPackageEventsParams struct {
+	GroupID   string      `json:"group_id"`
+	PackageID pgtype.UUID `json:"package_id"`
+}
+
+type ListPackageEventsRow struct {
+	ID          pgtype.UUID        `json:"id"`
+	UserID      string             `json:"user_id"`
+	EventType   string             `json:"event_type"`
+	Detail      json.RawMessage    `json:"detail"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UserName    string             `json:"user_name"`
+	UserPicture pgtype.Text        `json:"user_picture"`
+}
+
+// A package's edit history, newest first.
+func (q *Queries) ListPackageEvents(ctx context.Context, arg ListPackageEventsParams) ([]ListPackageEventsRow, error) {
+	rows, err := q.db.Query(ctx, listPackageEvents, arg.GroupID, arg.PackageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPackageEventsRow{}
+	for rows.Next() {
+		var i ListPackageEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.EventType,
+			&i.Detail,
+			&i.CreatedAt,
+			&i.UserName,
+			&i.UserPicture,
 		); err != nil {
 			return nil, err
 		}

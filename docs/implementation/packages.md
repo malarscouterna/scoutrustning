@@ -45,8 +45,16 @@ The rest of this document is the full design.
 
 **Read-only view and browse filter**: `PackageDetail` (cover, name, tags, description, visibility, lines with stale warning) is shared by `PackagePicker`, the settings tab (click a card or row; Edit and Close) and the article page, wrapped in `PackageViewDialog`. The `/browse` filter is the generic `MultiSelectCombobox` (ARIA combobox + multiselectable listbox; choices apply to the URL once when the list closes, because every URL change reloads the page data).
 
-**Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories, colours,
-change history (`package_events`), save-as-package from a booking, compare,
+**Change history** (`package_events`, migration `00036`): created, renamed, item
+added/removed/quantity changed, visibility changed, archived, unarchived.
+Written in the same transaction as the change and deleted with the package
+(this settles the open question under "UI surfaces": the history does not
+survive). No `category_changed` (there are no categories). Description, tag and
+cover changes are not logged, nor are lines that move when their articles are
+renamed or relocated. Shown collapsibly in the edit form.
+
+**Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories and colours
+(tags are used instead), save-as-package from a booking, compare,
 creating a package from the article page, a package indicator in browse rows.
 
 ## Purpose

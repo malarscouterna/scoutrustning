@@ -419,6 +419,8 @@ First version implemented (migration `00032`); design in [packages.md](packages.
 
 `UNIQUE (package_id, commercial_name, location_id)`. A line is stale when no non-archived article matches it; stale lines are kept and flagged. Lines follow product type renames and location moves (same transaction as the article update and the link move; also for `PUT /articles/bulk` location moves and CSV import updates, which decide once per distinct old key after all their updates): a line moves when no non-archived article remains under its old (name, location), merging into an existing target line by summing quantities capped at 999. When the copies of one old key end up in several places, the line stays where it is. `group_settings.package_manage_role` (`book`/`trusted`/`manager`, default `trusted`) is the minimum access level to create, edit and delete packages. Applying a package to a booking (`POST /bookings/{id}/apply-package`) goes through the same add-items code path as `POST /bookings/{id}/items`, under a per-group advisory lock; on a `picked_up` booking it skips articles needing approval (`requires_approval`).
 
+**package_events** (migration `00036`) - append-only edit history of a package: `group_id`, `package_id` (FK, `ON DELETE CASCADE`, so the history goes with the package), `user_id`, `event_type` (`created`, `renamed`, `item_added`, `item_removed`, `item_quantity_changed`, `visibility_changed`, `archived`, `unarchived`), `detail` (jsonb), `created_at`. Written in the same transaction as the change. Read by those who manage packages (`GET /packages/{id}/events`) and shown collapsibly in the package edit form.
+
 ### units
 | Column | Type | Notes |
 |---|---|---|
