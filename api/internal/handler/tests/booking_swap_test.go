@@ -126,6 +126,9 @@ func TestReturnFlow_DelayedTriggersSwap(t *testing.T) {
 		for _, e := range events {
 			if e["event_type"] == "swap" {
 				found = true
+				if e["metadata"].(map[string]any)["system"] != true {
+					t.Errorf("expected an automatic swap to be a system action, got %v", e["metadata"])
+				}
 			}
 		}
 		if !found {

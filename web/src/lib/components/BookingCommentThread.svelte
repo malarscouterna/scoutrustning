@@ -55,7 +55,11 @@
 		{#each events as event (event.id)}
 			<div class="px-4 py-2 text-sm {event.event_type === 'rejected' ? 'bg-red-50' : event.event_type === 'approved' ? 'bg-green-50' : 'bg-neutral-50'}">
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500 mb-0.5">
-					<UserBadge userId={event.actor_id} name={event.actor_name} picture={event.actor_picture} contextBookingId={bookingId} size={18} />
+					{#if event.metadata?.system}
+						<span class="font-medium">{m.page_booking_system_actor()}</span>
+					{:else}
+						<UserBadge userId={event.actor_id} name={event.actor_name} picture={event.actor_picture} contextBookingId={bookingId} size={18} />
+					{/if}
 					{#if event.event_type !== 'items_changed' && event.event_type !== 'shares_changed'}
 						<span>
 							{msg(`page_booking_event_${event.event_type}`) ?? event.event_type}

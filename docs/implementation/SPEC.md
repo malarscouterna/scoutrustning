@@ -485,12 +485,14 @@ Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booki
 | id | uuid | PK |
 | booking_id | uuid | FK → bookings |
 | actor_id | text | FK → users |
-| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed, auto_archived, swap, reopened, pickup_finished, shares_changed |
+| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed, auto_archived, swap, reopened, pickup_started, pickup_finished, return_marked, return_finished, copied, shares_changed |
 | message | text | Human-readable message (approval comment, leader explanation, etc.) |
 | metadata | jsonb | Structured data (items added/removed, old/new dates, share changes, etc.) |
 | created_at | timestamptz | |
 
 `items_changed` (item add/remove) and `shares_changed` (share add/remove) merge a burst of same-actor actions within 10 minutes into one row, bumping `created_at` so it sorts as the latest activity. A different actor or intervening event starts a new row. `shares_changed` stores `{"changes": [...]}` in `metadata` (action, target type/name, permission for additions) and a rendered summary in `message`; it is shown to everyone with view access in the booking comment thread, with no notification sent. Opposite actions for the same target within the window collapse to their net effect (add then remove drops the target; remove then add keeps the latest permission), and an event left with no changes is deleted. Dates/details changes also appear in the thread.
+
+Every booking-changing action is logged: create (as the pre-submission `items_changed` entry), cancel, date and title/team/external borrower changes, start and finish pickup, manual and automatic swaps, delayed/damaged/missing marks (`return_marked`, merged like `items_changed`), finish return, reopening a returned booking and copying (on both bookings). Deliberately not logged: ticking items picked up or returned OK, and reopening a rejected booking. Automatic swaps for delayed or broken items carry `metadata.system = true` and are shown as system actions, since `actor_id` is required.
 
 ### product_images
 | Column | Type | Notes |

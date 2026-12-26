@@ -653,6 +653,10 @@ Full internationalisation system covering both frontend and backend. See [i18n.m
 
 ## 2026-12-26
 
+### Booking action log
+
+Every booking-changing action now writes a `booking_events` entry (migration 00035 adds `pickup_started`, `return_marked`, `return_finished`, `copied`). Automatic swaps for delayed items are shown as system actions. See the `booking_events` section of [SPEC.md](SPEC.md).
+
 ### Archive rule on all status changes
 
 The status endpoint, the article edit and quantity count reduction now archive by the same rule as bulk archive, under the assignment lock. The UI lists the blocking bookings.

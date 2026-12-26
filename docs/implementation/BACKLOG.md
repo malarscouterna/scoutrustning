@@ -51,13 +51,9 @@ Remaining from the original item:
 
 Ability to add another user (manager or trusted) to an issue by mentioning them in a comment. Requires notification infrastructure (Step 7+).
 
-## Booking editing - change tracking via booking_events
+## Booking editing - revert changes from the thread
 
-The `booking_events` table supports mutation tracking event types (`items_changed`, `dates_changed`, `details_changed`) with a `metadata` jsonb column. `items_changed` is now logged in `AddItems`/`RemoveItem` (merged per actor within a 10-minute window, see the comment-thread redesign in `docs/implementation/pre-release.md` item 7) and rendered in the booking event thread (`SwapItem` is the delayed-pickup swap flow and intentionally does not log it). Remaining:
-
-1. Log `dates_changed` events in the Update handler
-2. Log `details_changed` for unit/title changes
-3. Eventually: "revert this change" button
+Booking changes are logged in `booking_events`. Possible follow-up: a "revert this change" button.
 
 ## Quantity-tracked items - manager UI
 
@@ -290,3 +286,11 @@ First version of [packages.md](packages.md) ships the backend with name, descrip
 ## Concurrent add-items race
 
 `POST /bookings/{id}/items` reads availability and inserts items without a lock, so two concurrent requests on the same booking can fail with a 500 (duplicate article), and requests on different bookings can assign the same article. `POST /bookings/{id}/apply-package` already serialises per group with a transaction-scoped advisory lock (`LockGroupForPackageApply`) and re-reads the booking inside it; `AddItems` (and swap/date changes) should take the same lock inside a transaction.
+
+## Reclaiming an article without an availability check
+
+Ticking a `not_picked_up` item as picked up, or undoing a return, reclaims the article without checking that it has not been given to another booking.
+
+## Swapped-in article with a higher approval level
+
+A swap (automatic or manual) can put an article on a booking that needs a higher approval level than the one it replaces, without re-evaluating approval.

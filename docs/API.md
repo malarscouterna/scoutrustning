@@ -639,7 +639,11 @@ Get the event history for a booking. Returns all booking events ordered chronolo
 ]
 ```
 
-Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`, `auto_archived`, `swap`, `reopened`, `pickup_finished`, `shares_changed`.
+Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`, `auto_archived`, `swap`, `reopened`, `pickup_started`, `pickup_finished`, `return_marked`, `return_finished`, `copied`, `shares_changed`.
+
+Every action that changes a booking logs an event. Ticking single items as picked up or returned OK does not, and neither does reopening a rejected booking by editing it. A new booking starts with a pre-submission `items_changed` entry, which later item changes merge into. `message` is a stored Swedish summary; clients localise the event type. `metadata.system` is `true` on automatic swaps for delayed or broken items: show the system, not `actor_id` (which holds the waiting booking's creator), as the actor. `copied` is logged on both bookings, with `metadata.to` on the source and `metadata.from` on the copy.
+
+`return_marked` collects items marked `delayed`, `reported_usable`, `reported_unusable` or `missing` (`metadata.items`: `item_id`, `name`, `status`, `expected_return_date`), merging per actor within 10 minutes; a new mark on an item replaces its earlier one.
 
 `items_changed` and `shares_changed` collapse a burst of actions by the same
 actor into a single row when they stay within 10 minutes of each other and no
@@ -713,7 +717,7 @@ Transition a confirmed or approved booking to `picked_up`. Once in `picked_up` s
 **Response** `200` | `400` | `403` | `404`
 
 ### `POST /api/v1/bookings/{id}/finish-pickup`
-Finish a partial pickup. Items still lacking a pickup status are set to `not_picked_up`, which releases their reservation (they become bookable for overlapping dates) and excludes them from the return checklist. At least one item must already be marked `picked_up` or `swapped`; the booking stays in `picked_up` status so collected items can be returned normally. Logs a `pickup_finished` booking event with the number of released items in `metadata.not_picked_up`. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
+Finish a partial pickup. Items still lacking a pickup status are set to `not_picked_up`, which releases their reservation (they become bookable for overlapping dates) and excludes them from the return checklist. At least one item must already be marked `picked_up` or `swapped`; the booking stays in `picked_up` status so collected items can be returned normally. Logs a `pickup_finished` booking event with the number of released items (possibly 0) in `metadata.not_picked_up`; finishing again without releasing anything logs nothing. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
 
 **Response** `200` | `400` | `403` | `404`
 
@@ -752,7 +756,7 @@ Transition a picked_up booking to `returned`. All items must have a final return
 **Response** `200` | `400` | `403` | `404`
 
 ### `PUT /api/v1/bookings/{id}/items/{itemId}/return`
-Set the return status for a single booking item. Booking must be in `picked_up` status. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
+Set the return status for a single booking item. Booking must be in `picked_up` or `returned` status; a successful change to a `returned` booking reopens it to `picked_up` and logs a `reopened` event. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
 
 Side effects: `reported_usable`/`reported_unusable`/`missing` no longer set article status directly. The caller is expected to create an issue via `POST /api/v1/issues` with the matching severity and `booking_id`. Article status is then derived from open issues. The `lost` return status has been removed - use `missing` severity when creating an issue.
 
