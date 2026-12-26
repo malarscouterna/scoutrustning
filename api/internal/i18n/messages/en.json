@@ -329,6 +329,8 @@
   "page_booking_needs_review_line": "The booking will be sent for review",
   "page_booking_rejected_notice": "The booking was rejected. Edit it and resubmit.",
   "page_booking_comment_thread_heading": "Comments",
+  "page_booking_events_show_all": "Show all ({count})",
+  "page_booking_events_show_fewer": "Show fewer",
   "page_booking_btn_send_comment": "Send",
   "page_booking_btn_start_pickup": "Start pickup",
   "page_booking_btn_view_pickup": "View pickup",

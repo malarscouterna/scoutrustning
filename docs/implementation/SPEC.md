@@ -494,6 +494,8 @@ Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booki
 
 Every booking-changing action is logged: create (as the pre-submission `items_changed` entry), cancel, date and title/team/external borrower changes, start and finish pickup, manual and automatic swaps, delayed/damaged/missing marks (`return_marked`, merged like `items_changed`), finish return, reopening a returned booking and copying (on both bookings). Deliberately not logged: ticking items picked up or returned OK, and reopening a rejected booking. Automatic swaps for delayed or broken items carry `metadata.system = true` and are shown as system actions, since `actor_id` is required.
 
+A log with more than 8 entries is collapsed in the UI: the latest 5, every message a person typed (notes, and messages given on submit, approve or reject; `typed_message` from the events endpoint) and the latest rejection stay visible, and the rest sit behind a "Show all (N)" button (N is the total) that can collapse them again.
+
 ### product_images
 | Column | Type | Notes |
 |---|---|---|

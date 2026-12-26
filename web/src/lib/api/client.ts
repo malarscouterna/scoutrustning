@@ -208,6 +208,8 @@ export interface BookingEvent {
 	message: string;
 	metadata: Record<string, any>;
 	created_at: string;
+	/** The message holds text a person typed; only set by `listBookingEvents`. */
+	typed_message?: boolean;
 }
 
 export interface AvailabilityGroup {

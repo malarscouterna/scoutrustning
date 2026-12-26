@@ -130,7 +130,7 @@ Om du ändrar datum och något av de exakta exemplaren inte är ledigt byter sys
 
 #### Kommentarer och händelser
 
-Kommentarstråden finns alltid på bokningssidan, även innan bokningen skickats in. Du kan skriva en kommentar medan du bygger bokningen, till exempel för att förklara något för utrustningsansvarig. I tråden visas också händelser automatiskt: inskickning, godkännande, nekande, avbokning, när föremål läggs till eller tas bort, när bokningen delas eller en delning tas bort, automatisk arkivering och när systemet byter ut ett föremål. Allt visas i tidsordning.
+Kommentarstråden finns alltid på bokningssidan, även innan bokningen skickats in. Du kan skriva en kommentar medan du bygger bokningen, till exempel för att förklara något för utrustningsansvarig. I tråden visas också händelser automatiskt: inskickning, godkännande, nekande, avbokning, när föremål läggs till eller tas bort, när bokningen delas eller en delning tas bort, automatisk arkivering och när föremål byts ut. Även ändrade datum och uppgifter, påbörjad och avslutad uthämtning, rapporterade förseningar, skador och saknade föremål, avslutad återlämning och kopiering av bokningen loggas. Enskilda avprickningar loggas inte. Allt visas i tidsordning. Har tråden fler än 8 poster visas de 5 senaste, alla poster där någon har skrivit ett meddelande (även vid inskickning, godkännande eller nekande) och det senaste nekandet - tryck på **Visa alla** för att se resten.
 
 #### Kopiera en bokning
 

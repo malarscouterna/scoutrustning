@@ -751,7 +751,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 				txh.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
 					GroupID: claims.GroupID, BookingID: bookingID,
 					ActorID: claims.MemberID, EventType: "submitted",
-					Message:  "Bokning behöver godkännande efter byte av avdelning",
+					Message:  teamChangeNeedsApprovalMessage,
 					Metadata: []byte("{}"),
 				})
 			} else if !needs && updated.Status == "submitted" {
@@ -1247,7 +1247,17 @@ func (h *BookingHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to list events")
 		return
 	}
-	WriteJSON(w, http.StatusOK, events)
+	out := make([]bookingEventResponse, len(events))
+	for i, e := range events {
+		out[i] = bookingEventResponse{ListBookingEventsRow: e, TypedMessage: hasTypedMessage(e.EventType, e.Message)}
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+type bookingEventResponse struct {
+	db.ListBookingEventsRow
+	// TypedMessage marks text written by a person, which the UI never hides.
+	TypedMessage bool `json:"typed_message"`
 }
 
 // AddNote adds a note event to a booking. Any user with access can add notes regardless of status.

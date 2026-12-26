@@ -329,6 +329,8 @@
   "page_booking_needs_review_line": "Bokningen skickas för granskning",
   "page_booking_rejected_notice": "Bokningen nekades. Redigera den och skicka in igen.",
   "page_booking_comment_thread_heading": "Kommentarer",
+  "page_booking_events_show_all": "Visa alla ({count})",
+  "page_booking_events_show_fewer": "Visa färre",
   "page_booking_btn_send_comment": "Skicka",
   "page_booking_btn_start_pickup": "Starta utlämning",
   "page_booking_btn_view_pickup": "Se utlämning",

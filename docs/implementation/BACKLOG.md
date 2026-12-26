@@ -225,10 +225,6 @@ The booking detail page (`/bookings/[id]`) shows an overview hub when `booking.s
 
 When a user wants to consolidate two active pickups into one, there is no merge flow. Currently they must create a new booking. Deferred from pickup/return revamp.
 
-## Rejected bookings in the delayed-return waiting query
-
-`FindWaitingBookingItemsForArticle` (the "next expected user" preview and the delayed-return swap resolver) lists `draft`, `submitted`, `approved`, `confirmed` but not `rejected`. Rejected bookings hold their items until resubmitted or auto-archived (see `docs/implementation/pre-release.md`), so they arguably belong in that set. Left out during the 2026-12-02 availability fix because it changes swap/notification behaviour and needs its own test.
-
 ## Transient testcontainer termination under concurrent Docker work
 
 `go test ./internal/handler/tests/` has intermittently failed with "Container terminated" when another Docker build (for example `docker compose ... --build` during a web build) runs at the same time. A rerun alone passes. It looks like testcontainers/ryuk contention rather than a test or product failure. Consider serialising container builds in CI or giving testcontainers a dedicated network/ryuk configuration.
@@ -282,10 +278,6 @@ First version of [packages.md](packages.md) ships the backend with name, descrip
 - **Compare** - compare a booking against a package.
 - **Article page, remainder** - create a new package inline from "Add to kit"; edit or remove a line from the article page.
 - **Browse, remainder** - a compact package indicator on browse rows.
-
-## Concurrent add-items race
-
-`POST /bookings/{id}/items` reads availability and inserts items without a lock, so two concurrent requests on the same booking can fail with a 500 (duplicate article), and requests on different bookings can assign the same article. `POST /bookings/{id}/apply-package` already serialises per group with a transaction-scoped advisory lock (`LockGroupForPackageApply`) and re-reads the booking inside it; `AddItems` (and swap/date changes) should take the same lock inside a transaction.
 
 ## Reclaiming an article without an availability check
 

@@ -20,6 +20,25 @@
 	let noteMessage = $state('');
 	let error = $state('');
 
+	// A long log is collapsed to the latest entries, every message a person
+	// typed and the latest rejection.
+	const COLLAPSE_ABOVE = 8;
+	const ALWAYS_LATEST = 5;
+	let expanded = $state(false);
+
+	let hiddenIds = $derived.by(() => {
+		if (events.length <= COLLAPSE_ABOVE) return new Set<string>();
+		const rejectionId = events.findLast((e) => e.event_type === 'rejected')?.id;
+		return new Set(
+			events
+				.slice(0, -ALWAYS_LATEST)
+				.filter((e) => !e.typed_message && e.id !== rejectionId)
+				.map((e) => e.id)
+		);
+	});
+	// The button sits where the first hidden entry is.
+	let toggleId = $derived(events.find((e) => hiddenIds.has(e.id))?.id);
+
 	async function loadEvents() {
 		try {
 			events = await api.listBookingEvents(bookingId);
@@ -53,24 +72,36 @@
 {#if events.length > 0}
 	<div class="border rounded mb-3 divide-y">
 		{#each events as event (event.id)}
-			<div class="px-4 py-2 text-sm {event.event_type === 'rejected' ? 'bg-red-50' : event.event_type === 'approved' ? 'bg-green-50' : 'bg-neutral-50'}">
-				<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500 mb-0.5">
-					{#if event.metadata?.system}
-						<span class="font-medium">{m.page_booking_system_actor()}</span>
-					{:else}
-						<UserBadge userId={event.actor_id} name={event.actor_name} picture={event.actor_picture} contextBookingId={bookingId} size={18} />
+			{#if event.id === toggleId}
+				<button
+					type="button"
+					onclick={() => (expanded = !expanded)}
+					aria-expanded={expanded}
+					class="block w-full px-4 py-2 text-sm text-blue-700 underline text-left"
+				>
+					{expanded ? m.page_booking_events_show_fewer() : m.page_booking_events_show_all({ count: String(events.length) })}
+				</button>
+			{/if}
+			{#if expanded || !hiddenIds.has(event.id)}
+				<div class="px-4 py-2 text-sm {event.event_type === 'rejected' ? 'bg-red-50' : event.event_type === 'approved' ? 'bg-green-50' : 'bg-neutral-50'}">
+					<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500 mb-0.5">
+						{#if event.metadata?.system}
+							<span class="font-medium">{m.page_booking_system_actor()}</span>
+						{:else}
+							<UserBadge userId={event.actor_id} name={event.actor_name} picture={event.actor_picture} contextBookingId={bookingId} size={18} />
+						{/if}
+						{#if event.event_type !== 'items_changed' && event.event_type !== 'shares_changed'}
+							<span>
+								{msg(`page_booking_event_${event.event_type}`) ?? event.event_type}
+							</span>
+						{/if}
+						<span>{new Date(event.created_at).toLocaleDateString('sv', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+					</div>
+					{#if event.message}
+						<p class="text-neutral-700">{event.message}</p>
 					{/if}
-					{#if event.event_type !== 'items_changed' && event.event_type !== 'shares_changed'}
-						<span>
-							{msg(`page_booking_event_${event.event_type}`) ?? event.event_type}
-						</span>
-					{/if}
-					<span>{new Date(event.created_at).toLocaleDateString('sv', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
 				</div>
-				{#if event.message}
-					<p class="text-neutral-700">{event.message}</p>
-				{/if}
-			</div>
+			{/if}
 		{/each}
 	</div>
 {/if}
