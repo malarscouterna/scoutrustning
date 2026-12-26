@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Team notifications follow the team by default again
+
+On the profile, "Föredra gemensam" again means no own choice and is highlighted until the person picks "Alltid" or "Aldrig". The team/role rows are collapsed by default behind "Anpassa". See [notifications.md](notifications.md#dispatch-and-suppression).
+
 ### Choose lines and quantities when adding from a kit
 
 The kit dialog lets each line be left out or given another quantity, capped by what is free for the booking's dates. `apply-package` takes the choice as `lines`. Kit covers are now shown in their own proportions instead of the blurred-fill square. See [packages.md](packages.md) and [API.md](../API.md).
@@ -82,7 +86,7 @@ See [packages.md](packages.md) for the design and the status of the first versio
 See [notifications.md](notifications.md#dispatch-and-suppression).
 
 - Personal email is skipped only when a shared channel of the recipient's own team got the event. All manager teams are addressed, and reminders and overdue alerts now reach shared channels.
-- "Föredra gemensam" stores an explicit `if_no_broadcast` choice instead of following the default.
+- "Föredra gemensam" stores an explicit `if_no_broadcast` choice instead of following the default. **UPDATE**: reverted; it means no own choice again (saves `null`, highlighted without an override).
 
 ## 2026-12-04
 

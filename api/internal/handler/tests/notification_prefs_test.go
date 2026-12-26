@@ -99,6 +99,26 @@ func TestNotificationPrefs(t *testing.T) {
 		}
 	})
 
+	t.Run("PUT null removes the override for that event", func(t *testing.T) {
+		put := func(value any) {
+			t.Helper()
+			body, _ := json.Marshal(map[string]any{"booking_confirmed": value})
+			resp, err := leader.Put("/api/v1/me/notification-prefs", bytes.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusNoContent {
+				t.Fatalf("expected 204, got %d", resp.StatusCode)
+			}
+		}
+		put(map[string]string{"personal_email_policy": "never"})
+		put(nil)
+		if got := getPrefs(t, leader)["booking_confirmed"]; got["source"] != "system_default" {
+			t.Errorf("expected the default to apply again, got %v", got)
+		}
+	})
+
 	t.Run("DELETE reverts to system defaults", func(t *testing.T) {
 		// First set a pref
 		body, _ := json.Marshal(map[string]any{

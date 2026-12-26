@@ -51,6 +51,7 @@ The `smtp_key_encrypted` field is never returned in API responses. The group set
 All sends go through `delivery.send` (`api/internal/notifications/dispatch.go`): an audience is a set of teams (shared channels) plus a set of people (personal email).
 
 - **`if_no_broadcast`** ("Föredra gemensam") skips the personal email only when a shared channel of a team *the person belongs to* actually got this event. A channel that is disabled for the event, not configured, or failed to send does not count.
+- **Settings UI, team/role events**: collapsed by default behind "Anpassa", with a summary of how many own choices there are. "Föredra gemensam" is the default and means no own choice (it saves `null` and is highlighted whenever there is no user override), so the team, group or system default applies - usually a shared notice, with personal email only without a shared channel. "Alltid" and "Aldrig" change only the personal email; shared notices are not affected. A stored user value of `if_no_broadcast` is shown as "Föredra gemensam" and still applies as the person's own choice until that button is pressed.
 - Team-level policy defaults apply only to that team's members.
 - **Several teams** (e.g. a manager who is also in the booking team): the most talkative team default wins (`always` > `if_no_broadcast` > `never`). The person's own choice always wins.
 - **Rejections and assignments** concern one person: team and group personal-email policies are ignored. The booking team's shared channels hear about rejections by default (toggle `booking_rejected`).
