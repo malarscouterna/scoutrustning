@@ -343,6 +343,8 @@
   "copy_booking_modal_heading": "Kopiera bokning",
   "copy_booking_modal_btn_confirm": "Skapa kopia",
   "copy_booking_success": "Bokningen kopierades",
+  "copy_booking_btn_open": "Öppna kopian",
+  "copy_booking_items_skipped": "{count} av {total} föremål kunde inte kopieras eftersom inget likvärdigt exemplar är ledigt de datumen.",
   "page_booking_event_submitted": "skickade för godkännande",
   "page_booking_event_approved": "godkände",
   "page_booking_event_rejected": "nekade",

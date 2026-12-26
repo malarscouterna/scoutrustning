@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -505,6 +506,18 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A date change checks availability and may swap articles, so the whole
+	// edit runs under the assignment lock. A rejected edit changes nothing.
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+	if booking.Status == "picked_up" || !isEditable(booking.Status) {
+		WriteError(w, http.StatusBadRequest, "booking is not editable")
+		return
+	}
+
 	params := db.UpdateBookingParams{
 		ID:                    bookingID,
 		GroupID:               claims.GroupID,
@@ -555,7 +568,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			}
 			// Reject a team that does not belong to the caller's group, whether
 			// or not the caller is a manager - ownership can never cross tenants.
-			if _, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: id, GroupID: claims.GroupID}); err != nil {
+			if _, err := txh.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: id, GroupID: claims.GroupID}); err != nil {
 				WriteError(w, http.StatusBadRequest, "team not found")
 				return
 			}
@@ -583,11 +596,11 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		ownershipChanged = true
 	}
 	if ownershipChanged {
-		if !h.canManageBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+		if !txh.canManageBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
 			WriteError(w, http.StatusForbidden, "forbidden")
 			return
 		}
-		if !h.canOwnBookingAs(r, claims, params.UsedByTeamID) {
+		if !txh.canOwnBookingAs(r, claims, params.UsedByTeamID) {
 			WriteError(w, http.StatusForbidden, "forbidden")
 			return
 		}
@@ -600,7 +613,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// (parsed vs. scanned from the DB).
 	datesChanged := !params.StartDate.Time.Equal(booking.StartDate.Time) || !params.EndDate.Time.Equal(booking.EndDate.Time)
 	if datesChanged {
-		items, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+		items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err != nil {
@@ -608,7 +621,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		available, err := h.Q.AvailableArticlesExcludingBooking(r.Context(), db.AvailableArticlesExcludingBookingParams{
+		available, err := txh.Q.AvailableArticlesExcludingBooking(r.Context(), db.AvailableArticlesExcludingBookingParams{
 			GroupID:          claims.GroupID,
 			ExcludeBookingID: bookingID,
 			ExcludeOwnItems:  false,
@@ -647,63 +660,37 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			// an equivalent unit for the new date range before falling back to
 			// the 409 - the user doesn't care which physical unit they end up
 			// with, only that they have one.
-			//
-			// Find-and-swap runs in one transaction so FindReplacementArticle's
-			// FOR UPDATE SKIP LOCKED lock on the candidate row is held until the
-			// swap that consumes it commits - otherwise this request and a
-			// concurrent nightly-job/other-request swap could both select the
-			// same free unit before either commits.
-			var noReplacement bool
-			replacementID, err := func() (pgtype.UUID, error) {
-				tx, err := h.Pool.Begin(r.Context())
-				if err != nil {
-					return pgtype.UUID{}, err
-				}
-				defer tx.Rollback(r.Context()) //nolint:errcheck
-				txQ := h.Q.WithTx(tx)
-
-				replacementID, err := txQ.FindReplacementArticle(r.Context(), db.FindReplacementArticleParams{
-					GroupID:        claims.GroupID,
-					CommercialName: item.CommercialName,
-					LocationID:     item.LocationID,
-					Statuses:       []string{"ok", "reported_usable"},
-					ExcludeIds:     excludeIDs,
-					StartDate:      params.StartDate,
-					EndDate:        params.EndDate,
-				})
-				if err != nil {
-					noReplacement = true
-					return pgtype.UUID{}, err
-				}
-
-				if _, err := txQ.SwapBookingItemArticleByArticle(r.Context(), db.SwapBookingItemArticleByArticleParams{
+			replacementID, err := txh.Q.FindReplacementArticle(r.Context(), db.FindReplacementArticleParams{
+				GroupID:        claims.GroupID,
+				CommercialName: item.CommercialName,
+				LocationID:     item.LocationID,
+				Statuses:       []string{"ok", "reported_usable"},
+				ExcludeIds:     excludeIDs,
+				StartDate:      params.StartDate,
+				EndDate:        params.EndDate,
+			})
+			if errors.Is(err, pgx.ErrNoRows) {
+				conflictNames = append(conflictNames, item.CommonName)
+				conflictIDs = append(conflictIDs, formatUUID(item.ArticleID))
+				continue
+			}
+			if err == nil {
+				_, err = txh.Q.SwapBookingItemArticleByArticle(r.Context(), db.SwapBookingItemArticleByArticleParams{
 					NewArticleID: replacementID,
 					OldArticleID: item.ArticleID,
 					BookingID:    bookingID,
 					GroupID:      claims.GroupID,
-				}); err != nil {
-					return pgtype.UUID{}, err
-				}
-
-				if err := tx.Commit(r.Context()); err != nil {
-					return pgtype.UUID{}, err
-				}
-				return replacementID, nil
-			}()
+				})
+			}
 			if err != nil {
-				if noReplacement {
-					conflictNames = append(conflictNames, item.CommonName)
-					conflictIDs = append(conflictIDs, formatUUID(item.ArticleID))
-					continue
-				}
 				WriteError(w, http.StatusInternalServerError, "failed to swap article")
 				return
 			}
 
 			excludeIDs = append(excludeIDs, replacementID)
-			replacement, err := h.Q.GetArticle(r.Context(), db.GetArticleParams{ID: replacementID, GroupID: claims.GroupID})
+			replacement, err := txh.Q.GetArticle(r.Context(), db.GetArticleParams{ID: replacementID, GroupID: claims.GroupID})
 			if err == nil {
-				if _, err := h.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
+				if _, err := txh.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
 					GroupID:   claims.GroupID,
 					BookingID: bookingID,
 					ActorID:   claims.MemberID,
@@ -732,9 +719,9 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	// Only downgrade the booking once every validation has passed: a rejected
 	// edit (bad dates, unavailable items) must leave the status untouched.
-	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
+	booking.Status = txh.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 
-	updated, err := h.Q.UpdateBooking(r.Context(), params)
+	updated, err := txh.Q.UpdateBooking(r.Context(), params)
 	if err != nil {
 		slog.Error("failed to update booking", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to update booking")
@@ -744,19 +731,19 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// If team changed on a confirmed booking, re-evaluate approval
 	teamChanged := params.UsedByTeamID != booking.UsedByTeamID
 	if teamChanged && updated.Status != "draft" && updated.Status != "returned" && updated.Status != "cancelled" {
-		maxLevel, err := h.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
+		maxLevel, err := txh.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, updated.UsedByTeamID)
+			teamAccess := txh.resolveBookingAccess(r.Context(), claims.GroupID, updated.UsedByTeamID)
 			needs := needsApprovalForLevel(maxLevel.(string), updated.UsedByTeamID, teamAccess)
 
 			if needs && (updated.Status == "confirmed" || updated.Status == "approved") {
 				// Downgrade: new team needs approval
-				updated, _ = h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+				updated, _ = txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 					ID: bookingID, GroupID: claims.GroupID, Status: "submitted",
 				})
-				h.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
+				txh.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
 					GroupID: claims.GroupID, BookingID: bookingID,
 					ActorID: claims.MemberID, EventType: "submitted",
 					Message:  "Bokning behöver godkännande efter byte av avdelning",
@@ -764,13 +751,18 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 				})
 			} else if !needs && updated.Status == "submitted" {
 				// Upgrade: new team doesn't need approval
-				updated, _ = h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+				updated, _ = txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 					ID: bookingID, GroupID: claims.GroupID, Status: "confirmed",
 				})
 			}
 		}
 	}
 
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update booking", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
 	WriteJSON(w, http.StatusOK, updated)
 }
 
@@ -811,7 +803,17 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	available, err := h.availableForNewItems(r.Context(), claims.GroupID, booking)
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+	if !isEditable(booking.Status) {
+		WriteError(w, http.StatusBadRequest, "booking is not editable")
+		return
+	}
+
+	available, err := txh.availableForNewItems(r.Context(), claims.GroupID, booking)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to check availability")
 		return
@@ -827,7 +829,10 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	added, err := h.addArticlesToBooking(r.Context(), claims, &booking, matching)
+	added, err := txh.addArticlesToBooking(r.Context(), claims, &booking, matching)
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
 	if err != nil {
 		slog.Error("failed to add booking item", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to add item")
@@ -1549,8 +1554,18 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+	if booking.Status != "picked_up" {
+		WriteError(w, http.StatusBadRequest, "booking must be in picked_up status")
+		return
+	}
+
 	// Verify the new article is available for this booking's dates
-	available, err := h.Q.AvailableArticlesExcludingBooking(r.Context(), db.AvailableArticlesExcludingBookingParams{
+	available, err := txh.Q.AvailableArticlesExcludingBooking(r.Context(), db.AvailableArticlesExcludingBookingParams{
 		GroupID:          claims.GroupID,
 		ExcludeBookingID: bookingID,
 		ExcludeOwnItems:  true,
@@ -1574,7 +1589,7 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := h.Q.SwapBookingItemArticle(r.Context(), db.SwapBookingItemArticleParams{
+	item, err := txh.Q.SwapBookingItemArticle(r.Context(), db.SwapBookingItemArticleParams{
 		ID: itemID, GroupID: claims.GroupID, BookingID: bookingID,
 		NewArticleID: newArticleID,
 	})
@@ -1582,9 +1597,13 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusNotFound, "item not found")
 		return
 	}
-	LogArticleEvent(r.Context(), h.Q, claims, newArticleID, "picked_up", "Swapped in during pickup", map[string]string{
+	LogArticleEvent(r.Context(), txh.Q, claims, newArticleID, "picked_up", "Swapped in during pickup", map[string]string{
 		"booking_id": formatUUID(bookingID),
 	})
+	if err := tx.Commit(r.Context()); err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to swap article")
+		return
+	}
 	WriteJSON(w, http.StatusOK, item)
 }
 
@@ -1837,8 +1856,10 @@ func (h *BookingHandler) DelayPreview(w http.ResponseWriter, r *http.Request) {
 }
 
 // Copy creates a new draft booking with the same unit and items as the source.
-// Dates are left as a placeholder (today + 7 days) since the user needs to pick new dates.
-// Items that no longer exist are silently skipped.
+// The request may carry the new dates; without them a placeholder (today + 7
+// days) is used until the user picks some. An item whose article is not free for
+// those dates gets an equivalent unit, or is left out when there is none
+// (items_copied < items_total).
 func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	sourceID, err := parseUUID(chi.URLParam(r, "id"))
@@ -1867,7 +1888,39 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sourceItems, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+	var req struct {
+		StartDate string `json:"start_date"`
+		EndDate   string `json:"end_date"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		WriteError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	startDate := time.Now()
+	endDate := startDate.AddDate(0, 0, 7)
+	if req.StartDate != "" || req.EndDate != "" {
+		if startDate, err = time.Parse("2006-01-02", req.StartDate); err != nil {
+			WriteError(w, http.StatusBadRequest, "invalid start_date")
+			return
+		}
+		if endDate, err = time.Parse("2006-01-02", req.EndDate); err != nil {
+			WriteError(w, http.StatusBadRequest, "invalid end_date")
+			return
+		}
+		if endDate.Before(startDate) {
+			WriteError(w, http.StatusBadRequest, "end_date must be after start_date")
+			return
+		}
+	}
+
+	tx, txQ, err := beginAssignment(r.Context(), h.Pool, h.Q, claims.GroupID)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to create copy")
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+
+	sourceItems, err := txQ.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 		BookingID: sourceID, GroupID: claims.GroupID,
 	})
 	if err != nil {
@@ -1875,16 +1928,14 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create new draft with same unit, placeholder dates
-	now := time.Now()
-	newBooking, err := h.Q.CreateBooking(r.Context(), db.CreateBookingParams{
+	newBooking, err := txQ.CreateBooking(r.Context(), db.CreateBookingParams{
 		GroupID:               claims.GroupID,
 		CreatedBy:             claims.MemberID,
 		UsedByTeamID:          source.UsedByTeamID,
 		UsedByExternal:        source.UsedByExternal,
 		UsedByExternalContact: source.UsedByExternalContact,
-		StartDate:             pgtype.Date{Time: now, Valid: true},
-		EndDate:               pgtype.Date{Time: now.AddDate(0, 0, 7), Valid: true},
+		StartDate:             pgtype.Date{Time: startDate, Valid: true},
+		EndDate:               pgtype.Date{Time: endDate, Valid: true},
 		Title:                 source.Title,
 	})
 	if err != nil {
@@ -1892,24 +1943,69 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Copy items, skip any that fail (article may have been deleted)
-	var copied int
-	for _, item := range sourceItems {
-		_, err := h.Q.AddBookingItem(r.Context(), db.AddBookingItemParams{
+	available, err := h.bound(txQ).availableForNewItems(r.Context(), claims.GroupID, db.GetBookingRow{
+		ID: newBooking.ID, StartDate: newBooking.StartDate, EndDate: newBooking.EndDate,
+	})
+	if err != nil {
+		slog.Error("failed to check availability", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to check availability")
+		return
+	}
+	articleIDs := copyAssignments(sourceItems, available)
+	for _, articleID := range articleIDs {
+		if _, err := txQ.AddBookingItem(r.Context(), db.AddBookingItemParams{
 			GroupID:   claims.GroupID,
 			BookingID: newBooking.ID,
-			ArticleID: item.ArticleID,
-		})
-		if err == nil {
-			copied++
+			ArticleID: articleID,
+		}); err != nil {
+			slog.Error("failed to copy booking item", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to create copy")
+			return
 		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to create copy")
+		return
 	}
 
 	WriteJSON(w, http.StatusCreated, map[string]any{
 		"booking":      newBooking,
-		"items_copied": copied,
+		"items_copied": len(articleIDs),
 		"items_total":  len(sourceItems),
 	})
+}
+
+// copyAssignments picks the articles for a copy of items: the same article where
+// it is free, otherwise another free unit of the same product type and
+// location. Items with neither are left out.
+func copyAssignments(items []db.ListBookingItemsRow, available []db.AvailableArticlesExcludingBookingRow) []pgtype.UUID {
+	free := make(map[pgtype.UUID]bool, len(available))
+	for _, a := range available {
+		free[a.ID] = true
+	}
+	picked := make([]pgtype.UUID, 0, len(items))
+	// Keep the source's own articles first, so that a substitute never takes a
+	// unit that a later item holds itself.
+	var missing []db.ListBookingItemsRow
+	for _, item := range items {
+		if free[item.ArticleID] {
+			picked = append(picked, item.ArticleID)
+			delete(free, item.ArticleID)
+		} else {
+			missing = append(missing, item)
+		}
+	}
+	for _, item := range missing {
+		substitute := pickAvailable(available, func(a db.AvailableArticlesExcludingBookingRow) bool {
+			return free[a.ID] && a.LocationID == item.LocationID &&
+				linkScopeKey(a.CommercialName, a.CommonName) == linkScopeKey(item.CommercialName, item.CommonName)
+		}, 1)
+		if len(substitute) == 1 {
+			picked = append(picked, substitute[0].ID)
+			delete(free, substitute[0].ID)
+		}
+	}
+	return picked
 }
 
 // resolveBookingAccess returns the effective access level for a booking from

@@ -954,88 +954,27 @@ func (h *ArticleHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 		ids[i] = id
 	}
 
-	type conflict struct {
-		ArticleID    string `json:"article_id"`
-		ArticleName  string `json:"article_name"`
-		BookingID    string `json:"booking_id"`
-		BookingDates string `json:"booking_dates"`
-		BookingTeam  string `json:"booking_team"`
-	}
-
-	// For archive: check active booking conflicts and attempt auto-replacement
+	// Archiving swaps bookings onto other units, so the swaps and the status
+	// change are made together under the assignment lock.
+	var updated int64
 	if req.Status == "archived" {
-		conflicts, err := h.Q.ListActiveBookingConflicts(ctx, db.ListActiveBookingConflictsParams{
-			Ids: ids, GroupID: claims.GroupID,
-		})
+		n, conflicts, err := h.archiveArticles(ctx, claims, ids)
 		if err != nil {
-			slog.Error("failed to check booking conflicts", "error", err)
-			WriteError(w, http.StatusInternalServerError, "failed to check conflicts")
+			slog.Error("failed to archive articles", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to update")
 			return
 		}
-
-		var unresolvedConflicts []conflict
-		replacedArticles := map[string]bool{} // article IDs that were auto-replaced
-
-		for _, c := range conflicts {
-			artIDStr := formatUUID(c.ArticleID)
-			if replacedArticles[artIDStr] {
-				continue
-			}
-
-			// Get article info for replacement search
-			article, err := h.Q.GetArticle(ctx, db.GetArticleParams{ID: c.ArticleID, GroupID: claims.GroupID})
-			if err != nil {
-				continue
-			}
-
-			replacement, err := h.Q.FindReplacementArticle(ctx, db.FindReplacementArticleParams{
-				GroupID:        claims.GroupID,
-				CommercialName: article.CommercialName,
-				LocationID:     article.LocationID,
-				Statuses:       []string{"ok", "reported_usable"},
-				ExcludeIds:     ids,
-				StartDate:      c.BookingStartDate,
-				EndDate:        c.BookingEndDate,
-			})
-			if err != nil {
-				// No replacement found
-				startStr := c.BookingStartDate.Time.Format("2006-01-02")
-				endStr := c.BookingEndDate.Time.Format("2006-01-02")
-				unresolvedConflicts = append(unresolvedConflicts, conflict{
-					ArticleID:    artIDStr,
-					ArticleName:  c.ArticleName,
-					BookingID:    formatUUID(c.BookingID),
-					BookingDates: startStr + " — " + endStr,
-					BookingTeam:  c.BookingTeam,
-				})
-				continue
-			}
-
-			// Auto-swap in the booking
-			_, err = h.Q.SwapBookingItemArticleByArticle(ctx, db.SwapBookingItemArticleByArticleParams{
-				NewArticleID: replacement,
-				OldArticleID: c.ArticleID,
-				BookingID:    c.BookingID,
-				GroupID:      claims.GroupID,
-			})
-			if err != nil {
-				slog.Error("failed to swap article in booking", "error", err)
-				continue
-			}
-			replacedArticles[artIDStr] = true
-		}
-
-		if len(unresolvedConflicts) > 0 {
+		if len(conflicts) > 0 {
 			WriteJSON(w, http.StatusOK, map[string]any{
 				"updated":   0,
-				"conflicts": unresolvedConflicts,
+				"conflicts": conflicts,
 			})
 			return
 		}
+		updated = n
 	}
 
-	var updated int64
-	if req.Status != "" {
+	if req.Status != "" && req.Status != "archived" {
 		n, err := h.Q.BulkUpdateArticleStatus(ctx, db.BulkUpdateArticleStatusParams{
 			Status: req.Status, Ids: ids, GroupID: claims.GroupID,
 		})
@@ -1045,7 +984,8 @@ func (h *ArticleHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updated = n
-
+	}
+	if req.Status != "" {
 		for _, id := range ids {
 			LogArticleEvent(ctx, h.Q, claims, id, "status_change", req.Comment, map[string]string{
 				"new_status": req.Status,
