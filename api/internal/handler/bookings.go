@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -962,21 +963,17 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "booking not found")
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
 		return
 	}
-	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
 	if !isEditable(booking.Status) {
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return
 	}
 
-	items, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+	items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
 	if err != nil {
@@ -984,10 +981,11 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var articleID pgtype.UUID
-	found := false
+	found, collected := false, false
 	for _, item := range items {
 		if item.ID == itemID {
 			articleID = item.ArticleID
+			collected = isCollected(item)
 			found = true
 			break
 		}
@@ -1000,10 +998,10 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 	// Only downgrade the booking once the item is known to exist and belong to
 	// this booking: a 404 must leave the status untouched.
 	if !duringPickup(r, booking.Status) {
-		booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
+		booking.Status = txh.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 	}
 
-	err = h.Q.RemoveBookingItem(r.Context(), db.RemoveBookingItemParams{
+	err = txh.Q.RemoveBookingItem(r.Context(), db.RemoveBookingItemParams{
 		ID: itemID, GroupID: claims.GroupID, BookingID: bookingID,
 	})
 	if err != nil {
@@ -1011,24 +1009,37 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	LogArticleEvent(r.Context(), h.Q, claims, articleID, "unbooked", "Removed from booking", map[string]string{
+	LogArticleEvent(r.Context(), txh.Q, claims, articleID, "unbooked", "Removed from booking", map[string]string{
 		"booking_id": formatUUID(bookingID),
 	})
-	h.logItemsChangedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, 0, 1)
+	txh.logItemsChangedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, 0, 1)
 
 	// Auto-transition: if submitted booking no longer needs approval, auto-confirm
 	if booking.Status == "submitted" {
-		maxLevel, err := h.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
+		maxLevel, err := txh.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
+			teamAccess := txh.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
 			if !needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess) {
-				h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+				txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 					ID: bookingID, GroupID: claims.GroupID, Status: "confirmed",
 				})
 			}
 		}
+	}
+
+	// Removing the last collected item ends the pickup, like unticking it.
+	if collected {
+		if err := txh.revertEmptyPickup(r.Context(), claims, booking); err != nil {
+			slog.Error("failed to revert pickup", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to update booking")
+			return
+		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
 	}
 
 	w.WriteHeader(http.StatusNoContent)
@@ -1048,28 +1059,29 @@ func (h *BookingHandler) Reopen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "booking not found")
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
 		return
 	}
-	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
 
 	switch booking.Status {
 	case "draft":
 		// Already editable - idempotent no-op.
 	case "submitted", "approved", "confirmed", "rejected":
-		h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
+		txh.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
 	default:
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return
 	}
 
-	updated, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
+	updated, err := txh.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
 	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update booking", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to update booking")
 		return
 	}
@@ -1092,23 +1104,20 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&req)
 	}
 
-	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "booking not found")
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
 		return
 	}
-	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
-	if !isEditable(booking.Status) {
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+	// Collected items cannot be submitted: the booking stays picked up.
+	if booking.Status == "picked_up" || !isEditable(booking.Status) {
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return
 	}
 
 	needsApproval := req.ForceApproval
 	if !needsApproval {
-		maxLevel, err := h.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
+		maxLevel, err := txh.Q.BookingMaxApprovalLevel(r.Context(), db.BookingMaxApprovalLevelParams{
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err != nil {
@@ -1116,7 +1125,7 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
+		teamAccess := txh.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
 		needsApproval = needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess)
 	}
 
@@ -1125,7 +1134,7 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		newStatus = "submitted"
 	}
 
-	updated, err := h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+	updated, err := txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 		ID: bookingID, GroupID: claims.GroupID, Status: newStatus,
 	})
 	if err != nil {
@@ -1133,7 +1142,7 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, _ := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+	items, _ := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
 	message := fmt.Sprintf("%d föremål", len(items))
@@ -1144,7 +1153,7 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 	// Compare against the previous submission so a resubmit can send an
 	// item diff. The snapshot is stored on this submitted event for next time.
 	changes := notifications.BookingItemChanges{}
-	previous, prevErr := h.Q.GetLatestSubmittedBookingEvent(r.Context(), db.GetLatestSubmittedBookingEventParams{
+	previous, prevErr := txh.Q.GetLatestSubmittedBookingEvent(r.Context(), db.GetLatestSubmittedBookingEventParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
 	if prevErr == nil {
@@ -1153,13 +1162,18 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to load previous submitted booking event", "booking_id", bookingID, "error", prevErr)
 	}
 	snapshot, _ := json.Marshal(bookingItemsSnapshotFor(items))
-	h.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
+	txh.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
 		GroupID: claims.GroupID, BookingID: bookingID,
 		ActorID: claims.MemberID, EventType: "submitted",
 		Metadata: snapshot,
 		Message:  message,
 	})
 
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update booking", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
 		go notifications.SendBookingSubmitted(context.Background(), q, n, gn, b, notifications.Submission{
@@ -1172,6 +1186,9 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 
 	WriteJSON(w, http.StatusOK, updated)
 }
+
+// anyBooking is the permission check for routes that already require a manager.
+func anyBooking(*BookingHandler, context.Context, auth.Claims, bookingAccess) bool { return true }
 
 // Approve transitions a submitted booking to confirmed.
 func (h *BookingHandler) Approve(w http.ResponseWriter, r *http.Request) {
@@ -1189,7 +1206,13 @@ func (h *BookingHandler) Approve(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&req)
 	}
 
-	updated, err := h.Q.ApproveBooking(r.Context(), db.ApproveBookingParams{
+	txh, tx, _, ok := h.lockBooking(w, r, claims, bookingID, anyBooking)
+	if !ok {
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+
+	updated, err := txh.Q.ApproveBooking(r.Context(), db.ApproveBookingParams{
 		ID: bookingID, GroupID: claims.GroupID,
 	})
 	if err != nil {
@@ -1197,13 +1220,18 @@ func (h *BookingHandler) Approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
+	txh.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
 		GroupID: claims.GroupID, BookingID: bookingID,
 		ActorID: claims.MemberID, EventType: "approved",
 		Metadata: []byte("{}"),
 		Message:  req.Message,
 	})
 
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update booking", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
 		go notifications.SendBookingApproved(context.Background(), q, n, gn, b, claims.MemberID, req.Message, u)
@@ -1228,7 +1256,13 @@ func (h *BookingHandler) Reject(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&req)
 	}
 
-	updated, err := h.Q.RejectBooking(r.Context(), db.RejectBookingParams{
+	txh, tx, _, ok := h.lockBooking(w, r, claims, bookingID, anyBooking)
+	if !ok {
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+
+	updated, err := txh.Q.RejectBooking(r.Context(), db.RejectBookingParams{
 		ID: bookingID, GroupID: claims.GroupID,
 	})
 	if err != nil {
@@ -1236,13 +1270,18 @@ func (h *BookingHandler) Reject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
+	txh.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
 		GroupID: claims.GroupID, BookingID: bookingID,
 		ActorID: claims.MemberID, EventType: "rejected",
 		Metadata: []byte("{}"),
 		Message:  req.Message,
 	})
 
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update booking", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
 		go notifications.SendBookingRejected(context.Background(), q, n, gn, b, claims.MemberID, req.Message, u)
@@ -1350,16 +1389,12 @@ func (h *BookingHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "booking not found")
-		return
-	}
 	// Cancelling is a management action - editors and viewers cannot do it.
-	if !h.canManageBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
-		WriteError(w, http.StatusForbidden, "forbidden")
+	txh, tx, booking, ok := h.lockBooking(w, r, claims, bookingID, (*BookingHandler).canManageBooking)
+	if !ok {
 		return
 	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
 	if booking.Status == "returned" || booking.Status == "cancelled" {
 		WriteError(w, http.StatusBadRequest, "booking already completed")
 		return
@@ -1371,8 +1406,12 @@ func (h *BookingHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 
 	if booking.Status == "draft" {
 		// Delete drafts entirely
-		err = h.Q.DeleteBooking(r.Context(), db.DeleteBookingParams{ID: bookingID, GroupID: claims.GroupID})
+		err = txh.Q.DeleteBooking(r.Context(), db.DeleteBookingParams{ID: bookingID, GroupID: claims.GroupID})
 		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "failed to delete draft")
+			return
+		}
+		if err := tx.Commit(r.Context()); err != nil {
 			WriteError(w, http.StatusInternalServerError, "failed to delete draft")
 			return
 		}
@@ -1380,16 +1419,21 @@ func (h *BookingHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+	updated, err := txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 		ID: bookingID, GroupID: claims.GroupID, Status: "cancelled",
 	})
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to cancel booking")
 		return
 	}
-	h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "cancelled", "",
+	txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "cancelled", "",
 		map[string]string{"from": booking.Status})
 
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to cancel booking", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to cancel booking")
+		return
+	}
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
 		go notifications.SendBookingCancelled(context.Background(), q, n, gn, b, claims.MemberID, u)
@@ -1436,21 +1480,17 @@ func (h *BookingHandler) FinishPickup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "booking not found")
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
 		return
 	}
-	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
 	if booking.Status != "picked_up" {
 		WriteError(w, http.StatusBadRequest, "booking must be in picked_up status")
 		return
 	}
 
-	items, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+	items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
 	if err != nil {
@@ -1468,7 +1508,7 @@ func (h *BookingHandler) FinishPickup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	released, err := h.Q.FinishBookingPickup(r.Context(), db.FinishBookingPickupParams{
+	released, err := txh.Q.FinishBookingPickup(r.Context(), db.FinishBookingPickupParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
 	if err != nil {
@@ -1480,14 +1520,19 @@ func (h *BookingHandler) FinishPickup(w http.ResponseWriter, r *http.Request) {
 		message = "Uthämtning avslutad - föremål som inte hämtades är fria igen"
 	}
 	// Finishing again without releasing anything is not a new action.
-	latest, err := h.Q.GetLatestBookingEvent(r.Context(), db.GetLatestBookingEventParams{
+	latest, err := txh.Q.GetLatestBookingEvent(r.Context(), db.GetLatestBookingEventParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
 	if released > 0 || err != nil || latest.EventType != "pickup_finished" {
-		h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "pickup_finished", message,
+		txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "pickup_finished", message,
 			map[string]int{"not_picked_up": int(released)})
 	}
 
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to finish pickup", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to finish pickup")
+		return
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"released": released, "picked": picked})
 }
 
@@ -1550,6 +1595,25 @@ func (h *BookingHandler) UpdateItemPickup(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	current, err := txh.bookingItem(r.Context(), claims.GroupID, bookingID, itemID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		WriteError(w, http.StatusNotFound, "item not found")
+		return
+	}
+	if err != nil {
+		slog.Error("failed to load booking item", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
+	// Clearing the pickup also clears the return (see the query).
+	returnStatus := current.ReturnStatus
+	if !pickupStatus.Valid {
+		returnStatus = pgtype.Text{}
+	}
+	if !txh.mayHold(w, r, booking, current, pickupStatus, returnStatus) {
+		return
+	}
+
 	item, err := txh.Q.UpdateBookingItemPickupStatus(r.Context(), db.UpdateBookingItemPickupStatusParams{
 		ID: itemID, GroupID: claims.GroupID, BookingID: bookingID,
 		PickupStatus: pickupStatus,
@@ -1577,6 +1641,56 @@ func (h *BookingHandler) UpdateItemPickup(w http.ResponseWriter, r *http.Request
 	}
 
 	WriteJSON(w, http.StatusOK, item)
+}
+
+// bookingItem returns one item of a booking, or pgx.ErrNoRows.
+func (h *BookingHandler) bookingItem(ctx context.Context, groupID string, bookingID, itemID pgtype.UUID) (db.ListBookingItemsRow, error) {
+	items, err := h.Q.ListBookingItems(ctx, db.ListBookingItemsParams{BookingID: bookingID, GroupID: groupID})
+	if err != nil {
+		return db.ListBookingItemsRow{}, err
+	}
+	for _, item := range items {
+		if item.ID == itemID {
+			return item, nil
+		}
+	}
+	return db.ListBookingItemsRow{}, pgx.ErrNoRows
+}
+
+// holdsArticle reports whether an item with these statuses reserves its article.
+func holdsArticle(pickup, returned pgtype.Text) bool {
+	return pickup.String != "not_picked_up" &&
+		(!returned.Valid || returned.String == "pending" || returned.String == "delayed")
+}
+
+// mayHold checks a change of an item's statuses that would make a released or
+// returned item reserve its article again: no other booking may hold it. It
+// must run under the assignment lock. On refusal or failure the response has
+// been written and it returns false.
+func (h *BookingHandler) mayHold(w http.ResponseWriter, r *http.Request, booking db.GetBookingRow, item db.ListBookingItemsRow, pickup, returned pgtype.Text) bool {
+	if holdsArticle(item.PickupStatus, item.ReturnStatus) || !holdsArticle(pickup, returned) {
+		return true
+	}
+	reserved, err := h.Q.ReservedArticleIDs(r.Context(), db.ReservedArticleIDsParams{
+		GroupID:          booking.GroupID,
+		ExcludeBookingID: booking.ID,
+		StartDate:        booking.StartDate,
+		EndDate:          booking.EndDate,
+	})
+	if err != nil {
+		slog.Error("failed to check availability", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to check availability")
+		return false
+	}
+	if slices.Contains(reserved, item.ArticleID) {
+		name := item.CommonName
+		if name == "" {
+			name = item.CommercialName
+		}
+		WriteErrorWithParams(w, http.StatusConflict, "item_held_by_other_booking", map[string]string{"name": name})
+		return false
+	}
+	return true
 }
 
 // SwapItem replaces the article on a booking item during pickup.
@@ -1712,21 +1826,17 @@ func (h *BookingHandler) Return(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "booking not found")
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
 		return
 	}
-	if !h.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
 	if booking.Status != "picked_up" {
 		WriteError(w, http.StatusBadRequest, "booking must be in picked_up status")
 		return
 	}
 
-	allReturned, err := h.Q.AllItemsReturned(r.Context(), db.AllItemsReturnedParams{
+	allReturned, err := txh.Q.AllItemsReturned(r.Context(), db.AllItemsReturnedParams{
 		BookingID: bookingID, GroupID: claims.GroupID,
 	})
 	if err != nil {
@@ -1738,14 +1848,19 @@ func (h *BookingHandler) Return(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+	updated, err := txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 		ID: bookingID, GroupID: claims.GroupID, Status: "returned",
 	})
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to update booking")
 		return
 	}
-	h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "return_finished", "", nil)
+	txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "return_finished", "", nil)
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update booking", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
 	WriteJSON(w, http.StatusOK, updated)
 }
 
@@ -1819,7 +1934,32 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 		expectedReturnDate = pgtype.Date{Time: t, Valid: true}
 	}
 
-	item, err := h.Q.UpdateBookingItemReturnStatus(r.Context(), db.UpdateBookingItemReturnStatusParams{
+	// The status is read again under the lock: undoing a return reclaims the
+	// article, and a returned booking is reopened.
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+	if booking.Status != "picked_up" && booking.Status != "returned" {
+		WriteError(w, http.StatusBadRequest, "booking must be in picked_up or returned status")
+		return
+	}
+	current, err := txh.bookingItem(r.Context(), claims.GroupID, bookingID, itemID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		WriteError(w, http.StatusNotFound, "item not found")
+		return
+	}
+	if err != nil {
+		slog.Error("failed to load booking item", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
+	if !txh.mayHold(w, r, booking, current, current.PickupStatus, returnStatus) {
+		return
+	}
+
+	item, err := txh.Q.UpdateBookingItemReturnStatus(r.Context(), db.UpdateBookingItemReturnStatusParams{
 		ID: itemID, GroupID: claims.GroupID, BookingID: bookingID,
 		ReturnStatus:       returnStatus,
 		ExpectedReturnDate: expectedReturnDate,
@@ -1831,20 +1971,20 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 
 	// Changing a return on a returned booking reopens it, once the change is made.
 	if booking.Status == "returned" {
-		if _, err := h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+		if _, err := txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 			ID: bookingID, GroupID: claims.GroupID, Status: "picked_up",
 		}); err != nil {
 			WriteError(w, http.StatusInternalServerError, "failed to update booking")
 			return
 		}
-		h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "reopened",
+		txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "reopened",
 			"Återlämningen ändrades - bokningen är aktiv igen", map[string]string{"from": "returned"})
 	}
 
 	switch req.ReturnStatus {
 	case "delayed", "reported_usable", "reported_unusable", "missing":
 		mark := returnMark{ItemID: formatUUID(item.ID), Status: req.ReturnStatus}
-		if article, err := h.Q.GetArticle(r.Context(), db.GetArticleParams{ID: item.ArticleID, GroupID: claims.GroupID}); err != nil {
+		if article, err := txh.Q.GetArticle(r.Context(), db.GetArticleParams{ID: item.ArticleID, GroupID: claims.GroupID}); err != nil {
 			slog.Error("failed to load returned article", "article_id", formatUUID(item.ArticleID), "error", err)
 		} else if mark.Name = article.CommonName; mark.Name == "" {
 			mark.Name = article.CommercialName
@@ -1852,22 +1992,30 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 		if expectedReturnDate.Valid {
 			mark.ExpectedReturnDate = expectedReturnDate.Time.Format("2006-01-02")
 		}
-		h.logReturnMarkedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, mark)
+		txh.logReturnMarkedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, mark)
 	}
 
 	// Log return events. reported_usable/reported_unusable/missing: caller creates issue via POST /issues.
 	// Article status is derived from issue entities, not set directly here.
 	switch req.ReturnStatus {
-	case "":
-		// Undo - no-op
 	case "returned_ok":
-		LogArticleEvent(r.Context(), h.Q, claims, item.ArticleID, "returned", "Returned OK", map[string]string{
+		LogArticleEvent(r.Context(), txh.Q, claims, item.ArticleID, "returned", "Returned OK", map[string]string{
 			"booking_id": formatUUID(bookingID),
 		})
 	case "delayed":
-		LogArticleEvent(r.Context(), h.Q, claims, item.ArticleID, "returned", "Delayed return", map[string]string{
+		LogArticleEvent(r.Context(), txh.Q, claims, item.ArticleID, "returned", "Delayed return", map[string]string{
 			"return_status": "delayed", "booking_id": formatUUID(bookingID),
 		})
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update return", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
+	}
+
+	// The swaps take the assignment lock themselves, so they run after the commit.
+	switch req.ReturnStatus {
+	case "delayed":
 		// docs/implementation/delayed-return-swap.md: try to silently substitute an equivalent
 		// unit into whichever booking is waiting on this exact article before
 		// its expected return date arrives.

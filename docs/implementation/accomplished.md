@@ -702,3 +702,7 @@ Who changed a kit and when, stored in `package_events` (migration 00036) and sho
 ### Merge bookings
 
 "Slå ihop en annan bokning med denna" on the booking page moves another booking's equipment here and cancels it, with a linked note on both (migration 00037 adds the `merged` event). All or nothing, and never past approval. See "Merging bookings" in [SPEC.md](SPEC.md).
+
+### Booking status and reservation fixes
+
+Status changes run under the assignment lock, released and returned items only take their article back while it is free, a picked-up booking cannot be submitted, and merging restarts the draft archive deadline and notifies managers about a submitted booking. See "Availability" and "Merging bookings" in [SPEC.md](SPEC.md).

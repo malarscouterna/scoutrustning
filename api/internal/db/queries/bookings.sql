@@ -472,11 +472,13 @@ WHERE (
 
 -- name: GetBookingsPastArchiveDeadline :many
 -- Bookings whose auto-archive deadline has passed (all groups) - cancelled and released
--- by the hourly archive job.
+-- by the hourly archive job. booking_id narrows it to one booking, to check again
+-- under the assignment lock.
 SELECT b.*
 FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
-WHERE (
+WHERE (sqlc.narg('booking_id')::uuid IS NULL OR b.id = sqlc.narg('booking_id')::uuid)
+    AND (
     (b.status = 'draft' AND gs.draft_archive_days > 0
         AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
             WHERE e.booking_id = b.id AND e.group_id = b.group_id
@@ -484,7 +486,8 @@ WHERE (
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval <= now())
-);
+
+    );
 
 -- name: GetLastMergeTime :one
 -- When another booking was last merged into this one, which restarts its draft
@@ -510,8 +513,8 @@ WHERE group_id = @group_id AND id != @booking_id
 ORDER BY start_date, created_at;
 
 -- name: LockBookingsForMerge :exec
--- Returns and cancellations do not take the assignment lock, so a merge also
--- locks the two bookings and their items until it commits.
+-- A merge also locks the two bookings and their items until it commits, so
+-- that no writer outside the assignment lock can change them.
 SELECT id FROM bookings
 WHERE group_id = @group_id AND id = ANY(@booking_ids::uuid[])
 FOR UPDATE;

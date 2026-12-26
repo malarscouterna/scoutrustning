@@ -205,7 +205,7 @@ func main() {
 	// cleanup job - the draft auto-archive deadline now runs from created_at, covering
 	// empty drafts too.
 	runBookingCleanupJobs := func() {
-		archived, err := handler.ArchiveExpiredBookings(ctx, queries)
+		archived, err := handler.ArchiveExpiredBookings(ctx, pool, queries)
 		if err != nil {
 			slog.Error("booking auto-archive failed", "error", err)
 		} else if archived > 0 {
