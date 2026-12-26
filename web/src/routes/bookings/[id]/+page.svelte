@@ -13,6 +13,7 @@
 	import UserBadge from '#lib/components/UserBadge.svelte';
 	import BookingCommentThread from '#lib/components/BookingCommentThread.svelte';
 	import CopyBookingModal from '#lib/components/CopyBookingModal.svelte';
+	import CloseBookingDialog from '#lib/components/CloseBookingDialog.svelte';
 	import MergeBookingDialog from '#lib/components/MergeBookingDialog.svelte';
 	import BookingSharingDialog from '#lib/components/BookingSharingDialog.svelte';
 	import { isManager as checkManager, canManagePackages } from '#lib/user.ts';
@@ -41,6 +42,8 @@
 	let archiveDeadline = $state(data.archive_deadline);
 	// svelte-ignore state_referenced_locally
 	let blockedItems = $state(data.blocked_items);
+	// svelte-ignore state_referenced_locally
+	let canClose = $state(data.can_close);
 	// Shares changed in the sharing dialog override the server-loaded list until
 	// the next navigation. Keyed by booking id so switching bookings resets it.
 	let shareOverride = $state<{ bookingId: string; shares: BookingShare[] } | null>(null);
@@ -56,6 +59,7 @@
 		autoApproves = data.auto_approves;
 		archiveDeadline = data.archive_deadline;
 		blockedItems = data.blocked_items;
+		canClose = data.can_close;
 	});
 
 	// Access gating: the owner, the primary team and managers may manage shares
@@ -103,6 +107,7 @@
 			autoApproves = result.auto_approves;
 			archiveDeadline = result.archive_deadline;
 			blockedItems = result.blocked_items;
+			canClose = result.can_close;
 			// Adding items can reopen the booking, so keep its status in step.
 			if (result.booking.status !== booking.status) booking = result.booking;
 			return result.items;
@@ -123,6 +128,7 @@
 					autoApproves = result.auto_approves;
 					archiveDeadline = result.archive_deadline;
 					blockedItems = result.blocked_items;
+					canClose = result.can_close;
 					if (result.booking.status !== booking.status) {
 						booking = result.booking;
 					}
@@ -275,6 +281,35 @@
 		returnMode = false;
 		message = m.page_booking_all_returned();
 		setTimeout(() => message = '', 4000);
+	}
+
+	let showCloseDialog = $state(false);
+
+	async function handleClosed() {
+		showCloseDialog = false;
+		error = '';
+		try {
+			await reload();
+		} catch (e) {
+			error = translateError(e);
+		}
+		eventsRefreshKey++;
+		message = m.booking_close_done();
+		setTimeout(() => message = '', 4000);
+	}
+
+	// Something is broken or missing: everything counts as collected and the
+	// ordinary return checklist takes over.
+	async function handleCloseViaReturn() {
+		showCloseDialog = false;
+		error = '';
+		try {
+			await reload();
+			returnMode = true;
+		} catch (e) {
+			error = translateError(e);
+		}
+		eventsRefreshKey++;
 	}
 
 	async function reopenBooking() {
@@ -539,6 +574,12 @@
 				<button onclick={openPickupList} class="bg-blue-700 text-white px-4 py-2 rounded text-sm mb-4">{m.page_booking_btn_open_pickup()}</button>
 			{/if}
 
+			{#if canEdit && canClose}
+				<div class="mb-4">
+					<button type="button" onclick={() => (showCloseDialog = true)} class="border border-neutral-400 rounded px-4 py-2 text-sm">{m.booking_close_btn()}</button>
+				</div>
+			{/if}
+
 			<!-- Section 2: comment thread - always visible -->
 			<BookingCommentThread bookingId={booking.id} refreshKey={eventsRefreshKey} />
 
@@ -741,6 +782,16 @@
 		source={booking}
 		onClose={() => showCopyModal = false}
 		onCopied={handleCopied}
+	/>
+{/if}
+
+{#if showCloseDialog}
+	<CloseBookingDialog
+		bookingId={booking.id}
+		canCancel={canManage}
+		onClose={() => (showCloseDialog = false)}
+		onClosed={handleClosed}
+		onOpenReturn={handleCloseViaReturn}
 	/>
 {/if}
 

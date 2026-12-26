@@ -9,9 +9,11 @@
 		booking: Booking;
 		href: string;
 		onCopy?: () => void;
+		/** Also name the creator of team and external bookings. */
+		showCreator?: boolean;
 	}
 
-	let { booking, href, onCopy }: Props = $props();
+	let { booking, href, onCopy, showCreator = false }: Props = $props();
 	let displayStatus = $derived(displayBookingStatus(booking));
 </script>
 
@@ -35,6 +37,9 @@
 				{msg(`booking_status_${displayStatus}`) ?? displayStatus}
 			</span>
 		</div>
+		{#if showCreator && booking.creator_name && (booking.team_name || booking.used_by_external)}
+			<p class="text-xs text-neutral-500 mt-1">{booking.creator_name}</p>
+		{/if}
 		{#if booking.title}
 			<p class="text-sm text-neutral-500 mt-1 truncate">{booking.title}</p>
 		{/if}

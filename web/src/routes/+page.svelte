@@ -25,7 +25,8 @@
 
 	let drafts = $derived(data.bookings.filter(b => b.status === 'draft'));
 	let pendingIds = $derived(new Set(data.pendingApprovals.map(b => b.id)));
-	let active = $derived(data.bookings.filter(b => ['submitted', 'approved', 'confirmed', 'picked_up'].includes(b.status) && !pendingIds.has(b.id)));
+	let notClosedIds = $derived(new Set(data.notClosed.map(b => b.id)));
+	let active = $derived(data.bookings.filter(b => ['submitted', 'approved', 'confirmed', 'picked_up'].includes(b.status) && !pendingIds.has(b.id) && !notClosedIds.has(b.id)));
 
 	function activateDraft(bookingId: string) {
 		cart.activate(bookingId);
@@ -149,6 +150,17 @@
 							href="/bookings/{booking.id}"
 							onCopy={canCopyBooking(data.user, booking) ? () => (copySource = booking) : undefined}
 						/>
+					{/each}
+				</div>
+			{/if}
+
+			{#if data.notClosed.length > 0}
+				<h3 class="text-sm font-medium text-orange-700 mb-1">
+					{m.page_home_section_not_closed()} ({data.notClosed.length})
+				</h3>
+				<div class="space-y-1 mb-3">
+					{#each data.notClosed as booking (booking.id)}
+						<BookingCard {booking} href="/bookings/{booking.id}" showCreator />
 					{/each}
 				</div>
 			{/if}

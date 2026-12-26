@@ -329,6 +329,24 @@ WHERE booking_id = @booking_id AND group_id = @group_id AND event_type = 'pickup
 ORDER BY created_at DESC
 LIMIT 1;
 
+-- name: CollectAllBookingItems :many
+-- Marks every item without a pickup status as picked up. Unless
+-- include_unavailable is set, articles that cannot be picked up are left out.
+UPDATE booking_items bi SET pickup_status = 'picked_up'
+FROM articles a
+WHERE a.id = bi.article_id AND a.group_id = bi.group_id
+    AND bi.booking_id = @booking_id AND bi.group_id = @group_id AND bi.pickup_status IS NULL
+    AND (@include_unavailable::boolean OR a.status NOT IN ('reported_unusable', 'reported_missing'))
+RETURNING bi.article_id;
+
+-- name: ReturnAllBookingItems :exec
+-- Closes a booking whose pickup and return were never recorded. Items released
+-- by a finished pickup were never collected and stay as they are.
+UPDATE booking_items
+SET pickup_status = COALESCE(pickup_status, 'picked_up'), return_status = 'returned_ok', expected_return_date = NULL
+WHERE booking_id = @booking_id AND group_id = @group_id
+    AND pickup_status IS DISTINCT FROM 'not_picked_up';
+
 -- name: SwapBookingItemArticle :one
 UPDATE booking_items SET article_id = @new_article_id, pickup_status = 'swapped'
 WHERE id = @id AND group_id = @group_id AND booking_id = @booking_id

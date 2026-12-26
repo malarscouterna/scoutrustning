@@ -507,7 +507,7 @@ Get booking with its items (including article details) and shares. Access: creat
   "can_manage_shares": true
 }
 ```
-`caller_access` is one of `owner`, `manager` (equipment manager or primary-team member), `edit`, `view`, or `""`. `can_manage_shares` is true for owners, equipment managers and primary-team members only - the same set allowed to add/remove shares and cancel. `auto_approves` is computed from the booking's *primary team* access level, not the caller's own teams.
+`caller_access` is one of `owner`, `manager` (equipment manager or primary-team member), `edit`, `view`, or `""`. `can_manage_shares` is true for owners, equipment managers and primary-team members only - the same set allowed to add/remove shares and cancel. `can_close` is true when the booking can be closed afterwards (see `POST /bookings/{id}/close`). `auto_approves` is computed from the booking's *primary team* access level, not the caller's own teams.
 
 `blocked_items` (docs/implementation/delayed-return-swap.md) lists this booking's own items whose `start_date` has arrived but the exact same article is still held, unresolved, by another `picked_up` booking - empty once auto-swap resolves it or the holder returns the item.
 
@@ -792,6 +792,31 @@ Finish a partial pickup. Items still lacking a pickup status are set to `not_pic
 ```json
 {"released": 2, "picked": 3}
 ```
+
+### `POST /api/v1/bookings/{id}/collect-all`
+Mark every item without a pickup status as `picked_up`. The booking must be `confirmed`, `approved` or `picked_up`, and becomes `picked_up` when anything was marked. Until the end date (Europe/Stockholm) articles that are `reported_unusable` or `reported_missing` are left unmarked and a `picked_up` article event is logged per item. After it, this registers a pickup afterwards: every item is marked, no article events are written and the thread entry says so. Access: same as item pickup.
+
+**Response** `200` | `400` | `403` | `404`
+```json
+{"collected": 3}
+```
+
+### `POST /api/v1/bookings/{id}/close`
+Register afterwards what happened to a booking with nothing recorded as collected: a `confirmed` or `approved` booking whose end date has passed (Europe/Stockholm), or a `picked_up` booking with no collected item. `GET /bookings/{id}` reports this as `can_close`. Access: `returned_unrecorded` as for pickup and return (creator, primary-team member, a share with `edit` permission, or equipment manager). `never_picked_up` cancels the booking and so needs the same access as `cancel`: creator, primary-team member or equipment manager.
+
+**Body**
+```json
+{"outcome": "never_picked_up"}
+```
+
+| `outcome` | Result | Thread event |
+|---|---|---|
+| `never_picked_up` | `cancelled`, items released | `cancelled` |
+| `returned_unrecorded` | `returned`, items `picked_up` and `returned_ok` (`not_picked_up` items stay) | `return_finished` |
+
+The event's actor is whoever closed it, `metadata.after_the_fact` is `true` and the message says it was registered afterwards. No pickup or return article events are written, and no notification is sent.
+
+**Response** `200` (the booking) | `400` (`booking_cannot_be_closed`, unknown outcome) | `403` | `404`
 
 ### `PUT /api/v1/bookings/{id}/items/{itemId}/pickup`
 Set the pickup status for a single booking item. Booking must be `confirmed`, `approved` or `picked_up`. The first collected item moves the booking to `picked_up` and logs `pickup_started` (`metadata.from` holds the previous status). Access: creator, primary-team member, a share with `edit` permission, or equipment manager. Logs a `picked_up` article event with the acting user.

@@ -140,6 +140,20 @@
 
 	let checkedCount = $derived(activeItems.filter((i) => i.pickup_status !== null).length);
 
+	async function collectAll() {
+		if (!confirm(m.pickup_confirm_collect_all())) return;
+		error = '';
+		loading = true;
+		try {
+			await api.collectAll(bookingId);
+			await onUpdate();
+		} catch (e) {
+			error = translateError(e);
+		} finally {
+			loading = false;
+		}
+	}
+
 	async function markPickup(itemId: string, status: string) {
 		error = '';
 		try {
@@ -315,7 +329,12 @@
 	<div class="bg-red-50 border border-red-200 rounded p-3 mb-3 text-red-800 text-sm">{error}</div>
 {/if}
 
-<p class="text-sm text-neutral-500 mb-3">{m.pickup_checked_label()} {checkedCount} / {activeItems.length}</p>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+	<p class="text-sm text-neutral-500">{m.pickup_checked_label()} {checkedCount} / {activeItems.length}</p>
+	{#if checkedCount < activeItems.length}
+		<button type="button" onclick={collectAll} disabled={loading} class="border border-green-700 text-green-700 rounded px-3 py-1 text-sm disabled:opacity-50">{m.pickup_btn_collect_all()}</button>
+	{/if}
+</div>
 
 <div class="space-y-1">
 	<!-- Quantity-tracked sub-groups (split by status category) -->
