@@ -22,6 +22,36 @@ const (
 	applyReasonApproval = "requires_approval"
 )
 
+// applyPackageSelection is one line the caller chose to add, with the quantity
+// wanted, which may differ from the package's own.
+type applyPackageSelection struct {
+	CommercialName string `json:"commercial_name"`
+	LocationID     string `json:"location_id"`
+	Quantity       int    `json:"quantity"`
+}
+
+// parseApplySelections returns the wanted quantity per selected line. ok is
+// false for an empty selection, a malformed or repeated line or a quantity out
+// of range.
+func parseApplySelections(selections []applyPackageSelection) (map[packageLineKey]int32, bool) {
+	if len(selections) == 0 || len(selections) > maxPackageItems {
+		return nil, false
+	}
+	wanted := make(map[packageLineKey]int32, len(selections))
+	for _, s := range selections {
+		location, err := parseUUID(s.LocationID)
+		if err != nil || !location.Valid || s.CommercialName == "" || s.Quantity < 1 || s.Quantity > maxPackageItemQuantity {
+			return nil, false
+		}
+		key := packageLineKey{name: s.CommercialName, location: location}
+		if _, dup := wanted[key]; dup {
+			return nil, false
+		}
+		wanted[key] = int32(s.Quantity)
+	}
+	return wanted, true
+}
+
 type applyPackageLineResult struct {
 	CommercialName string `json:"commercial_name"`
 	LocationName   string `json:"location_name"`
@@ -38,7 +68,8 @@ type applyPackageResponse struct {
 }
 
 // ApplyPackage adds a package's lines to a booking. It is additive: quantities
-// sum with what the booking already holds. Lines that are stale or have fewer
+// sum with what the booking already holds. The caller may pick which lines to
+// add and how many of each. Lines that are stale or have fewer
 // free articles than requested are added as far as possible and reported, never
 // dropped silently. Everything runs in one transaction holding the group's
 // assignment lock (see booking_assignment.go) and counts as a single item
@@ -72,6 +103,8 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 		// CommercialName and LocationID limit the call to one line.
 		CommercialName string `json:"commercial_name"`
 		LocationID     string `json:"location_id"`
+		// Lines, when given, is what to add instead of every line as it stands.
+		Lines []applyPackageSelection `json:"lines"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteError(w, http.StatusBadRequest, "invalid request body")
@@ -81,6 +114,15 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 	if req.CommercialName != "" || req.LocationID != "" {
 		onlyLocation, err = parseUUID(req.LocationID)
 		if err != nil || !onlyLocation.Valid || req.CommercialName == "" {
+			WriteError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+	}
+	var wanted map[packageLineKey]int32
+	if req.Lines != nil {
+		var valid bool
+		wanted, valid = parseApplySelections(req.Lines)
+		if !valid || req.MissingOnly || onlyLocation.Valid {
 			WriteError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
@@ -112,6 +154,20 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 		lines = slices.DeleteFunc(lines, func(l db.ListPackageItemsRow) bool {
 			return l.CommercialName != req.CommercialName || l.LocationID != onlyLocation
 		})
+	}
+	if wanted != nil {
+		lines = slices.DeleteFunc(lines, func(l db.ListPackageItemsRow) bool {
+			_, chosen := wanted[packageLineKey{name: l.CommercialName, location: l.LocationID}]
+			return !chosen
+		})
+		// The package changed since the caller chose: add nothing.
+		if len(lines) != len(wanted) {
+			WriteError(w, http.StatusConflict, "package_line_gone")
+			return
+		}
+		for i := range lines {
+			lines[i].Quantity = wanted[packageLineKey{name: lines[i].CommercialName, location: lines[i].LocationID}]
+		}
 	}
 	if req.MissingOnly {
 		// Counted under the lock, so a repeated request adds nothing twice.
