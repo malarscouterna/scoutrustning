@@ -129,6 +129,8 @@ A `rejected` booking still holds its items until the leader resubmits it or the 
 
 **UPDATE (2026-12-26)**: Assigning is check-then-write, so every path that assigns an article (adding items, applying a package, copying, pickup swap, date-change swap, delayed-return and nightly swap, archive swap) runs in one transaction holding a per-group advisory lock and re-reads the booking inside it. Copying a booking checks availability too: an item whose article is taken gets an equivalent free unit, or is left out and counted.
 
+**UPDATE (2026-12-26)**: Bulk archive handles every reserving booking holding the article: swap to an equivalent unit where possible; otherwise a draft or rejected booking loses the item (noted in its thread) and any other status blocks the archive, which then changes nothing. The same rule, under the same lock, covers every archiving path: bulk archive, `PUT /articles/{id}/status`, the article edit and quantity count reduction (which takes unbooked units first). CSV import never archives.
+
 **UPDATE (2026-12-02)**: Availability queries previously omitted `rejected` from the reserving status set, allowing the same articles to be double-booked while a rejected booking awaited resubmission. All availability paths now treat `rejected` as reserving, matching the auto-archive design. `current_booking_*` display metadata and the archive conflict check (`ListActiveBookingConflicts`, confirmed/approved/picked_up) are unchanged.
 
 Availability is always **computed** from article condition + booking data - never stored as a column. This means the same article can be "available now, reserved next week, available again in August".

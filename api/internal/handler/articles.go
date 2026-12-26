@@ -415,6 +415,27 @@ func (h *ArticleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Archiving follows the bulk archive rule, in this transaction under the
+	// assignment lock. It runs first, while the article still has its old
+	// product type and location to find a replacement by.
+	if req.Status == "archived" && existing.Status != "archived" {
+		if err := q.LockGroupForAssignment(r.Context(), claims.GroupID); err != nil {
+			slog.Error("failed to lock for archiving", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to update article")
+			return
+		}
+		conflicts, err := releaseForArchive(r.Context(), q, claims, []pgtype.UUID{id})
+		if err != nil {
+			slog.Error("failed to archive article", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to update article")
+			return
+		}
+		if len(conflicts) > 0 {
+			writeArchiveConflicts(w, conflicts)
+			return
+		}
+	}
+
 	article, err := q.UpdateArticle(r.Context(), db.UpdateArticleParams{
 		ID: id, GroupID: claims.GroupID,
 		CommercialName:      req.CommercialName,
@@ -819,12 +840,27 @@ func (h *ArticleHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.Q.UpdateArticleStatus(r.Context(), db.UpdateArticleStatusParams{
-		ID: id, GroupID: claims.GroupID, Status: req.Status,
-		ExpectedAvailableDate: expectedDate,
-	})
+	var updated db.Article
+	setStatus := func(q *db.Queries) error {
+		updated, err = q.UpdateArticleStatus(r.Context(), db.UpdateArticleStatusParams{
+			ID: id, GroupID: claims.GroupID, Status: req.Status,
+			ExpectedAvailableDate: expectedDate,
+		})
+		return err
+	}
+	var conflicts []archiveConflict
+	if req.Status == "archived" {
+		conflicts, err = h.archiveArticles(r.Context(), claims, []pgtype.UUID{id}, setStatus)
+	} else {
+		err = setStatus(h.Q)
+	}
 	if err != nil {
+		slog.Error("failed to update article status", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to update article status")
+		return
+	}
+	if len(conflicts) > 0 {
+		writeArchiveConflicts(w, conflicts)
 		return
 	}
 
@@ -958,7 +994,12 @@ func (h *ArticleHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 	// change are made together under the assignment lock.
 	var updated int64
 	if req.Status == "archived" {
-		n, conflicts, err := h.archiveArticles(ctx, claims, ids)
+		conflicts, err := h.archiveArticles(ctx, claims, ids, func(q *db.Queries) (err error) {
+			updated, err = q.BulkUpdateArticleStatus(ctx, db.BulkUpdateArticleStatusParams{
+				Status: "archived", Ids: ids, GroupID: claims.GroupID,
+			})
+			return err
+		})
 		if err != nil {
 			slog.Error("failed to archive articles", "error", err)
 			WriteError(w, http.StatusInternalServerError, "failed to update")
@@ -971,7 +1012,6 @@ func (h *ArticleHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		updated = n
 	}
 
 	if req.Status != "" && req.Status != "archived" {
@@ -1145,25 +1185,34 @@ func (h *ArticleHandler) GroupCount(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		// Archive newest articles not in active bookings
-		toArchive := -diff
-		candidates, err := h.Q.ListNewestInGroup(ctx, db.ListNewestInGroupParams{
+		// Archive the excess units under the assignment lock, by the same rule
+		// as bulk archive.
+		tx, q, err := beginAssignment(ctx, h.Pool, h.Q, claims.GroupID)
+		if err != nil {
+			slog.Error("failed to lock for archiving", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to archive articles")
+			return
+		}
+		defer tx.Rollback(ctx) //nolint:errcheck
+
+		candidates, err := q.ListNewestInGroup(ctx, db.ListNewestInGroupParams{
 			GroupID: claims.GroupID, CommercialName: req.CommercialName, LocationID: locID,
 		})
 		if err != nil {
 			WriteError(w, http.StatusInternalServerError, "failed to list articles")
 			return
 		}
+		// The group may have changed while waiting for the lock.
+		toArchive := len(candidates) - req.NewCount
 
 		// Never archive the representative (oldest)
 		var archiveIDs []pgtype.UUID
 		for _, cid := range candidates {
-			if formatUUID(cid) == formatUUID(representative.ID) {
-				continue
-			}
-			archiveIDs = append(archiveIDs, cid)
 			if len(archiveIDs) >= toArchive {
 				break
+			}
+			if formatUUID(cid) != formatUUID(representative.ID) {
+				archiveIDs = append(archiveIDs, cid)
 			}
 		}
 
@@ -1172,10 +1221,24 @@ func (h *ArticleHandler) GroupCount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		_, err = h.Q.BulkUpdateArticleStatus(ctx, db.BulkUpdateArticleStatusParams{
-			Status: "archived", Ids: archiveIDs, GroupID: claims.GroupID,
-		})
+		conflicts, err := releaseForArchive(ctx, q, claims, archiveIDs)
 		if err != nil {
+			slog.Error("failed to archive articles", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to archive articles")
+			return
+		}
+		if len(conflicts) > 0 {
+			writeArchiveConflicts(w, conflicts)
+			return
+		}
+		if _, err := q.BulkUpdateArticleStatus(ctx, db.BulkUpdateArticleStatusParams{
+			Status: "archived", Ids: archiveIDs, GroupID: claims.GroupID,
+		}); err != nil {
+			WriteError(w, http.StatusInternalServerError, "failed to archive articles")
+			return
+		}
+		if err := tx.Commit(ctx); err != nil {
+			slog.Error("failed to archive articles", "error", err)
 			WriteError(w, http.StatusInternalServerError, "failed to archive articles")
 			return
 		}

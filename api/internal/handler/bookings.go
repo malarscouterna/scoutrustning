@@ -123,6 +123,9 @@ type itemsChangedCounts struct {
 	Added         int  `json:"added"`
 	Removed       int  `json:"removed"`
 	PreSubmission bool `json:"pre_submission"`
+	// Archived marks the entry written when archiving removes an item. It has
+	// its own message, so later changes are not merged into it.
+	Archived bool `json:"archived,omitempty"`
 }
 
 // itemsChangedMessage renders a static, count-free label while the booking
@@ -158,14 +161,16 @@ func (h *BookingHandler) logItemsChangedEvent(ctx context.Context, groupID strin
 		time.Since(latest.CreatedAt.Time) < itemsChangedMergeWindow {
 		var counts itemsChangedCounts
 		json.Unmarshal(latest.Metadata, &counts)
-		counts.Added += added
-		counts.Removed += removed
-		metadata, _ := json.Marshal(counts)
-		h.Q.UpdateBookingEventMessage(ctx, db.UpdateBookingEventMessageParams{
-			ID: latest.ID, GroupID: groupID,
-			Message: itemsChangedMessage(counts), Metadata: metadata,
-		})
-		return
+		if !counts.Archived {
+			counts.Added += added
+			counts.Removed += removed
+			metadata, _ := json.Marshal(counts)
+			h.Q.UpdateBookingEventMessage(ctx, db.UpdateBookingEventMessageParams{
+				ID: latest.ID, GroupID: groupID,
+				Message: itemsChangedMessage(counts), Metadata: metadata,
+			})
+			return
+		}
 	}
 
 	hasSubmitted, _ := h.Q.HasSubmittedEvent(ctx, db.HasSubmittedEventParams{
@@ -662,7 +667,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			// with, only that they have one.
 			replacementID, err := txh.Q.FindReplacementArticle(r.Context(), db.FindReplacementArticleParams{
 				GroupID:        claims.GroupID,
-				CommercialName: item.CommercialName,
+				ScopeKey:       linkScopeKey(item.CommercialName, item.CommonName),
 				LocationID:     item.LocationID,
 				Statuses:       []string{"ok", "reported_usable"},
 				ExcludeIds:     excludeIDs,
