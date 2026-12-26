@@ -278,3 +278,7 @@ The automatic swaps (on a date change, on archive, and for delayed or broken ite
 ## Ended bookings first in the delayed-return swap queue
 
 `FindWaitingBookingItemsForArticle` orders by start date and only the earliest booking is resolved per call. A `confirmed` booking that has ended and was never closed still counts as waiting, so it can sit first in the queue and keep a booking that is really waiting from getting the replacement.
+
+## Guided tours
+
+Short driver.js tours with per-user status, alongside the user guide. Designed, not implemented - see [tours.md](tours.md).
