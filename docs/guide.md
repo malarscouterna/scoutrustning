@@ -246,7 +246,7 @@ När din bokning är bekräftad (eller godkänd) kan du hämta ut utrustningen:
 3. Bocka av varje artikel när du hämtar den. Bokningen räknas som uthämtad från det att den första artikeln är avbockad. Ångrar du den sista avbockningen blir bokningen bekräftad igen.
 4. Om en artikel är felrapporterad visas den med en färgmarkering: orange (kan användas) eller röd (ej tillgänglig). Orange artiklar kan bockas av med "Hämtad ändå" eller tas bort från bokningen. Röda artiklar kan inte hämtas ut.
 5. Om en individuellt spårad artikel inte finns där den ska, använd **byt**-funktionen för att välja en annan tillgänglig artikel av samma typ.
-6. Behöver du hämta fler saker? Klicka **Lägg till utrustning** för att söka och lägga till fler artiklar direkt i utlämningsläget. Lägger du till något som kräver godkännande innan något är avbockat blir bokningen ett utkast igen, och du behöver skicka in den på nytt.
+6. Behöver du hämta fler saker? Klicka **Lägg till utrustning** för att söka och lägga till fler artiklar direkt i utlämningsläget. Lägger du till något som kräver godkännande innan något är avbockat blir bokningen ett utkast igen, och du behöver skicka in den på nytt. När något är avbockat går det inte att lägga till eller byta till utrustning som kräver godkännande. Gör en separat bokning för den.
 7. Om något inte finns i förrådet kan du klicka **Avsluta utlämning** när minst en artikel är hämtad. Artiklar du inte hämtat markeras "Ej hämtad", frigörs för andra bokningar och behöver inte lämnas tillbaka.
 
 Har du allt med dig kan du klicka **Markera allt som hämtat** högst upp i listan.

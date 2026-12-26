@@ -835,10 +835,23 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	matching := pickAvailable(available, func(a db.AvailableArticlesExcludingBookingRow) bool {
+	matches := func(a db.AvailableArticlesExcludingBookingRow) bool {
 		return linkScopeKey(a.CommercialName, a.CommonName) == req.CommercialName &&
 			(req.LocationName == "" || a.LocationName == req.LocationName)
-	}, req.Quantity)
+	}
+	// A picked-up booking is never reopened, so nothing needing approval may be
+	// added to it (the same rule as applying a package).
+	eligible := matches
+	if booking.Status == "picked_up" {
+		eligible = func(a db.AvailableArticlesExcludingBookingRow) bool {
+			return matches(a) && a.ApprovalLevel == "none"
+		}
+	}
+	matching := pickAvailable(available, eligible, req.Quantity)
+	if len(matching) < req.Quantity && len(pickAvailable(available, matches, req.Quantity)) > len(matching) {
+		WriteError(w, http.StatusConflict, "pickup_add_requires_approval")
+		return
+	}
 
 	if len(matching) < req.Quantity {
 		WriteErrorWithParams(w, http.StatusConflict, "insufficient_availability", map[string]string{"available": fmt.Sprintf("%d", len(matching)), "requested": fmt.Sprintf("%d", req.Quantity)})
@@ -1631,14 +1644,15 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	found := false
-	var newName string
+	var replacement db.AvailableArticlesExcludingBookingRow
 	for _, a := range available {
 		if a.ID == newArticleID {
 			found = true
-			newName = a.CommonName
+			replacement = a
 			break
 		}
 	}
+	newName := replacement.CommonName
 	if !found {
 		WriteError(w, http.StatusConflict, "article not available")
 		return
@@ -1651,11 +1665,16 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to list booking items")
 		return
 	}
-	var oldName string
+	var old db.ListBookingItemsRow
 	for _, existing := range items {
 		if existing.ID == itemID {
-			oldName = existing.CommonName
+			old = existing
 		}
+	}
+	oldName := old.CommonName
+	if old.ID.Valid && !swapNeedsNoApproval(old, replacement) {
+		WriteError(w, http.StatusConflict, "pickup_add_requires_approval")
+		return
 	}
 
 	item, err := txh.Q.SwapBookingItemArticle(r.Context(), db.SwapBookingItemArticleParams{

@@ -38,6 +38,17 @@ func (h *BookingHandler) anyNeedsApproval(ctx context.Context, groupID string, t
 	})
 }
 
+var approvalRank = map[string]int{"none": 0, "low": 1, "high": 2}
+
+// swapNeedsNoApproval reports whether an item can be swapped for the article at
+// pickup without approval: it needs none, or it is another unit of the same
+// product with no stricter level than the one it replaces.
+func swapNeedsNoApproval(old db.ListBookingItemsRow, a db.AvailableArticlesExcludingBookingRow) bool {
+	return a.ApprovalLevel == "none" ||
+		(linkScopeKey(a.CommercialName, a.CommonName) == linkScopeKey(old.CommercialName, old.CommonName) &&
+			approvalRank[a.ApprovalLevel] <= approvalRank[old.ApprovalLevel])
+}
+
 // startPickup moves a confirmed or approved booking to picked_up and records
 // it. The previous status is kept on the event so that it can be restored.
 func (h *BookingHandler) startPickup(ctx context.Context, claims auth.Claims, booking db.GetBookingRow, message string) error {

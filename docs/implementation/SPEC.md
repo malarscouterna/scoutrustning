@@ -311,6 +311,7 @@ Any leader with access to the booking (creator, or unit member if unit booking) 
 - The first ticked (or swapped-in) item moves a `confirmed` or `approved` booking to `picked_up` and logs `pickup_started` with the previous status in `metadata.from`.
 - Unticking the last collected item restores that status and removes the log entry. Items released by "Avsluta utlämning" are reserved again if their article is still free, and removed otherwise.
 - Item changes from the pickup list before the first tick (`during_pickup=true`) do not reopen the booking unless an added article needs approval, in which case it goes back to `draft` like any other edit.
+- A `picked_up` booking takes only equipment that needs no approval, whether added or applied from a package. A swap at pickup may also use a unit of the same product with no stricter approval level. Archiving an article (managers only) still moves a booking to an equivalent unit.
 - "Påbörja återlämning" is shown only when something is collected.
 - `POST /bookings/{id}/pickup` remains for API compatibility and changes nothing.
 
