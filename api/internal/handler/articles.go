@@ -547,7 +547,6 @@ func (h *ArticleHandler) Availability(w http.ResponseWriter, r *http.Request) {
 		Description         string            `json:"description"`
 		Instructions        string            `json:"instructions"`
 		Links               []ArticleLinkView `json:"links"`
-		ScopeKey            string            `json:"-"`
 	}
 	type groupKey struct {
 		scope    string
@@ -576,7 +575,8 @@ func (h *ArticleHandler) Availability(w http.ResponseWriter, r *http.Request) {
 		g, ok := groups[key]
 		if !ok {
 			g = &availGroup{
-				CommercialName: a.CommercialName,
+				// The product name booking items and add requests use.
+				CommercialName: linkScopeKey(a.CommercialName, a.CommonName),
 				ApprovalLevel:  a.ApprovalLevel,
 				CategoryName:   a.CategoryName,
 				LocationName:   a.LocationName,
@@ -584,7 +584,6 @@ func (h *ArticleHandler) Availability(w http.ResponseWriter, r *http.Request) {
 				LocationID:     formatUUID(a.LocationID),
 				Description:    a.Description,
 				Instructions:   a.Instructions,
-				ScopeKey:       linkScopeKey(a.CommercialName, a.CommonName),
 			}
 			groups[key] = g
 		}
@@ -613,13 +612,13 @@ func (h *ArticleHandler) Availability(w http.ResponseWriter, r *http.Request) {
 
 	scopes := make([]string, 0, len(result))
 	for _, g := range result {
-		if g.ScopeKey != "" {
-			scopes = append(scopes, g.ScopeKey)
+		if g.CommercialName != "" {
+			scopes = append(scopes, g.CommercialName)
 		}
 	}
 	linksByScope := fetchVisibleArticleLinks(r.Context(), h.Q, claims, scopes)
 	for i := range result {
-		links := linksByScope[result[i].ScopeKey]
+		links := linksByScope[result[i].CommercialName]
 		if links == nil {
 			links = []ArticleLinkView{}
 		}
