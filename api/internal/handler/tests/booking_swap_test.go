@@ -762,3 +762,38 @@ func TestGetBooking_BlockedItems(t *testing.T) {
 		t.Errorf("expected blocked_items to clear once the article was returned, got %v", blockedAfter)
 	}
 }
+
+// A rejected booking holds its items, so it is swapped like any other booking
+// waiting on a delayed article.
+func TestReturnFlow_DelayedSwapsRejectedBooking(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountReturnRoutes(env)
+
+	leaderA := env.ClientAs("leader-yggdrasil")
+	leaderB := env.ClientAs("leader-flaskpost")
+	bookingA, itemIDs, articleIDs := setupReturnEnv(t, env, 2, 1)
+
+	start := time.Now().AddDate(0, 0, 10).Format("2006-01-02")
+	end := time.Now().AddDate(0, 0, 15).Format("2006-01-02")
+	bookingB := createBookingWithDates(t, leaderB, getTeamID(t, leaderB, "Flaskpostorné"), start, end)
+	status, body := doJSON(t, leaderB, "POST", "/api/v1/bookings/"+bookingB+"/items", map[string]any{"commercial_name": "ReturnTest", "quantity": 1})
+	wantStatus(t, status, http.StatusCreated, body)
+	if _, err := env.Pool.Exec(context.Background(), "UPDATE bookings SET status = 'rejected' WHERE id = $1", bookingB); err != nil {
+		t.Fatal(err)
+	}
+
+	expected := time.Now().AddDate(0, 0, 12).Format("2006-01-02")
+	status, body = doJSON(t, leaderA, "PUT", "/api/v1/bookings/"+bookingA+"/items/"+itemIDs[0]+"/return",
+		map[string]any{"return_status": "delayed", "expected_return_date": expected})
+	wantStatus(t, status, http.StatusOK, body)
+
+	status, body = doJSON(t, leaderB, "GET", "/api/v1/bookings/"+bookingB, nil)
+	wantStatus(t, status, http.StatusOK, body)
+	detail := decodeMap(t, body)
+	if got := detail["items"].([]any)[0].(map[string]any)["article_id"]; got != articleIDs[1] {
+		t.Fatalf("expected the rejected booking moved to the free unit %s, got %v", articleIDs[1], got)
+	}
+	if got := detail["booking"].(map[string]any)["status"]; got != "rejected" {
+		t.Fatalf("expected the booking to stay rejected, got %v", got)
+	}
+}
