@@ -61,4 +61,24 @@ func TestDiffBookingItems(t *testing.T) {
 			t.Fatalf("expected one added item in Källaren, got %+v", changes)
 		}
 	})
+
+	t.Run("items without a product name are listed under their own name", func(t *testing.T) {
+		unnamed := func(names ...string) []db.ListBookingItemsRow {
+			out := make([]db.ListBookingItemsRow, 0, len(names))
+			for _, name := range names {
+				out = append(out, db.ListBookingItemsRow{CommonName: name, LocationName: "Förrådet"})
+			}
+			return out
+		}
+		previous, _ := json.Marshal(bookingItemsSnapshotFor(unnamed("Yxa")))
+		changes := diffBookingItems(previous, unnamed("Såg"))
+
+		want := notifications.BookingItemChanges{
+			Added:   []notifications.ItemChange{{CommercialName: "Såg", LocationName: "Förrådet", Count: 1}},
+			Removed: []notifications.ItemChange{{CommercialName: "Yxa", LocationName: "Förrådet", Count: 1}},
+		}
+		if !reflect.DeepEqual(changes, want) {
+			t.Fatalf("unexpected changes:\n got %+v\nwant %+v", changes, want)
+		}
+	})
 }
