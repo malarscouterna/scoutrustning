@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { createApiClient, type ApplyPackageResult, type Booking, type BookingItem, type BookingShare, type EquipmentPackage } from '#lib/api/client.ts';
+	import { createApiClient, type ApplyPackageResult, type Booking, type BookingItem, type BookingShare, type EquipmentPackage, type MergeCandidate } from '#lib/api/client.ts';
 	import BookingItemsList from '#lib/components/BookingItemsList.svelte';
 	import BookingPrintList from '#lib/components/BookingPrintList.svelte';
 	import PickupChecklist from '#lib/components/PickupChecklist.svelte';
@@ -13,6 +13,7 @@
 	import UserBadge from '#lib/components/UserBadge.svelte';
 	import BookingCommentThread from '#lib/components/BookingCommentThread.svelte';
 	import CopyBookingModal from '#lib/components/CopyBookingModal.svelte';
+	import MergeBookingDialog from '#lib/components/MergeBookingDialog.svelte';
 	import BookingSharingDialog from '#lib/components/BookingSharingDialog.svelte';
 	import { isManager as checkManager, canManagePackages } from '#lib/user.ts';
 	import { cart } from '#lib/stores/cart.svelte.ts';
@@ -299,6 +300,39 @@
 		goto(`/bookings/${newBookingId}?msg=${encodeURIComponent(m.copy_booking_success())}`);
 	}
 
+	// The link to merge is only offered when there is something to merge.
+	let showMergeDialog = $state(false);
+	let mergeCandidates = $state<MergeCandidate[]>([]);
+	let mergeRefreshKey = $state(0);
+
+	$effect(() => {
+		mergeRefreshKey;
+		const id = booking.id;
+		mergeCandidates = [];
+		// Read so that the list is loaded again when they change.
+		booking.status;
+		anyReturnStarted;
+		if (!canManage) return;
+		api.listMergeCandidates(id)
+			.then((list) => { if (booking.id === id) mergeCandidates = list; })
+			.catch(() => {});
+	});
+
+	async function handleMerged() {
+		showMergeDialog = false;
+		error = '';
+		try {
+			await reload();
+		} catch (e) {
+			error = translateError(e);
+		}
+		eventsRefreshKey++;
+		mergeRefreshKey++;
+		message = m.booking_merge_success();
+		setTimeout(() => message = '', 4000);
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
 	let anyItemRequiresApproval = $derived(items.some((i) => i.approval_level !== 'none'));
 	$effect(() => {
 		if (anyItemRequiresApproval) forceApproval = true;
@@ -561,6 +595,13 @@
 						class="text-sm text-blue-700 underline"
 					>{m.copy_booking_btn()}</button>
 				{/if}
+				{#if canManage && mergeCandidates.length > 0}
+					<button
+						type="button"
+						onclick={() => (showMergeDialog = true)}
+						class="text-sm text-blue-700 underline text-left"
+					>{m.booking_merge_btn()}</button>
+				{/if}
 				{#if data.caller_access !== '' && booking.status !== 'cancelled'}
 					<button
 						type="button"
@@ -696,6 +737,15 @@
 		source={booking}
 		onClose={() => showCopyModal = false}
 		onCopied={handleCopied}
+	/>
+{/if}
+
+{#if showMergeDialog}
+	<MergeBookingDialog
+		bookingId={booking.id}
+		candidates={mergeCandidates}
+		onClose={() => (showMergeDialog = false)}
+		onMerged={handleMerged}
 	/>
 {/if}
 

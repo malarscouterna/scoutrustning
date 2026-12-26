@@ -543,7 +543,7 @@ Add articles to a booking by commercial_name and quantity. Eagerly assigns speci
 
 **Response** `201` | `400` | `404` | `409` (not enough available)
 
-Every path that assigns articles to a booking (adding items, applying a package, copying, swapping at pickup, a date change, and the automatic swaps) is serialised per group with a transaction-scoped advisory lock, so two of them never hand out the same article.
+Every path that assigns articles to a booking (adding items, applying a package, copying, merging, swapping at pickup, a date change, and the automatic swaps) is serialised per group with a transaction-scoped advisory lock, so two of them never hand out the same article.
 
 ### `GET /api/v1/bookings/{id}/compare-package?package_id={id}`
 How a booking differs from a package. Read only. Access: anyone who may view the booking; the package must be visible to the caller and not archived.
@@ -658,11 +658,11 @@ Get the event history for a booking. Returns all booking events ordered chronolo
 ]
 ```
 
-Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`, `auto_archived`, `swap`, `reopened`, `pickup_started`, `pickup_finished`, `return_marked`, `return_finished`, `copied`, `shares_changed`.
+Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`, `auto_archived`, `swap`, `reopened`, `pickup_started`, `pickup_finished`, `return_marked`, `return_finished`, `copied`, `merged`, `shares_changed`.
 
 `typed_message` is `true` when `message` holds text a person typed: notes, approvals and rejections with a message, and submissions with one (stored in front of the item count). The UI never hides those entries.
 
-Every action that changes a booking logs an event. Ticking single items as picked up or returned OK does not, and neither does reopening a rejected booking by editing it. A new booking starts with a pre-submission `items_changed` entry, which later item changes merge into. `message` is a stored Swedish summary; clients localise the event type. `metadata.system` is `true` on automatic swaps for delayed or broken items: show the system, not `actor_id` (which holds the waiting booking's creator), as the actor. `copied` is logged on both bookings, with `metadata.to` on the source and `metadata.from` on the copy.
+Every action that changes a booking logs an event. Ticking single items as picked up or returned OK does not, and neither does reopening a rejected booking by editing it. A new booking starts with a pre-submission `items_changed` entry, which later item changes merge into. `message` is a stored Swedish summary; clients localise the event type. `metadata.system` is `true` on automatic swaps for delayed or broken items: show the system, not `actor_id` (which holds the waiting booking's creator), as the actor. `copied` is logged on both bookings, with `metadata.to` on the source and `metadata.from` on the copy. `merged` works the same way: `metadata.from` on the booking that was kept and `metadata.to` on the one that was merged into it and cancelled.
 
 `return_marked` collects items marked `delayed`, `reported_usable`, `reported_unusable` or `missing` (`metadata.items`: `item_id`, `name`, `status`, `expected_return_date`), merging per actor within 10 minutes; a new mark on an item replaces its earlier one.
 
@@ -687,6 +687,51 @@ Add a note to a booking. Any user with view access to the booking - including a 
 Cancel a booking. Drafts are deleted entirely (returns 204). Other bookings transition to `cancelled` (returns 200). Cannot cancel returned or already cancelled bookings. Access: creator, primary-team member, or equipment manager - a share never qualifies.
 
 **Response** `200` | `204` | `400` | `403` | `404`
+
+### `GET /api/v1/bookings/{id}/merge-candidates`
+Bookings that can be merged into this one: sharing the creator, the team or the external borrower (a missing team or borrower matches nothing), manageable by the caller, not returned or cancelled, no return started, with at least one item to move. A picked-up booking is only listed for a `confirmed`, `approved` or `picked_up` booking. The list is empty when this booking is itself returned, cancelled or being returned. Item availability and approval are checked by the merge, not here. Access: creator, primary-team member, or equipment manager - a share never qualifies.
+
+**Response** `200` | `400` | `403` | `404`
+```json
+[
+  {"id": "uuid", "title": "Hajk", "status": "confirmed", "start_date": "2026-06-01", "end_date": "2026-06-05", "item_count": 3,
+   "creator_name": "Hanna Yggdrasil", "team_name": "Yggdrasil", "used_by_external": null}
+]
+```
+
+### `POST /api/v1/bookings/{id}/merge`
+Move the items of another booking (the source) into this one and cancel the source. Needs the same rights as cancelling, on both bookings. This booking keeps its dates, title, creator, team, external borrower, shares and comments; the source keeps its comments. Both get a `merged` event. Nothing changes unless every item can be moved. Items the source released as `not_picked_up` are not moved. Picked-up items stay picked up.
+
+**Body**
+```json
+{"source_booking_id": "uuid"}
+```
+
+The status of this booking afterwards:
+
+| Situation | Status |
+|---|---|
+| This booking is `picked_up`, or a moved item is collected | `picked_up` |
+| `draft` or `rejected` | `draft` |
+| `submitted` | `submitted` (a resubmission notification is sent) |
+| `confirmed` or `approved`, a moved item needs approval | `submitted` (a submit notification is sent) |
+| `confirmed` or `approved`, otherwise | unchanged |
+
+A moved item needs no new approval if the approval rules do not require one for this booking's team, or if an earlier approval carries over. It does when the source was `confirmed`, `approved` or `picked_up`, its period overlaps this booking's and at most 2 days of this booking's period fall outside it. If the two bookings have different teams, the source must also have been approved by a manager, with nothing added or resubmitted since; an automatic confirmation does not count. A `picked_up` result never takes items that need approval.
+
+**Errors**
+
+| Status | `error` |
+|---|---|
+| `400` | `merge_same_booking`, `merge_booking_closed`, `merge_different_owner`, `merge_return_started`, `merge_picked_up_into_unapproved`, `merge_nothing_to_move` |
+| `409` | `merge_items_on_both`, `merge_items_not_available`, `merge_items_need_approval` - `params.names` and `params.count` list the items |
+
+An item already collected only has to be free of other bookings for the dates; other items must also be in a bookable condition.
+
+**Response** `200` | `400` | `403` | `404` | `409`
+```json
+{"booking": { ... }, "items_moved": 3}
+```
 
 ### `POST /api/v1/bookings/{id}/copy`
 Create a new draft booking with the same team, title, and items as the source. The body is optional: `{"start_date": "2026-06-01", "end_date": "2026-06-05"}` sets the copy's dates, otherwise today + 7 days is used as a placeholder. Availability is checked for those dates: an item whose article is taken or no longer bookable gets an equivalent free unit (same product type and location), and is left out when there is none, so `items_copied` can be lower than `items_total`. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team, or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.

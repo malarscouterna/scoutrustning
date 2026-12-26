@@ -269,6 +269,17 @@ WHERE booking_id = @booking_id AND group_id = @group_id AND event_type = 'submit
 ORDER BY created_at DESC
 LIMIT 1;
 
+-- name: IsManagerApproved :one
+-- Whether a manager's approval is the latest thing that happened to the
+-- booking's contents: not resubmitted, rejected or added to since.
+SELECT COALESCE((
+    SELECT event_type = 'approved' FROM booking_events
+    WHERE booking_id = @booking_id AND group_id = @group_id
+        AND event_type IN ('submitted', 'approved', 'rejected', 'items_changed', 'merged')
+    ORDER BY created_at DESC
+    LIMIT 1
+), false)::boolean AS approved;
+
 -- name: UpdateBookingEventMessage :one
 -- Bumps created_at so the merged entry still sorts as the most recent activity.
 UPDATE booking_events SET message = @message, metadata = @metadata, created_at = clock_timestamp()
@@ -410,13 +421,17 @@ WHERE group_id = @group_id AND status = 'draft'
 -- is created, with or without items - this also supersedes the old separate 48h
 -- empty-draft cleanup, which no longer exists.
 SELECT b.*,
-    (CASE WHEN b.status = 'draft' THEN b.created_at + (gs.draft_archive_days || ' days')::interval
+    (CASE WHEN b.status = 'draft' THEN GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+            WHERE e.booking_id = b.id AND e.group_id = b.group_id
+                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval
          ELSE b.updated_at + (gs.rejected_archive_days || ' days')::interval END)::timestamptz AS archive_deadline
 FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
 WHERE (
     (b.status = 'draft' AND gs.draft_archive_days > 0
-        AND b.created_at + (gs.draft_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
+        AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+            WHERE e.booking_id = b.id AND e.group_id = b.group_id
+                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
@@ -430,8 +445,65 @@ FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
 WHERE (
     (b.status = 'draft' AND gs.draft_archive_days > 0
-        AND b.created_at + (gs.draft_archive_days || ' days')::interval <= now())
+        AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+            WHERE e.booking_id = b.id AND e.group_id = b.group_id
+                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval <= now())
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval <= now())
 );
+
+-- name: GetLastMergeTime :one
+-- When another booking was last merged into this one, which restarts its draft
+-- archive deadline.
+SELECT created_at FROM booking_events
+WHERE booking_id = @booking_id AND group_id = @group_id
+    AND event_type = 'merged' AND metadata->>'from' IS NOT NULL
+ORDER BY created_at DESC
+LIMIT 1;
+
+-- name: ListMergeCandidateIDs :many
+-- Open bookings sharing the creator, team or external borrower with the one
+-- being merged into. A missing team or borrower matches nothing. The handler
+-- applies the remaining merge rules.
+SELECT id FROM bookings
+WHERE group_id = @group_id AND id != @booking_id
+    AND (
+        created_by = @created_by
+        OR used_by_team_id = sqlc.narg('used_by_team_id')::uuid
+        OR (@used_by_external::text <> '' AND used_by_external = @used_by_external::text)
+    )
+    AND status IN ('draft', 'submitted', 'rejected', 'approved', 'confirmed', 'picked_up')
+ORDER BY start_date, created_at;
+
+-- name: LockBookingsForMerge :exec
+-- Returns and cancellations do not take the assignment lock, so a merge also
+-- locks the two bookings and their items until it commits.
+SELECT id FROM bookings
+WHERE group_id = @group_id AND id = ANY(@booking_ids::uuid[])
+FOR UPDATE;
+
+-- name: LockBookingItemsForMerge :exec
+SELECT id FROM booking_items
+WHERE group_id = @group_id AND booking_id = ANY(@booking_ids::uuid[])
+FOR UPDATE;
+
+-- name: ReservedArticleIDs :many
+-- Articles held by another booking during the date range, whatever their
+-- condition. Used for items that are already picked up.
+SELECT bi.article_id FROM booking_items bi
+JOIN bookings b ON bi.booking_id = b.id
+WHERE b.group_id = @group_id
+    AND b.id != @exclude_booking_id
+    AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'rejected', 'approved')
+    AND b.start_date <= @end_date
+    AND b.end_date >= @start_date
+    AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
+    AND bi.pickup_status IS DISTINCT FROM 'not_picked_up';
+
+-- name: MoveBookingItems :execrows
+-- Moves every item that still holds its article. Items released as
+-- not_picked_up stay with the source booking.
+UPDATE booking_items SET booking_id = @target_id
+WHERE booking_id = @source_id AND group_id = @group_id
+    AND pickup_status IS DISTINCT FROM 'not_picked_up';

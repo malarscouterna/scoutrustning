@@ -221,10 +221,6 @@ When a non-approved item is tapped in `AddItemSheet`, a small inline hint shows 
 
 The booking detail page (`/bookings/[id]`) shows an overview hub when `booking.status === 'picked_up'` with item pickup statuses and action buttons. Consider extracting the item status list into a reusable component (or extending `BookingItemsList`) to avoid duplicating the status badge logic between the overview and the checklist.
 
-## Merge bookings
-
-When a user wants to consolidate two active pickups into one, there is no merge flow. Currently they must create a new booking. Deferred from pickup/return revamp.
-
 ## Transient testcontainer termination under concurrent Docker work
 
 `go test ./internal/handler/tests/` has intermittently failed with "Container terminated" when another Docker build (for example `docker compose ... --build` during a web build) runs at the same time. A rerun alone passes. It looks like testcontainers/ryuk contention rather than a test or product failure. Consider serialising container builds in CI or giving testcontainers a dedicated network/ryuk configuration.

@@ -29,7 +29,7 @@ func hasTypedMessage(eventType, message string) bool {
 	case "note", "approved", "rejected":
 		return true
 	case "submitted":
-		return message != teamChangeNeedsApprovalMessage && !itemCountOnlyMessage.MatchString(message)
+		return message != teamChangeNeedsApprovalMessage && message != mergeNeedsApprovalMessage && !itemCountOnlyMessage.MatchString(message)
 	}
 	return false
 }

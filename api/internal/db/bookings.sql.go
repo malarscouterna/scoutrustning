@@ -828,13 +828,17 @@ func (q *Queries) GetBooking(ctx context.Context, arg GetBookingParams) (GetBook
 
 const getBookingsNearingArchive = `-- name: GetBookingsNearingArchive :many
 SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.used_by_external_contact, b.status, b.start_date, b.end_date, b.title, b.created_at, b.updated_at,
-    (CASE WHEN b.status = 'draft' THEN b.created_at + (gs.draft_archive_days || ' days')::interval
+    (CASE WHEN b.status = 'draft' THEN GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+            WHERE e.booking_id = b.id AND e.group_id = b.group_id
+                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval
          ELSE b.updated_at + (gs.rejected_archive_days || ' days')::interval END)::timestamptz AS archive_deadline
 FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
 WHERE (
     (b.status = 'draft' AND gs.draft_archive_days > 0
-        AND b.created_at + (gs.draft_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
+        AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+            WHERE e.booking_id = b.id AND e.group_id = b.group_id
+                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
@@ -904,7 +908,9 @@ FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
 WHERE (
     (b.status = 'draft' AND gs.draft_archive_days > 0
-        AND b.created_at + (gs.draft_archive_days || ' days')::interval <= now())
+        AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+            WHERE e.booking_id = b.id AND e.group_id = b.group_id
+                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval <= now())
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval <= now())
@@ -944,6 +950,28 @@ func (q *Queries) GetBookingsPastArchiveDeadline(ctx context.Context) ([]Booking
 		return nil, err
 	}
 	return items, nil
+}
+
+const getLastMergeTime = `-- name: GetLastMergeTime :one
+SELECT created_at FROM booking_events
+WHERE booking_id = $1 AND group_id = $2
+    AND event_type = 'merged' AND metadata->>'from' IS NOT NULL
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetLastMergeTimeParams struct {
+	BookingID pgtype.UUID `json:"booking_id"`
+	GroupID   string      `json:"group_id"`
+}
+
+// When another booking was last merged into this one, which restarts its draft
+// archive deadline.
+func (q *Queries) GetLastMergeTime(ctx context.Context, arg GetLastMergeTimeParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, getLastMergeTime, arg.BookingID, arg.GroupID)
+	var created_at pgtype.Timestamptz
+	err := row.Scan(&created_at)
+	return created_at, err
 }
 
 const getLatestBookingEvent = `-- name: GetLatestBookingEvent :one
@@ -1052,6 +1080,30 @@ func (q *Queries) HasSubmittedEvent(ctx context.Context, arg HasSubmittedEventPa
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const isManagerApproved = `-- name: IsManagerApproved :one
+SELECT COALESCE((
+    SELECT event_type = 'approved' FROM booking_events
+    WHERE booking_id = $1 AND group_id = $2
+        AND event_type IN ('submitted', 'approved', 'rejected', 'items_changed', 'merged')
+    ORDER BY created_at DESC
+    LIMIT 1
+), false)::boolean AS approved
+`
+
+type IsManagerApprovedParams struct {
+	BookingID pgtype.UUID `json:"booking_id"`
+	GroupID   string      `json:"group_id"`
+}
+
+// Whether a manager's approval is the latest thing that happened to the
+// booking's contents: not resubmitted, rejected or added to since.
+func (q *Queries) IsManagerApproved(ctx context.Context, arg IsManagerApprovedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isManagerApproved, arg.BookingID, arg.GroupID)
+	var approved bool
+	err := row.Scan(&approved)
+	return approved, err
 }
 
 const listAllBookings = `-- name: ListAllBookings :many
@@ -1469,6 +1521,89 @@ func (q *Queries) ListBookingsByUser(ctx context.Context, arg ListBookingsByUser
 	return items, nil
 }
 
+const listMergeCandidateIDs = `-- name: ListMergeCandidateIDs :many
+SELECT id FROM bookings
+WHERE group_id = $1 AND id != $2
+    AND (
+        created_by = $3
+        OR used_by_team_id = $4::uuid
+        OR ($5::text <> '' AND used_by_external = $5::text)
+    )
+    AND status IN ('draft', 'submitted', 'rejected', 'approved', 'confirmed', 'picked_up')
+ORDER BY start_date, created_at
+`
+
+type ListMergeCandidateIDsParams struct {
+	GroupID        string      `json:"group_id"`
+	BookingID      pgtype.UUID `json:"booking_id"`
+	CreatedBy      string      `json:"created_by"`
+	UsedByTeamID   pgtype.UUID `json:"used_by_team_id"`
+	UsedByExternal string      `json:"used_by_external"`
+}
+
+// Open bookings sharing the creator, team or external borrower with the one
+// being merged into. A missing team or borrower matches nothing. The handler
+// applies the remaining merge rules.
+func (q *Queries) ListMergeCandidateIDs(ctx context.Context, arg ListMergeCandidateIDsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listMergeCandidateIDs,
+		arg.GroupID,
+		arg.BookingID,
+		arg.CreatedBy,
+		arg.UsedByTeamID,
+		arg.UsedByExternal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBookingItemsForMerge = `-- name: LockBookingItemsForMerge :exec
+SELECT id FROM booking_items
+WHERE group_id = $1 AND booking_id = ANY($2::uuid[])
+FOR UPDATE
+`
+
+type LockBookingItemsForMergeParams struct {
+	GroupID    string        `json:"group_id"`
+	BookingIds []pgtype.UUID `json:"booking_ids"`
+}
+
+func (q *Queries) LockBookingItemsForMerge(ctx context.Context, arg LockBookingItemsForMergeParams) error {
+	_, err := q.db.Exec(ctx, lockBookingItemsForMerge, arg.GroupID, arg.BookingIds)
+	return err
+}
+
+const lockBookingsForMerge = `-- name: LockBookingsForMerge :exec
+SELECT id FROM bookings
+WHERE group_id = $1 AND id = ANY($2::uuid[])
+FOR UPDATE
+`
+
+type LockBookingsForMergeParams struct {
+	GroupID    string        `json:"group_id"`
+	BookingIds []pgtype.UUID `json:"booking_ids"`
+}
+
+// Returns and cancellations do not take the assignment lock, so a merge also
+// locks the two bookings and their items until it commits.
+func (q *Queries) LockBookingsForMerge(ctx context.Context, arg LockBookingsForMergeParams) error {
+	_, err := q.db.Exec(ctx, lockBookingsForMerge, arg.GroupID, arg.BookingIds)
+	return err
+}
+
 const lockGroupForAssignment = `-- name: LockGroupForAssignment :exec
 SELECT pg_advisory_xact_lock(hashtextextended('assign-articles:' || $1::text, 0))
 `
@@ -1478,6 +1613,28 @@ SELECT pg_advisory_xact_lock(hashtextextended('assign-articles:' || $1::text, 0)
 func (q *Queries) LockGroupForAssignment(ctx context.Context, groupID string) error {
 	_, err := q.db.Exec(ctx, lockGroupForAssignment, groupID)
 	return err
+}
+
+const moveBookingItems = `-- name: MoveBookingItems :execrows
+UPDATE booking_items SET booking_id = $1
+WHERE booking_id = $2 AND group_id = $3
+    AND pickup_status IS DISTINCT FROM 'not_picked_up'
+`
+
+type MoveBookingItemsParams struct {
+	TargetID pgtype.UUID `json:"target_id"`
+	SourceID pgtype.UUID `json:"source_id"`
+	GroupID  string      `json:"group_id"`
+}
+
+// Moves every item that still holds its article. Items released as
+// not_picked_up stay with the source booking.
+func (q *Queries) MoveBookingItems(ctx context.Context, arg MoveBookingItemsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveBookingItems, arg.TargetID, arg.SourceID, arg.GroupID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const rejectBooking = `-- name: RejectBooking :one
@@ -1527,6 +1684,52 @@ type RemoveBookingItemParams struct {
 func (q *Queries) RemoveBookingItem(ctx context.Context, arg RemoveBookingItemParams) error {
 	_, err := q.db.Exec(ctx, removeBookingItem, arg.ID, arg.GroupID, arg.BookingID)
 	return err
+}
+
+const reservedArticleIDs = `-- name: ReservedArticleIDs :many
+SELECT bi.article_id FROM booking_items bi
+JOIN bookings b ON bi.booking_id = b.id
+WHERE b.group_id = $1
+    AND b.id != $2
+    AND b.status IN ('draft', 'confirmed', 'picked_up', 'submitted', 'rejected', 'approved')
+    AND b.start_date <= $3
+    AND b.end_date >= $4
+    AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
+    AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
+`
+
+type ReservedArticleIDsParams struct {
+	GroupID          string      `json:"group_id"`
+	ExcludeBookingID pgtype.UUID `json:"exclude_booking_id"`
+	EndDate          pgtype.Date `json:"end_date"`
+	StartDate        pgtype.Date `json:"start_date"`
+}
+
+// Articles held by another booking during the date range, whatever their
+// condition. Used for items that are already picked up.
+func (q *Queries) ReservedArticleIDs(ctx context.Context, arg ReservedArticleIDsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, reservedArticleIDs,
+		arg.GroupID,
+		arg.ExcludeBookingID,
+		arg.EndDate,
+		arg.StartDate,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var article_id pgtype.UUID
+		if err := rows.Scan(&article_id); err != nil {
+			return nil, err
+		}
+		items = append(items, article_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const swapBookingItemArticle = `-- name: SwapBookingItemArticle :one

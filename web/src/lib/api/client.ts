@@ -133,6 +133,18 @@ export interface BookingShare {
 	permission: SharePermission;
 }
 
+export interface MergeCandidate {
+	id: string;
+	title: string;
+	status: string;
+	start_date: string;
+	end_date: string;
+	item_count: number;
+	creator_name: string | null;
+	team_name: string | null;
+	used_by_external: string | null;
+}
+
 /** The caller's relationship to a booking, as returned by GET /bookings/{id}. */
 export type BookingCallerAccess = 'owner' | 'manager' | 'edit' | 'view' | '';
 
@@ -748,6 +760,9 @@ export function createApiClient(opts: FetchOptions = {}) {
 			requestMut<void>(`/bookings/${bookingId}/items/${itemId}`, 'DELETE', undefined, opts),
 		cancelBooking: (id: string) =>
 			requestMut<Booking | void>(`/bookings/${id}/cancel`, 'POST', {}, opts),
+		listMergeCandidates: (id: string) => request<MergeCandidate[]>(`/bookings/${id}/merge-candidates`, opts),
+		mergeBooking: (id: string, sourceBookingId: string) =>
+			requestMut<{ booking: Booking; items_moved: number }>(`/bookings/${id}/merge`, 'POST', { source_booking_id: sourceBookingId }, opts),
 		copyBooking: (id: string, dates?: { start_date: string; end_date: string }) =>
 			requestMut<{ booking: Booking; items_copied: number; items_total: number }>(`/bookings/${id}/copy`, 'POST', dates ?? {}, opts),
 		pickupBooking: (id: string) =>
