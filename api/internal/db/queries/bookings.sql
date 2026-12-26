@@ -244,11 +244,15 @@ SELECT be.*, u.name AS actor_name, u.picture AS actor_picture
 FROM booking_events be
 JOIN users u ON be.actor_id = u.id AND u.group_id = be.group_id
 WHERE be.booking_id = @booking_id AND be.group_id = @group_id
+    -- Reopening a rejected booking is recorded for its archive deadline only.
+    AND NOT (be.event_type = 'reopened' AND be.metadata @> '{"from": "rejected"}')
 ORDER BY be.created_at ASC;
 
 -- name: GetLatestBookingEvent :one
+-- The latest entry shown in the thread (see ListBookingEvents).
 SELECT * FROM booking_events
 WHERE booking_id = @booking_id AND group_id = @group_id
+    AND NOT (event_type = 'reopened' AND metadata @> '{"from": "rejected"}')
 ORDER BY created_at DESC
 LIMIT 1;
 
@@ -449,31 +453,28 @@ WHERE group_id = @group_id AND status = 'draft'
 -- Bookings whose auto-archive deadline (docs/implementation/pre-release.md "Booking auto-archive setting")
 -- falls between 23 and 24 hours from now (all groups). Called hourly (not the once-daily
 -- scheduler) so the one-time advance warning lands close to a true 24h-before mark rather
--- than drifting by up to a full day between checks. Draft deadline runs from created_at,
--- not first-item-add, so the countdown (and this warning) applies from the moment a draft
--- is created, with or without items - this also supersedes the old separate 48h
--- empty-draft cleanup, which no longer exists.
-SELECT b.*,
-    (CASE WHEN b.status = 'draft' THEN GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
-            WHERE e.booking_id = b.id AND e.group_id = b.group_id
-                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval
-         ELSE b.updated_at + (gs.rejected_archive_days || ' days')::interval END)::timestamptz AS archive_deadline
+-- than drifting by up to a full day between checks. A draft's countdown starts at
+-- creation, with or without items, and starts over when the booking is reopened or
+-- another booking is merged into it. countdown_start tells warnings for this
+-- deadline from those sent for an earlier one.
+SELECT b.*, c.countdown_start,
+    (c.countdown_start + (CASE WHEN b.status = 'draft' THEN gs.draft_archive_days ELSE gs.rejected_archive_days END || ' days')::interval)::timestamptz AS archive_deadline
 FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
-WHERE (
-    (b.status = 'draft' AND gs.draft_archive_days > 0
-        AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+CROSS JOIN LATERAL (
+    SELECT (CASE WHEN b.status = 'draft' THEN GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
             WHERE e.booking_id = b.id AND e.group_id = b.group_id
-                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
-    OR
-    (b.status = 'rejected' AND gs.rejected_archive_days > 0
-        AND b.updated_at + (gs.rejected_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
-);
+                AND (e.event_type = 'reopened' OR (e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL))))
+         ELSE b.updated_at END)::timestamptz AS countdown_start
+) c
+WHERE ((b.status = 'draft' AND gs.draft_archive_days > 0) OR (b.status = 'rejected' AND gs.rejected_archive_days > 0))
+    AND c.countdown_start + (CASE WHEN b.status = 'draft' THEN gs.draft_archive_days ELSE gs.rejected_archive_days END || ' days')::interval
+        BETWEEN now() + interval '23 hours' AND now() + interval '24 hours';
 
 -- name: GetBookingsPastArchiveDeadline :many
 -- Bookings whose auto-archive deadline has passed (all groups) - cancelled and released
 -- by the hourly archive job. booking_id narrows it to one booking, to check again
--- under the assignment lock.
+-- under the assignment lock. The deadline is the one of GetBookingsNearingArchive.
 SELECT b.*
 FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
@@ -482,19 +483,19 @@ WHERE (sqlc.narg('booking_id')::uuid IS NULL OR b.id = sqlc.narg('booking_id')::
     (b.status = 'draft' AND gs.draft_archive_days > 0
         AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
             WHERE e.booking_id = b.id AND e.group_id = b.group_id
-                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval <= now())
+                AND (e.event_type = 'reopened' OR (e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL))))
+            + (gs.draft_archive_days || ' days')::interval <= now())
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval <= now())
-
     );
 
--- name: GetLastMergeTime :one
--- When another booking was last merged into this one, which restarts its draft
--- archive deadline.
+-- name: GetDraftRestartTime :one
+-- When the booking's draft archive countdown last started over: it was reopened,
+-- or another booking was merged into it.
 SELECT created_at FROM booking_events
 WHERE booking_id = @booking_id AND group_id = @group_id
-    AND event_type = 'merged' AND metadata->>'from' IS NOT NULL
+    AND (event_type = 'reopened' OR (event_type = 'merged' AND metadata->>'from' IS NOT NULL))
 ORDER BY created_at DESC
 LIMIT 1;
 

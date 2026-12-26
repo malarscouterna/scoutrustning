@@ -86,14 +86,16 @@ SELECT EXISTS (
       AND user_id = $3
       AND channel = $4
       AND status = 'sent'
+      AND ($5::timestamptz IS NULL OR created_at >= $5::timestamptz)
 ) AS sent
 `
 
 type HasNotificationBeenSentParams struct {
-	EntityID  pgtype.UUID `json:"entity_id"`
-	EventType string      `json:"event_type"`
-	UserID    string      `json:"user_id"`
-	Channel   string      `json:"channel"`
+	EntityID  pgtype.UUID        `json:"entity_id"`
+	EventType string             `json:"event_type"`
+	UserID    string             `json:"user_id"`
+	Channel   string             `json:"channel"`
+	Since     pgtype.Timestamptz `json:"since"`
 }
 
 func (q *Queries) HasNotificationBeenSent(ctx context.Context, arg HasNotificationBeenSentParams) (bool, error) {
@@ -102,6 +104,7 @@ func (q *Queries) HasNotificationBeenSent(ctx context.Context, arg HasNotificati
 		arg.EventType,
 		arg.UserID,
 		arg.Channel,
+		arg.Since,
 	)
 	var sent bool
 	err := row.Scan(&sent)

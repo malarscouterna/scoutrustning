@@ -34,8 +34,8 @@ func ArchiveExpiredBookings(ctx context.Context, pool *pgxpool.Pool, q *db.Queri
 	return archived, nil
 }
 
-// archiveBooking cancels one booking, unless it was edited, submitted or merged
-// into since the job listed it.
+// archiveBooking cancels one booking, unless it was edited, reopened, submitted
+// or merged into since the job listed it.
 func archiveBooking(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, groupID string, bookingID pgtype.UUID) (bool, error) {
 	tx, txQ, err := beginAssignment(ctx, pool, q, groupID)
 	if err != nil {

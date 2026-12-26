@@ -509,6 +509,8 @@ Get booking with its items (including article details) and shares. Access: creat
 ```
 `caller_access` is one of `owner`, `manager` (equipment manager or primary-team member), `edit`, `view`, or `""`. `can_manage_shares` is true for owners, equipment managers and primary-team members only - the same set allowed to add/remove shares and cancel. `can_close` is true when the booking can be closed afterwards (see `POST /bookings/{id}/close`). `auto_approves` is computed from the booking's *primary team* access level, not the caller's own teams.
 
+`archive_deadline` is when the booking will be auto-archived, `null` unless it is a `draft` or `rejected` booking and the group's setting for it is not 0. A draft counts from its creation, or from the latest time it was reopened to draft or had another booking merged into it; a rejected booking from its rejection. The `booking_archive_warning` notification is sent once per deadline, so a new countdown warns again.
+
 `blocked_items` (docs/implementation/delayed-return-swap.md) lists this booking's own items whose `start_date` has arrived but the exact same article is still held, unresolved, by another `picked_up` booking - empty once auto-swap resolves it or the holder returns the item.
 
 ### `PUT /api/v1/bookings/{id}`
@@ -668,7 +670,7 @@ Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_ch
 
 `typed_message` is `true` when `message` holds text a person typed: notes, approvals and rejections with a message, and submissions with one (stored in front of the item count). The UI never hides those entries.
 
-Every action that changes a booking logs an event. Ticking single items as picked up or returned OK does not, and neither does reopening a rejected booking by editing it. A new booking starts with a pre-submission `items_changed` entry, which later item changes merge into. `message` is a stored Swedish summary; clients localise the event type. `metadata.system` is `true` on automatic swaps for delayed or broken items: show the system, not `actor_id` (which holds the waiting booking's creator), as the actor. `copied` is logged on both bookings, with `metadata.to` on the source and `metadata.from` on the copy. `merged` works the same way: `metadata.from` on the booking that was kept and `metadata.to` on the one that was merged into it and cancelled.
+Every action that changes a booking logs an event. Ticking single items as picked up or returned OK does not, and neither does reopening a rejected booking by editing it (it is recorded for the archive deadline but not listed). A new booking starts with a pre-submission `items_changed` entry, which later item changes merge into. `message` is a stored Swedish summary; clients localise the event type. `metadata.system` is `true` on automatic swaps for delayed or broken items: show the system, not `actor_id` (which holds the waiting booking's creator), as the actor. `copied` is logged on both bookings, with `metadata.to` on the source and `metadata.from` on the copy. `merged` works the same way: `metadata.from` on the booking that was kept and `metadata.to` on the one that was merged into it and cancelled.
 
 `return_marked` collects items marked `delayed`, `reported_usable`, `reported_unusable` or `missing` (`metadata.items`: `item_id`, `name`, `status`, `expected_return_date`), merging per actor within 10 minutes; a new mark on an item replaces its earlier one.
 

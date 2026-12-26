@@ -91,7 +91,8 @@ func SendOverdueAlerts(ctx context.Context, q *db.Queries, n, gn Notifier, today
 // channels (Gruppkanal email/GChat) plus a personal email to the creator and team members -
 // for any draft-with-items or rejected-awaiting-resubmission booking whose auto-archive
 // deadline (docs/implementation/pre-release.md "Booking auto-archive setting") falls within the next 24
-// hours. Deduped via notification_log like reminders/overdue alerts.
+// hours. Deduped via notification_log like reminders/overdue alerts, once per deadline: a
+// booking whose countdown started over is warned again.
 func SendArchiveWarnings(ctx context.Context, q *db.Queries, n, gn Notifier, baseURL string) {
 	bookings, err := q.GetBookingsNearingArchive(ctx)
 	if err != nil {
@@ -113,6 +114,7 @@ func sendArchiveWarningForBooking(ctx context.Context, q *db.Queries, n, gn Noti
 		func(d *BookingEmailData) { d.ArchiveDeadline = row.ArchiveDeadline })
 	a := teamAudience(ctx, q, b, EventBookingArchiveWarning, msg, texts)
 	a.once = true
+	a.onceSince = row.CountdownStart
 	bookingDelivery(q, n, gn, b).send(ctx, a)
 }
 

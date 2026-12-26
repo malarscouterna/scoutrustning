@@ -23,6 +23,9 @@ type audience struct {
 	// once skips anything notification_log says was already sent, for events
 	// discovered by polling.
 	once bool
+	// onceSince limits once to sends from that time on, for an event that is due
+	// again when its deadline moves. Zero counts every earlier send.
+	onceSince pgtype.Timestamptz
 	// msg builds the email; shared mailboxes get it with an empty recipient.
 	msg func(r recipient) Message
 	// texts builds the chat opener and detail.
@@ -76,7 +79,7 @@ func (d *delivery) send(ctx context.Context, a audience) {
 			switch {
 			case d.mailboxes[key]:
 				reached[teamID] = true
-			case a.once && d.sentBefore(ctx, a.event, "broadcast:"+formatUUID(teamID), "email"):
+			case a.once && d.sentBefore(ctx, a, "broadcast:"+formatUUID(teamID), "email"):
 				d.mailboxes[key] = true
 				reached[teamID] = true
 			default:
@@ -95,7 +98,7 @@ func (d *delivery) send(ctx context.Context, a audience) {
 			switch {
 			case d.spaces[space]:
 				reached[teamID] = true
-			case a.once && d.sentBefore(ctx, a.event, "gchat:"+formatUUID(teamID), "gchat"):
+			case a.once && d.sentBefore(ctx, a, "gchat:"+formatUUID(teamID), "gchat"):
 				d.spaces[space] = true
 				reached[teamID] = true
 			default:
@@ -140,7 +143,7 @@ func (d *delivery) send(ctx context.Context, a audience) {
 			continue
 		}
 		d.people[r.id] = true
-		if a.once && d.sentBefore(ctx, a.event, r.id, "email") {
+		if a.once && d.sentBefore(ctx, a, r.id, "email") {
 			continue
 		}
 		d.personalEmail(ctx, a.event, r, a.msg(r))
@@ -170,12 +173,12 @@ func policyRank(p PersonalEmailPolicy) int {
 	return 0
 }
 
-func (d *delivery) sentBefore(ctx context.Context, event, userID, channel string) bool {
+func (d *delivery) sentBefore(ctx context.Context, a audience, userID, channel string) bool {
 	sent, err := d.q.HasNotificationBeenSent(ctx, db.HasNotificationBeenSentParams{
-		EntityID: d.entityID, EventType: event, UserID: userID, Channel: channel,
+		EntityID: d.entityID, EventType: a.event, UserID: userID, Channel: channel, Since: a.onceSince,
 	})
 	if err != nil {
-		slog.Error("notification log lookup failed", "event", event, "error", err)
+		slog.Error("notification log lookup failed", "event", a.event, "error", err)
 		return true // better silent than repeating on every poll
 	}
 	return sent

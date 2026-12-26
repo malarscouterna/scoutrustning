@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Reopened bookings get a new draft deadline
+
+A booking reopened to draft counted its auto-archive deadline from creation, so an older one could be cancelled within the hour. The deadline now starts over at each reopening, and the archive warning is sent again for the new deadline. See "Availability" notes in [SPEC.md](SPEC.md).
+
 ### Closing as never picked up follows the cancel permission
 
 An edit share could cancel an ended booking through "Stäng bokningen". Closing as never picked up now needs the same access as cancelling (owner, primary team, managers), and the dialog only offers it to them.
