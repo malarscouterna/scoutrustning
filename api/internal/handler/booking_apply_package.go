@@ -178,7 +178,7 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 	resp.Added = len(toAdd)
 
 	if len(toAdd) > 0 {
-		if _, err := txh.addArticlesToBooking(r.Context(), claims, &booking, toAdd); err != nil {
+		if _, err := txh.addArticlesToBooking(r.Context(), claims, &booking, toAdd, duringPickup(r, booking.Status)); err != nil {
 			slog.Error("failed to add package items", "error", err)
 			WriteError(w, http.StatusInternalServerError, "failed to apply package")
 			return

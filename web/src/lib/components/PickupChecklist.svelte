@@ -155,7 +155,7 @@
 		try {
 			const extraNeeded = pickedCount - group.items.length;
 			if (extraNeeded > 0) {
-				await api.addBookingItems(bookingId, group.commercialName, extraNeeded, group.locationName);
+				await api.addBookingItems(bookingId, group.commercialName, extraNeeded, group.locationName, true);
 				const freshItems = await onUpdate();
 				const updatedItems = freshItems.filter(
 					(i) => !i.individually_tracked &&
@@ -195,7 +195,7 @@
 		loading = true;
 		try {
 			for (const item of group.items) {
-				await api.removeBookingItem(bookingId, item.id);
+				await api.removeBookingItem(bookingId, item.id, true);
 			}
 			await onUpdate();
 		} catch (e) {

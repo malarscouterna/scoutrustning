@@ -125,7 +125,7 @@ A user can merge another booking into the one they are viewing. Its items move o
 
 - **Who and what**: cancel rights on both (creator, primary-team member or equipment manager). They must share the creator, the team or the external borrower name; a missing team or borrower matches nothing. The kept booking's owner fields apply. Returned and cancelled bookings are excluded, as is any booking where a return has started. A picked-up booking can only be merged into a `confirmed`, `approved` or `picked_up` one.
 - **All or nothing**: nothing changes if a moved item is not free for the kept booking's dates, or if both bookings hold the same unit (possible when their dates differ). No substitute unit is picked. Items released as `not_picked_up` stay behind, and such a row on the kept booking gives way to the incoming one. An item already collected only has to be free of other bookings, whatever its condition.
-- **Status**: picked-up items stay picked up, and the result is `picked_up` if either booking is. A `rejected` booking reopens to `draft`; `draft` and `submitted` are unchanged.
+- **Status**: picked-up items stay picked up, and the result is `picked_up` if the kept booking is or any moved item is collected. A `rejected` booking reopens to `draft`; `draft` and `submitted` are unchanged.
 - **Approval**: judged by the kept booking's team. A moved item keeps an earlier approval if the source was approved, the kept period overlaps the approved one and at most 2 days of it fall outside (`mergeApprovalSlackDays`); separate or much longer periods do not carry over. Across teams only a manager's approval counts, not an automatic confirmation, so merging is no way around approval. Otherwise, if the item needs approval, a `confirmed` or `approved` booking goes back to `submitted`, and a merge that would end in `picked_up` is refused, since a picked-up booking is never reopened.
 - **UPDATE (2026-12-26)**: Merging was first accomplished per spec requiring the same creator, team and borrower, and source dates covering the kept dates; the two points above replace that.
 
@@ -293,7 +293,7 @@ Issue report images are separate - attached to article events, documenting speci
 
 Any leader with access to the booking (creator, or unit member if unit booking) can do pickup.
 
-1. Open confirmed booking; "Starta utlämning" transitions it to `picked_up`
+1. Open confirmed booking; "Starta utlämning" transitions it to `picked_up` (changed, see the 2026-12-26 update below)
 2. Booking overview shows item pickup progress and two action buttons: "Fortsätt utlämning" and "Påbörja återlämning"
 3. In pickup mode: checklist of reserved articles grouped by status category (ok, reported_usable, reported_unusable)
 4. Quantity-tracked groups show partial state ("X / N st hämtade") as soon as any item is picked up
@@ -305,6 +305,14 @@ Any leader with access to the booking (creator, or unit member if unit booking) 
 **UPDATE**: Booking stays `picked_up` once entered - undoing all pickups no longer reverts to confirmed. Editing a `picked_up` booking is blocked; add items instead via `AddItemSheet`.
 
 **UPDATE (2026-11-22)**: A leader who cannot collect every item can press "Avsluta utlämning" (Finish pickup). `POST /bookings/{id}/finish-pickup` marks the remaining items `not_picked_up`: their reservation is released so other bookings can use them, and they are hidden from the return checklist. Collected items keep the normal return flow. The booking's database status stays `picked_up`; the UI label is derived from item progress, so a fully finished pickup shows "Uthämtad" and a partial one shows "Utlämning pågår". No new booking status was introduced.
+
+**UPDATE (2026-12-26)**: Step 1 was accomplished per spec and then changed, and the previous UPDATE about staying `picked_up` no longer applies. "Öppna utlämningslistan" only opens the list. A booking is `picked_up` exactly while something is collected:
+
+- The first ticked (or swapped-in) item moves a `confirmed` or `approved` booking to `picked_up` and logs `pickup_started` with the previous status in `metadata.from`.
+- Unticking the last collected item restores that status and removes the log entry. Items released by "Avsluta utlämning" are reserved again if their article is still free, and removed otherwise.
+- Item changes from the pickup list before the first tick (`during_pickup=true`) do not reopen the booking unless an added article needs approval, in which case it goes back to `draft` like any other edit.
+- "Påbörja återlämning" is shown only when something is collected.
+- `POST /bookings/{id}/pickup` remains for API compatibility and changes nothing.
 
 ### Leader: Return equipment
 

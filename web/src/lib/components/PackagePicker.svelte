@@ -12,11 +12,13 @@
 
 	interface Props {
 		bookingId: string;
+		/** Set when filling from the pickup list, so the booking is not reopened. */
+		duringPickup?: boolean;
 		onApplied: (result: ApplyPackageResult, pkg: EquipmentPackage) => Promise<void>;
 		onClose: () => void;
 	}
 
-	let { bookingId, onApplied, onClose }: Props = $props();
+	let { bookingId, duringPickup = false, onApplied, onClose }: Props = $props();
 
 	const api = createApiClient();
 
@@ -83,7 +85,7 @@
 		const pkg = selected;
 		let result: ApplyPackageResult;
 		try {
-			result = await api.applyPackage(bookingId, pkg.id);
+			result = await api.applyPackage(bookingId, pkg.id, duringPickup);
 		} catch (e) {
 			error = translateError(e);
 			applying = false;

@@ -263,11 +263,7 @@ func TestBookingEdit_ReopenEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectStatus(t, resp, http.StatusOK)
-	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	expectStatus(t, resp, http.StatusOK)
+	tickFirstItem(t, leader, bookingID)
 
 	resp, err = leader.Post("/api/v1/bookings/"+bookingID+"/reopen", bytes.NewReader([]byte("{}")))
 	if err != nil {

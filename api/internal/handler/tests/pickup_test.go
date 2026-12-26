@@ -132,7 +132,7 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 		}
 	})
 
-	t.Run("transition confirmed booking to picked_up", func(t *testing.T) {
+	t.Run("starting a pickup changes nothing", func(t *testing.T) {
 		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
 		if err != nil {
 			t.Fatal(err)
@@ -146,8 +146,8 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
-		if booking["status"] != "picked_up" {
-			t.Errorf("expected picked_up, got %v", booking["status"])
+		if booking["status"] != "confirmed" {
+			t.Errorf("expected confirmed, got %v", booking["status"])
 		}
 	})
 
@@ -168,6 +168,9 @@ func TestPickupFlow_TransitionAndChecklist(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&item)
 		if item["pickup_status"] != "picked_up" {
 			t.Errorf("expected picked_up, got %v", item["pickup_status"])
+		}
+		if got := getBookingStatus(t, leader, bookingID); got != "picked_up" {
+			t.Errorf("expected the first tick to start the pickup, got %s", got)
 		}
 	})
 
@@ -309,19 +312,21 @@ func TestPickupFlow_UndoPickupStatus(t *testing.T) {
 		}
 	})
 
-	t.Run("booking stays picked_up when all pickups undone", func(t *testing.T) {
+	t.Run("booking is confirmed again when all pickups are undone", func(t *testing.T) {
 		resp, _ := leader.Get("/api/v1/bookings/" + bookingID)
 		defer resp.Body.Close()
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
 		booking := result["booking"].(map[string]any)
-		if booking["status"] != "picked_up" {
-			t.Errorf("expected picked_up after all pickups undone, got %v", booking["status"])
+		if booking["status"] != "confirmed" {
+			t.Errorf("expected confirmed after all pickups undone, got %v", booking["status"])
+		}
+		if n := len(eventsOfType(t, leader, bookingID, "pickup_started")); n != 0 {
+			t.Errorf("expected the started-pickup entry to be removed, got %d", n)
 		}
 	})
 
-	t.Run("item can be re-marked without re-entering pickup", func(t *testing.T) {
-		// Booking stays picked_up so no re-transition needed
+	t.Run("item can be marked again", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"pickup_status": "picked_up"})
 		resp, err := leader.Put("/api/v1/bookings/"+bookingID+"/items/"+itemIDs[0]+"/pickup", bytes.NewReader(b))
 		if err != nil {

@@ -187,7 +187,6 @@
 		} catch (e) {
 			error = translateError(e);
 		}
-		if (booking.status === 'draft') pickupMode = false;
 		packageOutcome = {
 			result,
 			packageName: pkg.name,
@@ -198,6 +197,15 @@
 		await tick();
 		window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
+
+	// Adding equipment that needs approval from the pickup list, before anything
+	// is collected, returns the booking to draft and ends the pickup.
+	$effect(() => {
+		if (pickupMode && booking.status === 'draft') {
+			pickupMode = false;
+			message = m.page_booking_pickup_reopened();
+		}
+	});
 
 	// Auto-resume return mode if a return was already started
 	$effect(() => {
@@ -235,21 +243,14 @@
 		}
 	}
 
-	async function startPickup() {
-		error = '';
+	// Opening the list changes nothing; ticking the first item starts the pickup.
+	function openPickupList() {
 		const cartId = cart.id;
 		if (cartId && cartId !== booking.id) {
 			if (!confirm(m.page_booking_confirm_clear_cart())) return;
 			cart.clear();
 		}
-		try {
-			booking = await api.pickupBooking(booking.id);
-			pickupMode = true;
-			message = m.page_booking_pickup_started();
-			setTimeout(() => message = '', 4000);
-		} catch (e) {
-			error = translateError(e);
-		}
+		pickupMode = true;
 	}
 
 	async function finishPickup() {
@@ -527,13 +528,15 @@
 					<button onclick={() => pickupMode = true} class="bg-blue-700 text-white px-4 py-2 rounded text-sm">
 						{allPickedUp ? m.page_booking_btn_view_pickup() : m.page_booking_btn_continue_pickup()}
 					</button>
-					<button onclick={() => returnMode = true} class="bg-green-700 text-white px-4 py-2 rounded text-sm">
-						{anyReturnStarted ? m.page_booking_btn_continue_return() : m.page_booking_btn_start_return()}
-					</button>
+					{#if anyPickedUp}
+						<button onclick={() => returnMode = true} class="bg-green-700 text-white px-4 py-2 rounded text-sm">
+							{anyReturnStarted ? m.page_booking_btn_continue_return() : m.page_booking_btn_start_return()}
+						</button>
+					{/if}
 				</div>
 			{/if}
 			{#if canEdit && (booking.status === 'confirmed' || booking.status === 'approved')}
-				<button onclick={startPickup} class="bg-blue-700 text-white px-4 py-2 rounded text-sm mb-4">{m.page_booking_btn_start_pickup()}</button>
+				<button onclick={openPickupList} class="bg-blue-700 text-white px-4 py-2 rounded text-sm mb-4">{m.page_booking_btn_open_pickup()}</button>
 			{/if}
 
 			<!-- Section 2: comment thread - always visible -->
@@ -727,6 +730,7 @@
 {#if showPackagePicker}
 	<PackagePicker
 		bookingId={booking.id}
+		duringPickup
 		onApplied={handlePackageApplied}
 		onClose={() => showPackagePicker = false}
 	/>

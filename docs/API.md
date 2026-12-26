@@ -535,6 +535,8 @@ Changing ownership - `used_by_team_id`, `used_by_external`, or `used_by_external
 ### `POST /api/v1/bookings/{id}/items`
 Add articles to a booking by commercial_name and quantity. Eagerly assigns specific available articles. Allowed on editable bookings (not returned/cancelled). Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
 
+A change to a `submitted`, `approved`, `confirmed` or `rejected` booking returns it to `draft`. With `?during_pickup=true`, sent from the pickup list, a `confirmed` or `approved` booking keeps its status, unless an added article needs approval for the booking's team (or the booking is personal). The same parameter works on `DELETE .../items/{itemId}` and `POST .../apply-package`.
+
 **Body**
 ```json
 {"commercial_name": "Sibley", "quantity": 2, "location_name": "Hajkförrådet"}
@@ -778,7 +780,7 @@ Remove a share. Access: creator, primary-team member, or equipment manager. Logs
 Returns the updated share list in the same shape as above.
 
 ### `POST /api/v1/bookings/{id}/pickup`
-Transition a confirmed or approved booking to `picked_up`. Once in `picked_up` status, the booking stays there until explicitly cancelled or all items are returned - undoing individual item pickups does not revert the booking status. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
+Changes nothing and returns the booking. Kept for compatibility: a booking becomes `picked_up` when the first item is collected (see the item pickup and swap endpoints). Access: creator, primary-team member, a share with `edit` permission, or equipment manager. `400` unless the booking is `confirmed` or `approved`.
 
 **Response** `200` | `400` | `403` | `404`
 
@@ -792,9 +794,9 @@ Finish a partial pickup. Items still lacking a pickup status are set to `not_pic
 ```
 
 ### `PUT /api/v1/bookings/{id}/items/{itemId}/pickup`
-Set the pickup status for a single booking item. Booking must be in `picked_up` status. Access: creator, primary-team member, a share with `edit` permission, or equipment manager. Logs a `picked_up` article event with the acting user.
+Set the pickup status for a single booking item. Booking must be `confirmed`, `approved` or `picked_up`. The first collected item moves the booking to `picked_up` and logs `pickup_started` (`metadata.from` holds the previous status). Access: creator, primary-team member, a share with `edit` permission, or equipment manager. Logs a `picked_up` article event with the acting user.
 
-Sending an empty string clears the pickup status (undo). The booking stays in `picked_up` status regardless - undoing all pickups does not revert the booking.
+Sending an empty string clears the pickup status, and any return registered for the item (undo). Clearing the last collected item restores the previous status and removes the `pickup_started` entry. Items released by `finish-pickup` are then reserved again if their article is still free, and removed from the booking otherwise.
 
 **Body**
 ```json
@@ -807,7 +809,7 @@ To report an issue discovered at pickup, use `POST /api/v1/issues` separately af
 **Response** `200` | `400` | `403` | `404`
 
 ### `POST /api/v1/bookings/{id}/items/{itemId}/swap`
-Replace the article on a booking item during pickup. The new article must be available for the booking's date range. Sets pickup_status to `swapped`. Booking must be in `picked_up` status. Access: creator, team members, or equipment manager. Logs a `picked_up` article event for the new article.
+Replace the article on a booking item during pickup. The new article must be available for the booking's date range. Sets pickup_status to `swapped`, which counts as collected. Booking must be `confirmed`, `approved` or `picked_up`; a swap on one of the first two starts the pickup. Access: creator, team members, or equipment manager. Logs a `picked_up` article event for the new article.
 
 **Body**
 ```json
