@@ -1231,5 +1231,15 @@
   "package_save_from_booking": "Spara som kit",
   "package_save_from_booking_note": "Kitet får bokningens utrustning, med ett antal per utrustningstyp och plats.",
   "package_saved_from_booking": "Kitet \"{name}\" är sparat.",
-  "error_booking_has_no_items": "Bokningen har ingen utrustning att spara."
+  "error_booking_has_no_items": "Bokningen har ingen utrustning att spara.",
+  "package_compare_btn": "Jämför med kit",
+  "package_compare_missing": "Saknas i bokningen",
+  "package_compare_differing": "Annat antal",
+  "package_compare_extra": "Finns inte i kitet",
+  "package_compare_counts": "{booked} i bokningen, {planned} i kitet",
+  "package_compare_matching": "Rader som stämmer: {count}",
+  "package_compare_identical": "Bokningen stämmer med kitet.",
+  "package_compare_add": "Lägg till {count}",
+  "package_compare_add_all": "Lägg till allt som saknas",
+  "package_compare_reopen_note": "Om du lägger till något öppnas bokningen som utkast och måste skickas in igen."
 }

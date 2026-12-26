@@ -421,6 +421,8 @@ First version implemented (migration `00032`); design in [packages.md](packages.
 
 A package can also be created from a booking the caller may view (`from_booking_id` on `POST /packages`), grouping its items by product type and location.
 
+A booking can be compared with a package (`GET /bookings/{id}/compare-package`) and topped up with what it is short of (`apply-package` with `missing_only`).
+
 **package_events** (migration `00036`) - append-only edit history of a package: `group_id`, `package_id` (FK, `ON DELETE CASCADE`, so the history goes with the package), `user_id`, `event_type` (`created`, `renamed`, `item_added`, `item_removed`, `item_quantity_changed`, `visibility_changed`, `archived`, `unarchived`), `detail` (jsonb), `created_at`. Written in the same transaction as the change. Read by those who manage packages (`GET /packages/{id}/events`) and shown collapsibly in the package edit form.
 
 ### units

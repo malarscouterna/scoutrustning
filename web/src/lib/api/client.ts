@@ -270,6 +270,22 @@ export interface EquipmentPackage {
 	items: PackageItem[];
 }
 
+export interface PackageComparisonLine {
+	commercial_name: string;
+	location_id: string;
+	location_name: string;
+	booked: number;
+	in_package: number;
+	stale: boolean;
+}
+
+export interface PackageComparison {
+	missing: PackageComparisonLine[];
+	extra: PackageComparisonLine[];
+	differing: PackageComparisonLine[];
+	matching: number;
+}
+
 export interface PackageEvent {
 	id: string;
 	user_id: string;
@@ -703,6 +719,20 @@ export function createApiClient(opts: FetchOptions = {}) {
 			requestMut<Booking>(`/bookings/${id}/reopen`, 'POST', {}, opts),
 		applyPackage: (bookingId: string, packageId: string) =>
 			requestMut<ApplyPackageResult>(`/bookings/${bookingId}/apply-package`, 'POST', { package_id: packageId }, opts),
+		comparePackage: (bookingId: string, packageId: string) =>
+			request<PackageComparison>(`/bookings/${bookingId}/compare-package?package_id=${packageId}`, opts),
+		/** Adds what the booking is short of, for one line or for the whole package. */
+		addMissingFromPackage: (
+			bookingId: string,
+			packageId: string,
+			line?: { commercial_name: string; location_id: string }
+		) =>
+			requestMut<ApplyPackageResult>(`/bookings/${bookingId}/apply-package`, 'POST', {
+				package_id: packageId,
+				missing_only: true,
+				commercial_name: line?.commercial_name,
+				location_id: line?.location_id
+			}, opts),
 		listPackages: (includeArchived = false) =>
 			request<EquipmentPackage[]>(`/packages${includeArchived ? '?include_archived=true' : ''}`, opts),
 		getPackage: (id: string) => request<EquipmentPackage>(`/packages/${id}`, opts),

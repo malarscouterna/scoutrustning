@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -65,25 +66,27 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		PackageID string `json:"package_id"`
+		// MissingOnly adds only what the booking is short of, instead of the
+		// lines' full quantities.
+		MissingOnly bool `json:"missing_only"`
+		// CommercialName and LocationID limit the call to one line.
+		CommercialName string `json:"commercial_name"`
+		LocationID     string `json:"location_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	packageID, err := parseUUID(req.PackageID)
-	if err != nil || !packageID.Valid {
-		WriteError(w, http.StatusBadRequest, "package_id required")
-		return
+	var onlyLocation pgtype.UUID
+	if req.CommercialName != "" || req.LocationID != "" {
+		onlyLocation, err = parseUUID(req.LocationID)
+		if err != nil || !onlyLocation.Valid || req.CommercialName == "" {
+			WriteError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
 	}
-	pkg, err := h.Q.GetPackage(r.Context(), db.GetPackageParams{
-		ID: packageID, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
-	})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "package not found")
-		return
-	}
-	if pkg.Archived {
-		WriteError(w, http.StatusConflict, "package_archived")
+	pkg, ok := h.usablePackage(w, r, claims, req.PackageID)
+	if !ok {
 		return
 	}
 
@@ -104,6 +107,31 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to load package items", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to apply package")
 		return
+	}
+	if onlyLocation.Valid {
+		lines = slices.DeleteFunc(lines, func(l db.ListPackageItemsRow) bool {
+			return l.CommercialName != req.CommercialName || l.LocationID != onlyLocation
+		})
+	}
+	if req.MissingOnly {
+		// Counted under the lock, so a repeated request adds nothing twice.
+		items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+			BookingID: bookingID, GroupID: claims.GroupID,
+		})
+		if err != nil {
+			slog.Error("failed to list booking items", "error", err)
+			WriteError(w, http.StatusInternalServerError, "failed to apply package")
+			return
+		}
+		booked := map[packageLineKey]int{}
+		for _, line := range bookingLines(items) {
+			booked[line.key] = line.quantity
+		}
+		for i := range lines {
+			have := booked[packageLineKey{name: lines[i].CommercialName, location: lines[i].LocationID}]
+			lines[i].Quantity = max(lines[i].Quantity-int32(have), 0)
+		}
+		lines = slices.DeleteFunc(lines, func(l db.ListPackageItemsRow) bool { return l.Quantity == 0 })
 	}
 	available, err := txh.availableForNewItems(r.Context(), claims.GroupID, booking)
 	if err != nil {

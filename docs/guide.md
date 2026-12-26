@@ -18,6 +18,7 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Bläddra utrustning](#bläddra-utrustning)
   - [Bilder](#bilder)
   - [Boka utrustning](#boka-utrustning)
+  - [Jämför med kit](#jämför-med-kit)
   - [Lägg till ett kit](#lägg-till-ett-kit)
   - [Dela en bokning](#dela-en-bokning)
   - [Profilkort för personer](#profilkort-för-personer)
@@ -143,6 +144,10 @@ En personlig bokning gäller dig som person i stället för en avdelning eller r
 - Personliga bokningar kräver alltid godkännande från utrustningsansvarig, oavsett vilka artiklar de innehåller.
 - Vem som får skapa personliga bokningar styrs av kårinställningen **Skapa personlig bokning** (standard: alla som får boka).
 - I bokningslistan visas personliga bokningar med märket **Personlig** och skaparens namn, så utrustningsansvariga kan se vems bokning det är.
+
+### Jämför med kit
+
+På en bokningssida finns **Jämför med kit**. Välj ett kit för att se vad som saknas i bokningen, vad som har annat antal och vad som inte ingår i kitet. Får du ändra bokningen kan du lägga till det som saknas, rad för rad eller allt på en gång. Samma regler gäller som när du lägger till ett kit: bara lediga artiklar läggs till, och en inskickad eller bekräftad bokning öppnas då som utkast. Inget tas bort.
 
 ### Lägg till ett kit
 

@@ -42,6 +42,7 @@ The data model and multi-tenancy architecture are not tied to Sweden - multiple 
 - Three-level approval with per-team access levels and approval conversation history
 - Double-booking prevention (availability computed at query time, not stored)
 - Pickup checklist with swap support; partial returns; issue reporting on return
+- Equipment packages (kits): predefined article sets that can be added to a booking, saved from one or compared with one
 - Inventory management: article CRUD, bulk status/location changes, quantity-tracked group editing, shared field propagation
 - CSV round-trip: import-compatible export plus a preview/confirm import with per-row skip/update/create in group settings
 - Printable pickup list on the booking detail page
@@ -58,7 +59,6 @@ The data model and multi-tenancy architecture are not tied to Sweden - multiple 
 
 ### What's not yet done
 
-- **Packages** - predefined article sets that populate the cart (designed but not built).
 - **Playwright E2E tests** - integration tests and smoke tests exist; browser automation is not set up.
 
 ## Stack

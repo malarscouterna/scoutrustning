@@ -670,3 +670,7 @@ Who changed a kit and when, stored in `package_events` (migration 00036) and sho
 ### Save a booking as a kit
 
 "Spara som kit" on the booking page creates a kit from the booking's equipment. See [packages.md](packages.md).
+
+### Compare a booking with a kit
+
+"Jämför med kit" shows missing, extra and differing lines and can add what is missing. See [packages.md](packages.md).

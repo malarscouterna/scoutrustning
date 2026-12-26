@@ -1231,5 +1231,15 @@
   "package_save_from_booking": "Save as kit",
   "package_save_from_booking_note": "The kit gets the equipment in the booking, with a quantity per product and location.",
   "package_saved_from_booking": "The kit \"{name}\" is saved.",
-  "error_booking_has_no_items": "The booking has no equipment to save."
+  "error_booking_has_no_items": "The booking has no equipment to save.",
+  "package_compare_btn": "Compare with a kit",
+  "package_compare_missing": "Missing from the booking",
+  "package_compare_differing": "Different quantity",
+  "package_compare_extra": "Not in the kit",
+  "package_compare_counts": "{booked} in the booking, {planned} in the kit",
+  "package_compare_matching": "Matching lines: {count}",
+  "package_compare_identical": "The booking matches the kit.",
+  "package_compare_add": "Add {count}",
+  "package_compare_add_all": "Add everything missing",
+  "package_compare_reopen_note": "Adding anything reopens the booking as a draft that has to be submitted again."
 }
