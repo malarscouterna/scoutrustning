@@ -5,6 +5,7 @@
 	import PickupChecklist from '#lib/components/PickupChecklist.svelte';
 	import ReturnChecklist from '#lib/components/ReturnChecklist.svelte';
 	import AddItemSheet from '#lib/components/AddItemSheet.svelte';
+	import ComparePackageDialog from '#lib/components/ComparePackageDialog.svelte';
 	import PackagePicker from '#lib/components/PackagePicker.svelte';
 	import SaveAsPackageDialog from '#lib/components/SaveAsPackageDialog.svelte';
 	import PackageApplyResult from '#lib/components/PackageApplyResult.svelte';
@@ -167,6 +168,7 @@
 	let showAddItemSheet = $state(false);
 	let showPackagePicker = $state(false);
 	let showSaveAsPackage = $state(false);
+	let showComparePackage = $state(false);
 	// Items not picked up are not saved, so at least one other item is needed.
 	let canSaveAsPackage = $derived(
 		data.caller_access !== '' &&
@@ -559,6 +561,13 @@
 						class="text-sm text-blue-700 underline"
 					>{m.copy_booking_btn()}</button>
 				{/if}
+				{#if data.caller_access !== '' && booking.status !== 'cancelled'}
+					<button
+						type="button"
+						onclick={() => (showComparePackage = true)}
+						class="text-sm text-blue-700 underline"
+					>{m.package_compare_btn()}</button>
+				{/if}
 				{#if canSaveAsPackage}
 					<button
 						type="button"
@@ -658,6 +667,19 @@
 			window.scrollTo({ top: 0, behavior: 'smooth' });
 		}}
 		onClose={() => (showSaveAsPackage = false)}
+	/>
+{/if}
+
+{#if showComparePackage}
+	<ComparePackageDialog
+		bookingId={booking.id}
+		canAdd={canEdit && ['draft', 'submitted', 'approved', 'confirmed', 'rejected', 'picked_up'].includes(booking.status)}
+		reopens={['submitted', 'approved', 'confirmed', 'rejected'].includes(booking.status)}
+		onAdded={async () => {
+			await reload();
+			eventsRefreshKey++;
+		}}
+		onClose={() => (showComparePackage = false)}
 	/>
 {/if}
 

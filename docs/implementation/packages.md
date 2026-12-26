@@ -60,8 +60,16 @@ unlike the design below). Lines are grouped by product type and location;
 `not_picked_up` items are left out. Name (prefilled from the booking title),
 description, tags and visibility are asked for.
 
+**Compare** ("Jämför med kit" on the booking page):
+`GET /bookings/{id}/compare-package` returns missing, extra and differing lines
+to anyone who may view the booking. "Add missing" (per line or all) is
+`apply-package` with `missing_only`, so it follows the same rules (assignment
+lock, partial add with a reason, no approval-requiring articles on a picked-up
+booking, reopening) and computes the shortfall under the lock. Nothing is ever
+removed.
+
 **Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories and colours
-(tags are used instead), compare,
+(tags are used instead),
 creating a package from the article page, a package indicator in browse rows.
 
 ## Purpose

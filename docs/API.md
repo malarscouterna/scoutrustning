@@ -545,6 +545,22 @@ Add articles to a booking by commercial_name and quantity. Eagerly assigns speci
 
 Every path that assigns articles to a booking (adding items, applying a package, copying, swapping at pickup, a date change, and the automatic swaps) is serialised per group with a transaction-scoped advisory lock, so two of them never hand out the same article.
 
+### `GET /api/v1/bookings/{id}/compare-package?package_id={id}`
+How a booking differs from a package. Read only. Access: anyone who may view the booking; the package must be visible to the caller and not archived.
+
+Lines are per product type and location; the booking's `not_picked_up` items do not count.
+
+**Response** `200` | `400 package_id required` | `403` | `404` | `409 package_archived`
+```json
+{
+  "missing":   [{"commercial_name": "Stormkök", "location_id": "uuid", "location_name": "Ladan", "booked": 0, "in_package": 2, "stale": false}],
+  "extra":     [],
+  "differing": [],
+  "matching": 1
+}
+```
+`missing` lines are only in the package, `extra` lines only in the booking, `differing` lines in both with different quantities.
+
 ### `POST /api/v1/bookings/{id}/apply-package`
 Add an equipment package's lines to a booking. Additive: quantities sum with what the booking already holds. One transaction and one ordinary item change: the booking is reopened to `draft` as for any item edit (only when at least one article was added), and the thread gets one merged `items_changed` event. Items that need approval are added as normal, except on a `picked_up` booking: it is never reopened for approval, so only articles with `approval_level` `none` are added to it (the rule the add-item sheet applies) and the shortfall is reported as `requires_approval`. It takes the same per-group assignment lock as adding items, so it never takes an article another request is assigning. Access: same as adding items (creator, primary-team member, a share with `edit` permission, or equipment manager) and the package must be visible to the caller.
 
@@ -554,6 +570,8 @@ Lines that are stale or have fewer free articles than requested are added as far
 ```json
 {"package_id": "uuid"}
 ```
+
+Optional fields, used to add what a compared booking is short of: `"missing_only": true` adds each line's quantity minus what the booking already holds (nothing where it has enough), and `commercial_name` together with `location_id` limits the call to one line (`400 invalid request body` if only one is given). `requested` in the response is then the shortfall.
 
 **Response** `200`
 ```json

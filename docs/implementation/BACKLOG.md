@@ -273,7 +273,6 @@ First version of [packages.md](packages.md) ships the backend with name, descrip
 
 - **Package categories** - `package_categories` table, `packages.category_id`, grouping in the settings list; deleting a category uncategorizes its packages.
 - **Colours** - `packages.color` (palette token or hex), `ColorSwatchPicker`, contrast helper.
-- **Compare** - compare a booking against a package.
 - **Article page, remainder** - create a new package inline from "Add to kit"; edit or remove a line from the article page.
 - **Browse, remainder** - a compact package indicator on browse rows.
 

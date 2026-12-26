@@ -43,6 +43,7 @@ func (h *BookingHandler) Routes() chi.Router {
 	r.Put("/{id}", h.Update)
 	r.Post("/{id}/items", h.AddItems)
 	r.Post("/{id}/apply-package", h.ApplyPackage)
+	r.Get("/{id}/compare-package", h.ComparePackage)
 	r.Delete("/{id}/items/{itemId}", h.RemoveItem)
 	r.Post("/{id}/submit", h.Submit)
 	r.Post("/{id}/reopen", h.Reopen)

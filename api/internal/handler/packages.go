@@ -496,21 +496,10 @@ func (h *PackageHandler) linesFromBooking(w http.ResponseWriter, r *http.Request
 		WriteError(w, http.StatusInternalServerError, "failed to create package")
 		return lines, false
 	}
-	index := map[packageLineKey]int{}
-	for _, item := range items {
-		if item.PickupStatus.String == "not_picked_up" {
-			continue
-		}
-		key := packageLineKey{name: linkScopeKey(item.CommercialName, item.CommonName), location: item.LocationID}
-		i, ok := index[key]
-		if !ok {
-			i = len(lines.names)
-			index[key] = i
-			lines.names = append(lines.names, key.name)
-			lines.locationID = append(lines.locationID, key.location)
-			lines.quantities = append(lines.quantities, 0)
-		}
-		lines.quantities[i] = min(lines.quantities[i]+1, maxPackageItemQuantity)
+	for _, line := range bookingLines(items) {
+		lines.names = append(lines.names, line.key.name)
+		lines.locationID = append(lines.locationID, line.key.location)
+		lines.quantities = append(lines.quantities, int32(min(line.quantity, maxPackageItemQuantity)))
 	}
 	switch {
 	case len(lines.names) == 0:
