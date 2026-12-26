@@ -516,6 +516,15 @@ type itemGroup struct {
 	items               []db.ListBookingItemsRow
 }
 
+// itemName is the product name an item is listed under, or the article's own
+// name when it has no product name.
+func itemName(it db.ListBookingItemsRow) string {
+	if it.CommercialName != "" {
+		return it.CommercialName
+	}
+	return it.CommonName
+}
+
 // buildItemsHTML renders the booking item list as card-style HTML, mirroring BookingItemsList.svelte.
 // Layout: location label → per-commercial-name card (neutral header + rows).
 // For individually tracked: one row per item showing common_name + place.
@@ -533,10 +542,11 @@ func buildItemsHTML(lang string, items []db.ListBookingItemsRow) string {
 
 	for i := range items {
 		it := &items[i]
-		gKey := it.CommercialName + "||" + it.LocationName
+		name := itemName(*it)
+		gKey := name + "||" + it.LocationName
 		g, ok := groupIndex[gKey]
 		if !ok {
-			g = &itemGroup{commercialName: it.CommercialName, individuallyTracked: it.IndividuallyTracked}
+			g = &itemGroup{commercialName: name, individuallyTracked: it.IndividuallyTracked}
 			groupIndex[gKey] = g
 			if _, seen := locGroups[it.LocationName]; !seen {
 				locOrder = append(locOrder, it.LocationName)
@@ -816,8 +826,8 @@ func buildBookingText(d BookingEmailData, bannerLabel, start, end, teamLabel, bo
 				fmt.Fprintf(&b, "  [%s]\n", it.LocationName)
 			}
 			if it.IndividuallyTracked {
-				name := it.CommercialName
-				if it.CommonName != "" {
+				name := itemName(it)
+				if it.CommercialName != "" && it.CommonName != "" {
 					name += " – " + it.CommonName
 				}
 				if it.Place != "" {
@@ -825,7 +835,7 @@ func buildBookingText(d BookingEmailData, bannerLabel, start, end, teamLabel, bo
 				}
 				fmt.Fprintf(&b, "  - %s\n", name)
 			} else {
-				fmt.Fprintf(&b, "  - %s\n", it.CommercialName)
+				fmt.Fprintf(&b, "  - %s\n", itemName(it))
 			}
 		}
 		b.WriteString("\n")
@@ -910,8 +920,8 @@ func BookingDetailText(d BookingEmailData) string {
 				fmt.Fprintf(&b, "[%s]\n", it.LocationName)
 			}
 			if it.IndividuallyTracked {
-				name := it.CommercialName
-				if it.CommonName != "" {
+				name := itemName(it)
+				if it.CommercialName != "" && it.CommonName != "" {
 					name += " – " + it.CommonName
 				}
 				if it.Place != "" {
@@ -919,7 +929,7 @@ func BookingDetailText(d BookingEmailData) string {
 				}
 				fmt.Fprintf(&b, "• %s\n", name)
 			} else {
-				fmt.Fprintf(&b, "• %s\n", it.CommercialName)
+				fmt.Fprintf(&b, "• %s\n", itemName(it))
 			}
 		}
 	}
