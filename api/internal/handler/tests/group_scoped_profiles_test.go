@@ -37,8 +37,8 @@ func TestBookings_ProfileScopedToGroup(t *testing.T) {
 	})
 
 	b, _ := json.Marshal(map[string]any{
-		"start_date": "2026-12-01",
-		"end_date":   "2026-12-03",
+		"start_date": nextYear + "-12-01",
+		"end_date":   nextYear + "-12-03",
 		"title":      "Profiltest",
 	})
 	resp, err := member.Post("/api/v1/bookings", bytes.NewReader(b))

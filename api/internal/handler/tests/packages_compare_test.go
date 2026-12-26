@@ -18,7 +18,7 @@ func TestPackageFlow_Compare(t *testing.T) {
 
 	leader := f.env.ClientAs("leader-yggdrasil")
 	teamID := getTeamID(t, leader, "Yggdrasil")
-	bookingID := createBookingWithDates(t, leader, teamID, "2030-06-01", "2030-06-05")
+	bookingID := createBookingWithDates(t, leader, teamID, nextYear+"-06-01", nextYear+"-06-05")
 	bookingPath := "/api/v1/bookings/" + bookingID
 	for _, add := range []map[string]any{
 		{"commercial_name": "Tält", "quantity": 1},

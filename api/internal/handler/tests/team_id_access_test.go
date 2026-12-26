@@ -48,7 +48,7 @@ func TestBookingTeamAccess_UsesTeamIDNotName(t *testing.T) {
 
 	troopID := teamIDByType("troop")
 	roleID := teamIDByType("role")
-	bookingID := createBookingWithDates(t, manager, troopID, "2026-11-01", "2026-11-03")
+	bookingID := createBookingWithDates(t, manager, troopID, nextYear+"-11-01", nextYear+"-11-03")
 
 	claimsFor := func(memberID, teamID, teamType string) *testutil.TestClient {
 		return env.ClientWithClaims(auth.Claims{

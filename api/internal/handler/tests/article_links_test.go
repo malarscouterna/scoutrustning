@@ -655,7 +655,7 @@ func TestAvailabilityLinksUseCommonNameFallback(t *testing.T) {
 		{"label": "B-guide", "url": "https://example.com/b", "visibility": "public"},
 	})
 
-	resp, _ := manager.Get("/api/v1/articles/availability?start_date=2030-01-01&end_date=2030-01-02")
+	resp, _ := manager.Get("/api/v1/articles/availability?start_date=" + nextYear + "-01-01&end_date=" + nextYear + "-01-02")
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("availability: expected 200, got %d", resp.StatusCode)

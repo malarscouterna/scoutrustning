@@ -16,7 +16,7 @@ func TestPackageFlow_ApplyChosenLines(t *testing.T) {
 	}})
 
 	leader := f.env.ClientAs("leader-yggdrasil")
-	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), "2030-06-01", "2030-06-05")
+	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), nextYear+"-06-01", nextYear+"-06-05")
 	path := "/api/v1/bookings/" + bookingID + "/apply-package"
 	apply := func(extra map[string]any) (int, []byte) {
 		t.Helper()

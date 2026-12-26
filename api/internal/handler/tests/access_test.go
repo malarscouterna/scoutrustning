@@ -50,7 +50,7 @@ func createArticle(t *testing.T, client *testutil.TestClient, name, catID, locID
 func createBookingWithTeam(t *testing.T, client *testutil.TestClient, teamID string) string {
 	t.Helper()
 	body := map[string]any{
-		"start_date": "2026-06-01", "end_date": "2026-06-05",
+		"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05",
 		"used_by_team_id": teamID, "title": "Test booking",
 	}
 	b, _ := json.Marshal(body)
@@ -244,7 +244,7 @@ func TestAccess_RoleEnforcementAllEndpoints(t *testing.T) {
 		{"list categories", "/api/v1/categories"},
 		{"list units", "/api/v1/teams"},
 		{"list bookings", "/api/v1/bookings"},
-		{"check availability", "/api/v1/articles/availability?start_date=2026-01-01&end_date=2026-01-05"},
+		{"check availability", "/api/v1/articles/availability?start_date=" + nextYear + "-01-01&end_date=" + nextYear + "-01-05"},
 	}
 
 	for _, tc := range readEndpoints {
@@ -327,7 +327,7 @@ func TestMultiTenancy_GroupIsolation(t *testing.T) {
 	createArticle(t, manager766, "IsolationTest", catID, locID)
 
 	// Leader in group 766 creates a booking
-	b, _ := json.Marshal(map[string]any{"start_date": "2026-06-01", "end_date": "2026-06-05", "title": "Test booking"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05", "title": "Test booking"})
 	resp, _ := leader766.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking766 map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking766)
@@ -400,7 +400,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 
 	t.Run("leader can book for own team", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2026-06-01", "end_date": "2026-06-05",
+			"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05",
 			"used_by_team_id": yggID, "title": "Test booking",
 		})
 		resp, _ := leaderYgg.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -413,7 +413,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 
 	t.Run("leader cannot book for other team", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2026-06-01", "end_date": "2026-06-05",
+			"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05",
 			"used_by_team_id": spiID, "title": "Test booking",
 		})
 		resp, _ := leaderYgg.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -425,7 +425,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 
 	t.Run("trusted user can book for own role team", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2026-06-01", "end_date": "2026-06-05",
+			"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05",
 			"used_by_team_id": valborgID, "title": "Test booking",
 		})
 		resp, _ := projectLeader.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -438,7 +438,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 
 	t.Run("trusted user cannot book for a troop", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2026-06-01", "end_date": "2026-06-05",
+			"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05",
 			"used_by_team_id": yggID, "title": "Test booking",
 		})
 		resp, _ := projectLeader.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -451,7 +451,7 @@ func TestAccess_TeamMembershipOnBooking(t *testing.T) {
 	t.Run("manager can book for any team", func(t *testing.T) {
 		for _, id := range []string{yggID, spiID, valborgID} {
 			b, _ := json.Marshal(map[string]any{
-				"start_date": "2026-07-01", "end_date": "2026-07-05",
+				"start_date": nextYear + "-07-01", "end_date": nextYear + "-07-05",
 				"used_by_team_id": id, "title": "Test booking",
 			})
 			resp, _ := manager.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -490,7 +490,7 @@ func TestAccess_PickupEventLogging(t *testing.T) {
 	// team so it auto-confirms - personal (no-team) bookings always require
 	// manager approval and are not what this test exercises.
 	teamID := getTeamID(t, leader, "Yggdrasil")
-	b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05", "used_by_team_id": teamID, "title": "Test booking"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-08-01", "end_date": nextYear + "-08-05", "used_by_team_id": teamID, "title": "Test booking"})
 	resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)

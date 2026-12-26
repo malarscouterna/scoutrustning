@@ -15,6 +15,9 @@ if [ -f .env ]; then
   set +a
 fi
 
+# The API reads "today" in Sweden and refuses leaders a start date before it.
+export TZ=Europe/Stockholm
+
 API="${API:-http://localhost:8080}"
 HEADER="X-Dev-Role-Override: manager-equipment"
 LEADER="X-Dev-Role-Override: leader-yggdrasil"
@@ -25,6 +28,13 @@ GROUP_ID="766"
 GROUP_NAME="Mälarscouterna"
 TEST_GROUP_ID="999"
 TEST_GROUP_NAME="Testkåren"
+
+# Leaders cannot book backwards in time, so bookings that should lie in the past
+# are created from today and moved afterwards.
+backdate_booking() {
+  docker compose exec -T db psql -U utrustning -d utrustning -q -c \
+    "UPDATE bookings SET start_date = '$2', end_date = '$3' WHERE id = '$1';"
+}
 
 echo "Waiting for API..."
 until curl -sf "$API/api/health" > /dev/null 2>&1; do
@@ -702,7 +712,8 @@ END_PAST=$(date -d "-10 days" +%Y-%m-%d 2>/dev/null || date -v-10d +%Y-%m-%d)
 echo "Creating booking 5 (returned, $START_PAST to $END_PAST)..."
 BOOKING5_ID=$(curl -s -X POST "$API/api/v1/bookings" \
   -H "$LEADER" -H "Content-Type: application/json" \
-  -d "{\"start_date\":\"$START_PAST\",\"end_date\":\"$END_PAST\",\"used_by_team_id\":\"$TEAM_ID\",\"title\":\"Helgövning i skogen\"}" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+  -d "{\"start_date\":\"$TODAY\",\"end_date\":\"$TODAY\",\"used_by_team_id\":\"$TEAM_ID\",\"title\":\"Helgövning i skogen\"}" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+backdate_booking "$BOOKING5_ID" "$START_PAST" "$END_PAST"
 
 curl -sf -X POST "$API/api/v1/bookings/$BOOKING5_ID/items" \
   -H "$LEADER" -H "Content-Type: application/json" \
@@ -881,7 +892,8 @@ START_BLOCK_PAST=$(date -d "-10 days" +%Y-%m-%d 2>/dev/null || date -v-10d +%Y-%
 END_BLOCK_PAST=$(date -d "-5 days" +%Y-%m-%d 2>/dev/null || date -v-5d +%Y-%m-%d)
 BOOKING11_ID=$(curl -s -X POST "$API/api/v1/bookings" \
   -H "$LEADER" -H "Content-Type: application/json" \
-  -d "{\"start_date\":\"$START_BLOCK_PAST\",\"end_date\":\"$END_BLOCK_PAST\",\"used_by_team_id\":\"$TEAM_ID\",\"title\":\"Nationaldagsfirande — Yggdrasil\"}" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+  -d "{\"start_date\":\"$TODAY\",\"end_date\":\"$TODAY\",\"used_by_team_id\":\"$TEAM_ID\",\"title\":\"Nationaldagsfirande — Yggdrasil\"}" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+backdate_booking "$BOOKING11_ID" "$START_BLOCK_PAST" "$END_BLOCK_PAST"
 
 curl -sf -X POST "$API/api/v1/bookings/$BOOKING11_ID/items" \
   -H "$LEADER" -H "Content-Type: application/json" \
@@ -907,7 +919,8 @@ START_BLOCK_NOW=$(date -d "-2 days" +%Y-%m-%d 2>/dev/null || date -v-2d +%Y-%m-%
 END_BLOCK_NOW=$(date -d "+3 days" +%Y-%m-%d 2>/dev/null || date -v+3d +%Y-%m-%d)
 BOOKING12_ID=$(curl -s -X POST "$API/api/v1/bookings" \
   -H "$FLASKPOST" -H "Content-Type: application/json" \
-  -d "{\"start_date\":\"$START_BLOCK_NOW\",\"end_date\":\"$END_BLOCK_NOW\",\"used_by_team_id\":\"$FLASK_TEAM_ID\",\"title\":\"Flaggceremoni — Flaskpostorné\"}" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+  -d "{\"start_date\":\"$TODAY\",\"end_date\":\"$TODAY\",\"used_by_team_id\":\"$FLASK_TEAM_ID\",\"title\":\"Flaggceremoni — Flaskpostorné\"}" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+backdate_booking "$BOOKING12_ID" "$START_BLOCK_NOW" "$END_BLOCK_NOW"
 
 curl -sf -X POST "$API/api/v1/bookings/$BOOKING12_ID/items" \
   -H "$FLASKPOST" -H "Content-Type: application/json" \

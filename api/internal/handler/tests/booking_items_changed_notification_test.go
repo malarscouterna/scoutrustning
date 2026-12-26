@@ -36,8 +36,8 @@ func TestBookingItemsChangedNotification_OnResubmit(t *testing.T) {
 
 	teamID := getTeamID(t, leader, "Yggdrasil")
 	createBody, _ := json.Marshal(map[string]any{
-		"start_date":      "2026-11-01",
-		"end_date":        "2026-11-03",
+		"start_date":      nextYear + "-11-01",
+		"end_date":        nextYear + "-11-03",
 		"title":           "Diff notification",
 		"used_by_team_id": teamID,
 	})
@@ -132,7 +132,7 @@ func TestBookingItemsChangedNotification_OnMergeIntoSubmitted(t *testing.T) {
 	teamID := getTeamID(t, leader, "Yggdrasil")
 
 	booking := func(product string) string {
-		id := createBookingWithDates(t, leader, teamID, "2030-11-01", "2030-11-03")
+		id := createBookingWithDates(t, leader, teamID, nextYear+"-11-01", nextYear+"-11-03")
 		postBooking(t, leader, "/api/v1/bookings/"+id+"/items", map[string]any{"commercial_name": product, "quantity": 1}, http.StatusCreated)
 		return id
 	}

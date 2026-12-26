@@ -89,9 +89,9 @@ func TestAssignmentFlow_Concurrent(t *testing.T) {
 		for round := range 5 {
 			reset()
 			statuses := concurrently(
-				add(booking("2027-05-01", "2027-05-03")),
-				add(booking("2027-05-02", "2027-05-04")),
-				add(booking("2027-05-03", "2027-05-05")),
+				add(booking(nextYear+"-05-01", nextYear+"-05-03")),
+				add(booking(nextYear+"-05-02", nextYear+"-05-04")),
+				add(booking(nextYear+"-05-03", nextYear+"-05-05")),
 			)
 			created := 0
 			for _, s := range statuses {
@@ -111,13 +111,13 @@ func TestAssignmentFlow_Concurrent(t *testing.T) {
 	t.Run("changing dates", func(t *testing.T) {
 		for round := range 5 {
 			reset()
-			a := booking("2027-05-01", "2027-05-03")
-			b := booking("2027-06-01", "2027-06-03")
+			a := booking(nextYear+"-05-01", nextYear+"-05-03")
+			b := booking(nextYear+"-06-01", nextYear+"-06-03")
 			add(a)()
 			add(b)()
 			move := func(id string) func() (int, []byte) {
 				return func() (int, []byte) {
-					return doJSONNoFatal(leader, "PUT", "/api/v1/bookings/"+id, map[string]any{"start_date": "2027-07-01", "end_date": "2027-07-03"})
+					return doJSONNoFatal(leader, "PUT", "/api/v1/bookings/"+id, map[string]any{"start_date": nextYear + "-07-01", "end_date": nextYear + "-07-03"})
 				}
 			}
 			for _, s := range concurrently(move(a), move(b)) {
@@ -135,7 +135,7 @@ func TestAssignmentFlow_Concurrent(t *testing.T) {
 			reset()
 			swaps := make([]func() (int, []byte), 2)
 			for i := range swaps {
-				id := booking("2027-05-01", "2027-05-03")
+				id := booking(nextYear+"-05-01", nextYear+"-05-03")
 				add(id)()
 				status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+id+"/submit", nil)
 				wantStatus(t, status, http.StatusOK, body)
@@ -157,17 +157,17 @@ func TestAssignmentFlow_Concurrent(t *testing.T) {
 
 	t.Run("a rejected date change keeps the articles it had", func(t *testing.T) {
 		reset()
-		a := booking("2027-05-01", "2027-05-03")
+		a := booking(nextYear+"-05-01", nextYear+"-05-03")
 		for range 3 {
 			add(a)()
 		}
 		// Others hold two of the three tents in July: A's third tent stays, one
 		// of the others could move onto nothing, so the change is rejected.
-		other := booking("2027-07-01", "2027-07-03")
+		other := booking(nextYear+"-07-01", nextYear+"-07-03")
 		add(other)()
 		add(other)()
 		before := f.bookedArticles(t, a)
-		status, body := doJSON(t, leader, "PUT", "/api/v1/bookings/"+a, map[string]any{"start_date": "2027-07-01", "end_date": "2027-07-03"})
+		status, body := doJSON(t, leader, "PUT", "/api/v1/bookings/"+a, map[string]any{"start_date": nextYear + "-07-01", "end_date": nextYear + "-07-03"})
 		wantStatus(t, status, http.StatusConflict, body)
 		after := f.bookedArticles(t, a)
 		if fmt.Sprint(before) != fmt.Sprint(after) {
@@ -187,10 +187,10 @@ func TestBookingFlow_CopySubstitutes(t *testing.T) {
 		wantStatus(t, status, http.StatusCreated, body)
 	}
 
-	source := createBookingWithDates(t, leader, teamID, "2027-05-01", "2027-05-03")
+	source := createBookingWithDates(t, leader, teamID, nextYear+"-05-01", nextYear+"-05-03")
 	add(t, source, 2)
 	// Someone else holds the first tent in June.
-	holder := createBookingWithDates(t, leader, teamID, "2027-06-01", "2027-06-03")
+	holder := createBookingWithDates(t, leader, teamID, nextYear+"-06-01", nextYear+"-06-03")
 	add(t, holder, 1)
 
 	copyTo := func(t *testing.T, start, end string) (string, float64, float64) {
@@ -202,7 +202,7 @@ func TestBookingFlow_CopySubstitutes(t *testing.T) {
 	}
 
 	t.Run("a held article is substituted", func(t *testing.T) {
-		id, copied, total := copyTo(t, "2027-06-01", "2027-06-03")
+		id, copied, total := copyTo(t, nextYear+"-06-01", nextYear+"-06-03")
 		if copied != 2 || total != 2 {
 			t.Fatalf("expected 2 of 2 items, got %v of %v", copied, total)
 		}
@@ -217,7 +217,7 @@ func TestBookingFlow_CopySubstitutes(t *testing.T) {
 	})
 
 	t.Run("without a free unit the item is skipped", func(t *testing.T) {
-		_, copied, total := copyTo(t, "2027-06-02", "2027-06-02")
+		_, copied, total := copyTo(t, nextYear+"-06-02", nextYear+"-06-02")
 		if copied != 0 || total != 2 {
 			t.Fatalf("expected 0 of 2 items, got %v of %v", copied, total)
 		}
@@ -225,7 +225,7 @@ func TestBookingFlow_CopySubstitutes(t *testing.T) {
 	})
 
 	t.Run("invalid dates", func(t *testing.T) {
-		status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+source+"/copy", map[string]any{"start_date": "2027-06-03", "end_date": "2027-06-01"})
+		status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+source+"/copy", map[string]any{"start_date": nextYear + "-06-03", "end_date": nextYear + "-06-01"})
 		wantStatus(t, status, http.StatusBadRequest, body)
 	})
 }

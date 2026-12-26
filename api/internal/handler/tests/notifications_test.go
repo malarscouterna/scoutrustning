@@ -67,8 +67,8 @@ func TestNotifications_EventTriggered(t *testing.T) {
 
 	makeBooking := func() string {
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2025-08-01",
-			"end_date":   "2025-08-05",
+			"start_date": nextYear + "-08-01",
+			"end_date":   nextYear + "-08-05",
 			"title":      "Test booking",
 		})
 		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -105,7 +105,7 @@ func TestNotifications_EventTriggered(t *testing.T) {
 		if !strings.Contains(msg.Body, "http://test.example/bookings/"+bookingID) {
 			t.Errorf("expected body to contain booking URL, got: %s", msg.Body)
 		}
-		if !strings.Contains(msg.Body, "2025-08-01") && !strings.Contains(msg.Body, "1 aug") {
+		if !strings.Contains(msg.Body, nextYear+"-08-01") && !strings.Contains(msg.Body, "1 aug") {
 			t.Errorf("expected body to contain booking dates, got: %s", msg.Body)
 		}
 		if !strings.Contains(msg.Body, "NotifTestTält") {

@@ -330,7 +330,7 @@ func TestUsers_OpenBookingsAfterRemovingAnItem(t *testing.T) {
 	f := newPkgFixture(t)
 	leader := f.env.ClientAs("leader-yggdrasil")
 	tent := f.article(t, "Tält", "Tält 1", "Kammaren")
-	id := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), "2027-05-01", "2027-05-03")
+	id := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), nextYear+"-05-01", nextYear+"-05-03")
 	status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+id+"/items", map[string]any{"commercial_name": "Tält", "quantity": 1})
 	wantStatus(t, status, http.StatusCreated, body)
 	itemID := decodeList(t, body)[0]["id"].(string)

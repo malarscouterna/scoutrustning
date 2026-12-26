@@ -21,7 +21,7 @@ func newArchiveFixture(t *testing.T) archiveFixture {
 func (f archiveFixture) booking(t *testing.T, status string, products ...string) string {
 	t.Helper()
 	leader := f.env.ClientAs("leader-yggdrasil")
-	id := createBookingWithDates(t, leader, f.teamID, "2027-05-01", "2027-05-03")
+	id := createBookingWithDates(t, leader, f.teamID, nextYear+"-05-01", nextYear+"-05-03")
 	for _, p := range products {
 		code, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+id+"/items", map[string]any{"commercial_name": p, "quantity": 1})
 		wantStatus(t, code, http.StatusCreated, body)
@@ -136,7 +136,7 @@ func TestArchiveFlow_ArticleInSeveralBookings(t *testing.T) {
 	spare := f.article(t, "Tält", "Tält 2", "Kammaren")
 	first := f.booking(t, "confirmed", "Tält")
 	second := f.booking(t, "draft")
-	f.exec(t, `UPDATE bookings SET start_date = '2027-06-01', end_date = '2027-06-03' WHERE id = $1`, second)
+	f.exec(t, `UPDATE bookings SET start_date = '`+nextYear+`-06-01', end_date = '`+nextYear+`-06-03' WHERE id = $1`, second)
 	code, body := doJSON(t, f.env.ClientAs("leader-yggdrasil"), "POST", "/api/v1/bookings/"+second+"/items", map[string]any{"commercial_name": "Tält", "quantity": 1})
 	wantStatus(t, code, http.StatusCreated, body)
 

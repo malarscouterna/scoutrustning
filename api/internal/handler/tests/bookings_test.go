@@ -57,7 +57,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 	var bookingID string
 
 	t.Run("check availability", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability?start_date=2026-06-01&end_date=2026-06-05")
+		resp, err := leader.Get("/api/v1/articles/availability?start_date=" + nextYear + "-06-01&end_date=" + nextYear + "-06-05")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,8 +90,8 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 		// always require approval regardless of article approval level.
 		teamID := getTeamID(t, leader, "Yggdrasil")
 		body := map[string]any{
-			"start_date":      "2026-06-01",
-			"end_date":        "2026-06-05",
+			"start_date":      nextYear + "-06-01",
+			"end_date":        nextYear + "-06-05",
 			"title":           "Hajk med Yggdrasil",
 			"used_by_team_id": teamID,
 		}
@@ -141,7 +141,7 @@ func TestBookingFlow_FullLifecycle(t *testing.T) {
 	})
 
 	t.Run("availability shows 1 Sibley remaining", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v1/articles/availability?start_date=2026-06-01&end_date=2026-06-05")
+		resp, _ := leader.Get("/api/v1/articles/availability?start_date=" + nextYear + "-06-01&end_date=" + nextYear + "-06-05")
 		defer resp.Body.Close()
 
 		var avail []map[string]any
@@ -243,7 +243,7 @@ func TestBookingFlow_ItemChangeEvents(t *testing.T) {
 
 	teamID := getTeamID(t, leader, "Yggdrasil")
 	body := map[string]any{
-		"start_date": "2026-06-01", "end_date": "2026-06-05", "used_by_team_id": teamID, "title": "Test booking",
+		"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05", "used_by_team_id": teamID, "title": "Test booking",
 	}
 	b, _ := json.Marshal(body)
 	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -440,7 +440,7 @@ func TestBookingFlow_NoDoubleBooking(t *testing.T) {
 	}
 
 	// Leader A books 2 Sibley for June 5-8
-	body := map[string]any{"start_date": "2026-06-05", "end_date": "2026-06-08", "title": "Test booking"}
+	body := map[string]any{"start_date": nextYear + "-06-05", "end_date": nextYear + "-06-08", "title": "Test booking"}
 	b, _ := json.Marshal(body)
 	resp, _ = leaderA.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingA map[string]any
@@ -452,7 +452,7 @@ func TestBookingFlow_NoDoubleBooking(t *testing.T) {
 	resp.Body.Close()
 
 	// Leader B tries to book 1 Sibley for overlapping dates
-	body = map[string]any{"start_date": "2026-06-07", "end_date": "2026-06-10", "title": "Test booking"}
+	body = map[string]any{"start_date": nextYear + "-06-07", "end_date": nextYear + "-06-10", "title": "Test booking"}
 	b, _ = json.Marshal(body)
 	resp, _ = leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingB map[string]any
@@ -474,7 +474,7 @@ func TestBookingFlow_NoDoubleBooking(t *testing.T) {
 	})
 
 	t.Run("leader B can book Sibley for non-overlapping dates", func(t *testing.T) {
-		body := map[string]any{"start_date": "2026-06-10", "end_date": "2026-06-12", "title": "Test booking"}
+		body := map[string]any{"start_date": nextYear + "-06-10", "end_date": nextYear + "-06-12", "title": "Test booking"}
 		b, _ := json.Marshal(body)
 		resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
 		var bookingC map[string]any
@@ -535,7 +535,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 	}
 
 	// Create and confirm a booking with 2 Sibley
-	b, _ := json.Marshal(map[string]any{"start_date": "2026-07-01", "end_date": "2026-07-05", "title": "Test booking"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-07-01", "end_date": nextYear + "-07-05", "title": "Test booking"})
 	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
@@ -598,7 +598,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 	t.Run("change dates with no conflict keeps existing items assignable", func(t *testing.T) {
 		// Move to a free date range - the booking's own 3 Sibley must not
 		// be flagged as conflicting with themselves.
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-08-01", "end_date": nextYear + "-08-05"})
 		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
@@ -647,7 +647,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 
 	t.Run("change dates fails when items not available", func(t *testing.T) {
 		// Book all 3 Sibley for July 10-15 with another booking
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-07-10", "end_date": "2026-07-15", "title": "Test booking"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-07-10", "end_date": nextYear + "-07-15", "title": "Test booking"})
 		resp, _ := manager.Post("/api/v1/bookings", bytes.NewReader(b))
 		var otherBooking map[string]any
 		json.NewDecoder(resp.Body).Decode(&otherBooking)
@@ -658,7 +658,7 @@ func TestBookingFlow_UpdateConfirmedBooking(t *testing.T) {
 		resp.Body.Close()
 
 		// Now try to move our booking to overlap with July 10-15
-		b, _ = json.Marshal(map[string]any{"start_date": "2026-07-10", "end_date": "2026-07-15"})
+		b, _ = json.Marshal(map[string]any{"start_date": nextYear + "-07-10", "end_date": nextYear + "-07-15"})
 		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
@@ -705,7 +705,7 @@ func TestBookingFlow_AccessControl(t *testing.T) {
 	leaderOrn := env.ClientAs("leader-flaskpost")
 
 	// Create a personal booking (no unit)
-	b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05", "title": "Test booking"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-08-01", "end_date": nextYear + "-08-05", "title": "Test booking"})
 	resp, _ := leaderYgg.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
@@ -768,7 +768,7 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	t.Run("delete draft booking", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-09-01", "end_date": "2026-09-03", "title": "Test booking"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-09-01", "end_date": nextYear + "-09-03", "title": "Test booking"})
 		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
@@ -817,7 +817,7 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 		resp.Body.Close()
 
 		// Create, add item, submit
-		b, _ = json.Marshal(map[string]any{"start_date": "2026-09-10", "end_date": "2026-09-12", "title": "Test booking"})
+		b, _ = json.Marshal(map[string]any{"start_date": nextYear + "-09-10", "end_date": nextYear + "-09-12", "title": "Test booking"})
 		resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
@@ -876,7 +876,7 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 		// always require approval regardless of article approval level, and
 		// would never reach picked_up via a plain submit.
 		teamID := getTeamID(t, leader, "Yggdrasil")
-		b, _ = json.Marshal(map[string]any{"start_date": "2026-09-20", "end_date": "2026-09-22", "used_by_team_id": teamID, "title": "Test booking"})
+		b, _ = json.Marshal(map[string]any{"start_date": nextYear + "-09-20", "end_date": nextYear + "-09-22", "used_by_team_id": teamID, "title": "Test booking"})
 		resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
@@ -943,7 +943,7 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 	}
 
 	// Create booking
-	b, _ := json.Marshal(map[string]any{"start_date": "2026-10-01", "end_date": "2026-10-03", "title": "Test booking"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-10-01", "end_date": nextYear + "-10-03", "title": "Test booking"})
 	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
@@ -986,7 +986,7 @@ func TestBookingFlow_IncrementalAddNoDuplicates(t *testing.T) {
 	}
 
 	// Verify availability is now 0
-	resp, _ = leader.Get("/api/v1/articles/availability?start_date=2026-10-01&end_date=2026-10-03")
+	resp, _ = leader.Get("/api/v1/articles/availability?start_date=" + nextYear + "-10-01&end_date=" + nextYear + "-10-03")
 	var avail []map[string]any
 	json.NewDecoder(resp.Body).Decode(&avail)
 	resp.Body.Close()
@@ -1059,7 +1059,7 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 	}
 
 	t.Run("availability shows two groups for same commercial_name", func(t *testing.T) {
-		resp, _ := leader.Get("/api/v1/articles/availability?start_date=2026-11-01&end_date=2026-11-03")
+		resp, _ := leader.Get("/api/v1/articles/availability?start_date=" + nextYear + "-11-01&end_date=" + nextYear + "-11-03")
 		defer resp.Body.Close()
 
 		var avail []map[string]any
@@ -1085,7 +1085,7 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 	})
 
 	t.Run("booking from location 1 does not affect location 2 availability", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-11-01", "end_date": "2026-11-03", "title": "Test booking"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-11-01", "end_date": nextYear + "-11-03", "title": "Test booking"})
 		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
@@ -1103,7 +1103,7 @@ func TestBookingFlow_LocationScopedAvailability(t *testing.T) {
 		resp.Body.Close()
 
 		// Check availability — location 1 should have 0, location 2 still 3
-		resp, _ = leader.Get("/api/v1/articles/availability?start_date=2026-11-01&end_date=2026-11-03")
+		resp, _ = leader.Get("/api/v1/articles/availability?start_date=" + nextYear + "-11-01&end_date=" + nextYear + "-11-03")
 		defer resp.Body.Close()
 
 		var avail []map[string]any
@@ -1159,7 +1159,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 	}
 
 	// Create booking with 2 items, submit, then cancel
-	b, _ := json.Marshal(map[string]any{"start_date": "2026-12-01", "end_date": "2026-12-03", "title": "Original"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-12-01", "end_date": nextYear + "-12-03", "title": "Original"})
 	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
@@ -1225,7 +1225,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 		newID := result["booking"].(map[string]any)["id"].(string)
 
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2099-01-01", "end_date": "2099-01-03", "title": "Copy - new dates",
+			"start_date": yearAfter + "-01-01", "end_date": yearAfter + "-01-03", "title": "Copy - new dates",
 		})
 		resp, err := leader.Put("/api/v1/bookings/"+newID, bytes.NewReader(b))
 		if err != nil {
@@ -1240,7 +1240,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 
 	t.Run("copy then set dates overlapping the source's items conflicts", func(t *testing.T) {
 		// Dates of its own, so that earlier copies hold none of the items.
-		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/copy", strings.NewReader(`{"start_date": "2027-01-10", "end_date": "2027-01-12"}`))
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/copy", strings.NewReader(`{"start_date": "`+nextYear+`-01-10", "end_date": "`+nextYear+`-01-12"}`))
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
 		resp.Body.Close()
@@ -1249,7 +1249,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 		// Source items are held by another confirmed booking below (see next subtest setup);
 		// here we exercise a straightforward conflict: submit+confirm a second booking with the
 		// same items over a date range, then try to set the copy's dates to overlap it.
-		b, _ := json.Marshal(map[string]any{"start_date": "2027-02-01", "end_date": "2027-02-05", "title": "Holder"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-02-01", "end_date": nextYear + "-02-05", "title": "Holder"})
 		resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var holder map[string]any
 		json.NewDecoder(resp.Body).Decode(&holder)
@@ -1263,7 +1263,7 @@ func TestBookingFlow_Copy(t *testing.T) {
 		resp.Body.Close()
 
 		b, _ = json.Marshal(map[string]any{
-			"start_date": "2027-02-03", "end_date": "2027-02-04", "title": "Copy - conflicting dates",
+			"start_date": nextYear + "-02-03", "end_date": nextYear + "-02-04", "title": "Copy - conflicting dates",
 		})
 		resp, err := leader.Put("/api/v1/bookings/"+newID, bytes.NewReader(b))
 		if err != nil {
@@ -1299,7 +1299,7 @@ func TestPersonalBookingAccess(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 
 	t.Run("book-level leader can create personal booking by default", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-10-01", "end_date": "2026-10-03", "title": "Test booking"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-10-01", "end_date": nextYear + "-10-03", "title": "Test booking"})
 		resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
@@ -1316,7 +1316,7 @@ func TestPersonalBookingAccess(t *testing.T) {
 		resp, _ := manager.Put("/api/v1/group-settings", bytes.NewReader(b))
 		resp.Body.Close()
 
-		b, _ = json.Marshal(map[string]any{"start_date": "2026-10-05", "end_date": "2026-10-07", "title": "Test booking"})
+		b, _ = json.Marshal(map[string]any{"start_date": nextYear + "-10-05", "end_date": nextYear + "-10-07", "title": "Test booking"})
 		resp, err := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)
@@ -1329,7 +1329,7 @@ func TestPersonalBookingAccess(t *testing.T) {
 	})
 
 	t.Run("manager can still create personal booking regardless of setting", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-10-10", "end_date": "2026-10-12", "title": "Test booking"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-10-10", "end_date": nextYear + "-10-12", "title": "Test booking"})
 		resp, err := manager.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
 			t.Fatal(err)

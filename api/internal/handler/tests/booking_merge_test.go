@@ -90,8 +90,8 @@ func TestBookingMerge_MovesItemsAndCancelsSource(t *testing.T) {
 	createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 	createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
 
-	target := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
-	source := e.booking(t, "2030-06-03", "2030-06-08", "Kök")
+	target := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
+	source := e.booking(t, nextYear+"-06-03", nextYear+"-06-08", "Kök")
 	e.submit(t, target)
 	e.submit(t, source)
 	postBooking(t, e.leader, "/api/v1/bookings/"+source+"/events", map[string]any{"message": "Glöm inte"}, http.StatusCreated)
@@ -105,7 +105,7 @@ func TestBookingMerge_MovesItemsAndCancelsSource(t *testing.T) {
 	}
 
 	booking := bookingDetail(t, e.leader, target)["booking"].(map[string]any)
-	if booking["status"] != "confirmed" || booking["end_date"] != "2030-06-05" {
+	if booking["status"] != "confirmed" || booking["end_date"] != nextYear+"-06-05" {
 		t.Errorf("unexpected target: %v", booking)
 	}
 	if n := len(getBookingItems(t, e.leader, target)); n != 2 {
@@ -136,10 +136,10 @@ func TestBookingMerge_ItemsMustBeFree(t *testing.T) {
 	createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
 	createApprovalArticle(t, e.manager, "Yxa", "none", e.catID, e.locID)
 
-	target := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
-	source := e.booking(t, "2030-07-01", "2030-07-05", "Kök", "Yxa")
+	target := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
+	source := e.booking(t, nextYear+"-07-01", nextYear+"-07-05", "Kök", "Yxa")
 	// Another booking holds the source's stove during the target's dates.
-	e.booking(t, "2030-06-02", "2030-06-03", "Kök")
+	e.booking(t, nextYear+"-06-02", nextYear+"-06-03", "Kök")
 
 	body := merge(t, e.leader, target, source, http.StatusConflict)
 	if body["error"] != "merge_items_not_available" || body["params"].(map[string]any)["names"] != "Kök 1" {
@@ -149,7 +149,7 @@ func TestBookingMerge_ItemsMustBeFree(t *testing.T) {
 	e.wantUntouched(t, source, "draft", 2)
 
 	// The same unit on both bookings cannot be held twice.
-	twin := e.booking(t, "2030-08-01", "2030-08-05", "Tält")
+	twin := e.booking(t, nextYear+"-08-01", nextYear+"-08-05", "Tält")
 	body = merge(t, e.leader, target, twin, http.StatusConflict)
 	if body["error"] != "merge_items_on_both" {
 		t.Errorf("unexpected error: %v", body)
@@ -164,9 +164,9 @@ func TestBookingMerge_ApprovalIsRechecked(t *testing.T) {
 	createApprovalArticle(t, e.manager, "Yxa", "high", e.catID, e.locID)
 
 	// An unapproved item sends a confirmed booking back for approval.
-	target := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
+	target := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
 	e.submit(t, target)
-	source := e.booking(t, "2030-06-01", "2030-06-05", "Kniv")
+	source := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Kniv")
 	merge(t, e.leader, target, source, http.StatusOK)
 	if got := e.status(t, target); got != "submitted" {
 		t.Errorf("expected submitted, got %s", got)
@@ -176,9 +176,9 @@ func TestBookingMerge_ApprovalIsRechecked(t *testing.T) {
 	}
 
 	// An approval covering the target's dates carries over.
-	covered := e.booking(t, "2030-07-02", "2030-07-04", "Tält")
+	covered := e.booking(t, nextYear+"-07-02", nextYear+"-07-04", "Tält")
 	e.submit(t, covered)
-	approved := e.booking(t, "2030-07-01", "2030-07-05", "Yxa")
+	approved := e.booking(t, nextYear+"-07-01", nextYear+"-07-05", "Yxa")
 	e.submit(t, approved)
 	postBooking(t, e.manager, "/api/v1/bookings/"+approved+"/approve", nil, http.StatusOK)
 	merge(t, e.leader, covered, approved, http.StatusOK)
@@ -188,7 +188,7 @@ func TestBookingMerge_ApprovalIsRechecked(t *testing.T) {
 
 	// A rejected booking is reopened as a draft, as for any other edit.
 	postBooking(t, e.manager, "/api/v1/bookings/"+target+"/reject", map[string]any{"message": "Nej"}, http.StatusOK)
-	extra := e.booking(t, "2030-09-01", "2030-09-05")
+	extra := e.booking(t, nextYear+"-09-01", nextYear+"-09-05")
 	createApprovalArticle(t, e.manager, "Spade", "none", e.catID, e.locID)
 	postBooking(t, e.leader, "/api/v1/bookings/"+extra+"/items", map[string]any{"commercial_name": "Spade", "quantity": 1}, http.StatusCreated)
 	merge(t, e.leader, target, extra, http.StatusOK)
@@ -204,14 +204,14 @@ func TestBookingMerge_PickedUp(t *testing.T) {
 	}
 	createApprovalArticle(t, e.manager, "Kniv", "high", e.catID, e.locID)
 
-	target := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
+	target := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
 	e.submit(t, target)
-	source := e.booking(t, "2030-06-01", "2030-06-05", "Kök")
+	source := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Kök")
 	e.submit(t, source)
 	e.pickUp(t, source)
 
 	// Items in hand cannot move into a booking that is not confirmed.
-	draft := e.booking(t, "2030-06-01", "2030-06-05", "Spade")
+	draft := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Spade")
 	if got := candidateIDs(t, e.leader, draft); len(got) != 1 || got[0] != target {
 		t.Errorf("unexpected candidates for the draft: %v", got)
 	}
@@ -234,7 +234,7 @@ func TestBookingMerge_PickedUp(t *testing.T) {
 	oneEvent(t, e.leader, target, "pickup_started")
 
 	// A picked-up booking takes no unapproved items.
-	knife := e.booking(t, "2030-06-01", "2030-06-05", "Kniv")
+	knife := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Kniv")
 	body := merge(t, e.leader, target, knife, http.StatusConflict)
 	if body["error"] != "merge_items_need_approval" {
 		t.Errorf("unexpected error: %v", body)
@@ -267,8 +267,8 @@ func TestBookingMerge_ReleasedItems(t *testing.T) {
 	createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 	createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
 
-	target := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
-	source := e.booking(t, "2030-07-01", "2030-07-05", "Tält", "Kök")
+	target := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
+	source := e.booking(t, nextYear+"-07-01", nextYear+"-07-05", "Tält", "Kök")
 	e.submit(t, source)
 	postBooking(t, e.leader, "/api/v1/bookings/"+source+"/pickup", nil, http.StatusOK)
 	for _, item := range getBookingItems(t, e.leader, source) {
@@ -290,8 +290,8 @@ func TestBookingMerge_OwnerAccessAndGroup(t *testing.T) {
 	e := setupMergeEnv(t)
 	createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 	createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
-	target := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
-	source := e.booking(t, "2030-06-01", "2030-06-05", "Kök")
+	target := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
+	source := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Kök")
 
 	// Sharing with edit permission does not allow merging.
 	editor := e.env.ClientAs("leader-flaskpost")
@@ -303,12 +303,12 @@ func TestBookingMerge_OwnerAccessAndGroup(t *testing.T) {
 	wantStatus(t, code, http.StatusForbidden, body)
 
 	// Manage rights on only one of the two are not enough.
-	own := createBookingWithDates(t, editor, getTeamID(t, editor, "Flaskpostorné"), "2030-06-01", "2030-06-05")
+	own := createBookingWithDates(t, editor, getTeamID(t, editor, "Flaskpostorné"), nextYear+"-06-01", nextYear+"-06-05")
 	merge(t, editor, own, source, http.StatusForbidden)
 
 	// Nothing shared: another creator and another team. Two missing external
 	// borrowers are not a match.
-	other := createBookingWithDates(t, e.manager, getTeamID(t, editor, "Flaskpostorné"), "2030-06-01", "2030-06-05")
+	other := createBookingWithDates(t, e.manager, getTeamID(t, editor, "Flaskpostorné"), nextYear+"-06-01", nextYear+"-06-05")
 	if got := merge(t, e.manager, target, other, http.StatusBadRequest)["error"]; got != "merge_different_owner" {
 		t.Errorf("unexpected error: %v", got)
 	}
@@ -322,7 +322,7 @@ func TestBookingMerge_OwnerAccessAndGroup(t *testing.T) {
 	// A booking in another group does not exist for this one.
 	otherGroup := e.env.ClientAs("other-kar-leader")
 	otherTeam := getTeamID(t, otherGroup, "Avdelning 1")
-	foreign := createBookingWithDates(t, otherGroup, otherTeam, "2030-06-01", "2030-06-05")
+	foreign := createBookingWithDates(t, otherGroup, otherTeam, nextYear+"-06-01", nextYear+"-06-05")
 	merge(t, e.leader, target, foreign, http.StatusNotFound)
 	merge(t, e.manager, foreign, target, http.StatusNotFound)
 }
@@ -338,7 +338,7 @@ func TestBookingMerge_AnySharedOwnerMatches(t *testing.T) {
 
 	book := func(client *testutil.TestClient, teamID, product, external string) string {
 		t.Helper()
-		id := createBookingWithDates(t, client, teamID, "2030-06-01", "2030-06-05")
+		id := createBookingWithDates(t, client, teamID, nextYear+"-06-01", nextYear+"-06-05")
 		if external != "" {
 			code, body := doJSON(t, client, "PUT", "/api/v1/bookings/"+id, map[string]any{"used_by_external": external})
 			wantStatus(t, code, http.StatusOK, body)
@@ -386,7 +386,7 @@ func TestBookingMerge_ApprovalCarriesOverForAboutTheSameDates(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			month := map[string]string{"inside": "01", "two days later": "02", "one day on each side": "03", "three days outside": "04", "separate": "05"}[tc.name]
-			date := func(day string) string { return "2031-" + month + "-" + day }
+			date := func(day string) string { return nextYear + "-" + month + "-" + day }
 			sourceStart, sourceEnd := date("03"), date("07")
 
 			source := e.booking(t, sourceStart, sourceEnd, "Kniv")
@@ -416,10 +416,10 @@ func TestBookingMerge_OtherTeamsAutoConfirmationDoesNotCarryOver(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target := createBookingWithDates(t, e.manager, e.teamID, "2030-06-01", "2030-06-05")
+	target := createBookingWithDates(t, e.manager, e.teamID, nextYear+"-06-01", nextYear+"-06-05")
 	postBooking(t, e.manager, "/api/v1/bookings/"+target+"/items", map[string]any{"commercial_name": "Tält", "quantity": 1}, http.StatusCreated)
 	postBooking(t, e.manager, "/api/v1/bookings/"+target+"/submit", nil, http.StatusOK)
-	source := createBookingWithDates(t, e.manager, trusted, "2030-06-01", "2030-06-05")
+	source := createBookingWithDates(t, e.manager, trusted, nextYear+"-06-01", nextYear+"-06-05")
 	postBooking(t, e.manager, "/api/v1/bookings/"+source+"/items", map[string]any{"commercial_name": "Kniv", "quantity": 1}, http.StatusCreated)
 	postBooking(t, e.manager, "/api/v1/bookings/"+source+"/submit", nil, http.StatusOK)
 
