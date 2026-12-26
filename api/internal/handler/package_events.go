@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
 )
@@ -112,21 +110,8 @@ type packageEventResponse struct {
 
 // Events returns a package's edit history to those who manage packages.
 func (h *PackageHandler) Events(w http.ResponseWriter, r *http.Request) {
-	claims, _ := auth.ClaimsFromContext(r.Context())
-	if !h.canManage(r, claims) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
-	id, err := parseUUID(chi.URLParam(r, "id"))
-	if err != nil {
-		WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	pkg, err := h.Q.GetPackage(r.Context(), db.GetPackageParams{
-		ID: id, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
-	})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "package not found")
+	claims, pkg, ok := h.managedPackage(w, r)
+	if !ok {
 		return
 	}
 	rows, err := h.Q.ListPackageEvents(r.Context(), db.ListPackageEventsParams{GroupID: claims.GroupID, PackageID: pkg.ID})

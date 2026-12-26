@@ -451,22 +451,13 @@ func (h *BookingHandler) unavailableForMerge(ctx context.Context, target db.GetB
 	if err != nil {
 		return nil, err
 	}
-	reserved, err := h.Q.ReservedArticleIDs(ctx, db.ReservedArticleIDsParams{
-		GroupID:          target.GroupID,
-		ExcludeBookingID: target.ID,
-		StartDate:        target.StartDate,
-		EndDate:          target.EndDate,
-	})
+	taken, err := h.articlesReservedByOthers(ctx, target)
 	if err != nil {
 		return nil, err
 	}
 	free := make(map[pgtype.UUID]bool, len(available))
 	for _, a := range available {
 		free[a.ID] = true
-	}
-	taken := make(map[pgtype.UUID]bool, len(reserved))
-	for _, id := range reserved {
-		taken[id] = true
 	}
 
 	var unavailable []db.ListBookingItemsRow
