@@ -474,7 +474,7 @@ Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booki
 | id | uuid | PK |
 | article_id | uuid | FK → articles |
 | actor_id | text | FK → users |
-| event_type | text | status_change, issue_reported, issue_resolved, booked, picked_up, returned, note |
+| event_type | text | status_change, issue_reported, issue_resolved, booked, unbooked, picked_up, returned, note, count_changed |
 | description | text | Human-readable summary |
 | metadata | jsonb | Structured data (old/new status, booking_id, issue_id, etc.) |
 | created_at | timestamptz | |

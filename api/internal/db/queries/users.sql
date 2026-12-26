@@ -39,7 +39,7 @@ ORDER BY t.type, t.name;
 
 -- name: GetUserOpenBookings :many
 -- Bookings the user owns, or has participated in via a non-management action
--- (adding items, pickup, return) logged on article_events. Management actions
+-- (adding or removing items, pickup, return) logged on article_events. Management actions
 -- (submit/approve/reject) live on booking_events and are intentionally excluded.
 SELECT DISTINCT b.id, b.status, b.start_date, b.end_date, b.used_by_team_id, b.used_by_external, b.title,
     t.name AS team_name
@@ -53,7 +53,7 @@ WHERE b.group_id = @group_id
       SELECT 1 FROM article_events ae
       WHERE ae.group_id = @group_id
         AND ae.actor_id = @id
-        AND ae.event_type IN ('booked', 'picked_up', 'returned')
+        AND ae.event_type IN ('booked', 'unbooked', 'picked_up', 'returned')
         AND ae.metadata->>'booking_id' = b.id::text
     )
   )

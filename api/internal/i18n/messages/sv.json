@@ -32,6 +32,7 @@
   "event_type_count_changed": "Antal ändrat",
   "event_type_returned": "Återlämnad",
   "event_type_booked": "Bokad",
+  "event_type_unbooked": "Borttagen ur bokning",
   "event_type_picked_up": "Uthämtad",
   "event_type_note": "Kommentar",
   "team_access_view": "Visa",

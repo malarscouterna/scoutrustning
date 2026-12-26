@@ -199,7 +199,7 @@ WHERE b.group_id = $1
       SELECT 1 FROM article_events ae
       WHERE ae.group_id = $1
         AND ae.actor_id = $3
-        AND ae.event_type IN ('booked', 'picked_up', 'returned')
+        AND ae.event_type IN ('booked', 'unbooked', 'picked_up', 'returned')
         AND ae.metadata->>'booking_id' = b.id::text
     )
   )
@@ -224,7 +224,7 @@ type GetUserOpenBookingsRow struct {
 }
 
 // Bookings the user owns, or has participated in via a non-management action
-// (adding items, pickup, return) logged on article_events. Management actions
+// (adding or removing items, pickup, return) logged on article_events. Management actions
 // (submit/approve/reject) live on booking_events and are intentionally excluded.
 func (q *Queries) GetUserOpenBookings(ctx context.Context, arg GetUserOpenBookingsParams) ([]GetUserOpenBookingsRow, error) {
 	rows, err := q.db.Query(ctx, getUserOpenBookings, arg.GroupID, arg.Statuses, arg.ID)

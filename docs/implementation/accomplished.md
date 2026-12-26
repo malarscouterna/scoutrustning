@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Removed booking items are logged on the article
+
+`RemoveItem` now writes an `unbooked` article event (migration `00034`), so the article history shows removals and someone who only removed items from a booking finds it among their open bookings.
+
 ### Settings rows for the archive warning and blocked item notifications
 
 Both were sent but could not be turned off in `/settings`. They now have rows in the personal, team and group default tables. They concern the booking team and creator, so they are not manager-only.
