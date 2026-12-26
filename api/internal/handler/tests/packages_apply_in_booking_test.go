@@ -16,7 +16,7 @@ func TestPackageFlow_ApplyWithItemsAlreadyInBooking(t *testing.T) {
 	}})
 
 	leader := f.env.ClientAs("leader-yggdrasil")
-	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), "2030-06-01", "2030-06-05")
+	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), nextYear+"-06-01", nextYear+"-06-05")
 	apply := func(extra map[string]any) map[string]any {
 		t.Helper()
 		payload := map[string]any{"package_id": pkg["id"]}
@@ -54,7 +54,7 @@ func TestPackageFlow_ApplyWithItemsAlreadyInBooking(t *testing.T) {
 	// Units held by someone else are unavailable, not already in the booking.
 	other := f.env.ClientAs("leader-flaskpost")
 	ensureUser(t, other)
-	otherID := createBookingWithDates(t, other, getTeamID(t, other, "Flaskpostorné"), "2030-06-01", "2030-06-05")
+	otherID := createBookingWithDates(t, other, getTeamID(t, other, "Flaskpostorné"), nextYear+"-06-01", nextYear+"-06-05")
 	status, body := doJSON(t, other, "POST", "/api/v1/bookings/"+otherID+"/apply-package", map[string]any{"package_id": pkg["id"]})
 	wantStatus(t, status, http.StatusOK, body)
 	check(decodeMap(t, body), "Kanot", 2, 0, 0, "insufficient_availability")
@@ -65,7 +65,7 @@ func TestAvailabilityNamesArticlesWithoutProductName(t *testing.T) {
 	f := newPkgFixture(t)
 	f.article(t, "", "Stora grytan", "Ladan")
 	leader := f.env.ClientAs("leader-yggdrasil")
-	status, body := doJSON(t, leader, "GET", "/api/v1/articles/availability?start_date=2030-06-01&end_date=2030-06-05", nil)
+	status, body := doJSON(t, leader, "GET", "/api/v1/articles/availability?start_date="+nextYear+"-06-01&end_date="+nextYear+"-06-05", nil)
 	wantStatus(t, status, http.StatusOK, body)
 	for _, g := range decodeList(t, body) {
 		if g["commercial_name"] == "Stora grytan" {

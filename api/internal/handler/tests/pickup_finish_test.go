@@ -78,7 +78,7 @@ func finishPickup(t *testing.T, client *testutil.TestClient, bookingID string, w
 
 func TestFinishPickup_ReleasesUnpickedItems(t *testing.T) {
 	_, leader := setupFinishPickupEnv(t)
-	bookingID, _ := createTeamBooking(t, leader, false, "2026-09-01", "2026-09-05", "Partial pickup")
+	bookingID, _ := createTeamBooking(t, leader, false, nextYear+"-09-01", nextYear+"-09-05", "Partial pickup")
 
 	// A second stove, so finishing can release one while one stays on loan.
 	// Adding it reopens the confirmed booking as a draft, so resubmit first.
@@ -125,7 +125,7 @@ func TestFinishPickup_ReleasesUnpickedItems(t *testing.T) {
 	}
 
 	// The released stove is bookable again; the collected one stays reserved.
-	resp, _ = leader.Get("/api/v1/articles/availability?start_date=2026-09-01&end_date=2026-09-05")
+	resp, _ = leader.Get("/api/v1/articles/availability?start_date=" + nextYear + "-09-01&end_date=" + nextYear + "-09-05")
 	avail := expectStatus(t, resp, http.StatusOK)
 	var groups []map[string]any
 	json.NewDecoder(bytes.NewReader(avail)).Decode(&groups)
@@ -165,7 +165,7 @@ func TestFinishPickup_ReleasesUnpickedItems(t *testing.T) {
 
 func TestFinishPickup_RequiresPickedItemAndAccess(t *testing.T) {
 	env, leader := setupFinishPickupEnv(t)
-	bookingID, _ := createTeamBooking(t, leader, false, "2026-10-01", "2026-10-05", "No pickup yet")
+	bookingID, _ := createTeamBooking(t, leader, false, nextYear+"-10-01", nextYear+"-10-05", "No pickup yet")
 	resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/pickup", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		t.Fatal(err)

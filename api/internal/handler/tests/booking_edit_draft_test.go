@@ -135,7 +135,7 @@ func TestBookingEdit_ReturnsToDraft(t *testing.T) {
 	manager, leader := setupBookingEditEnv(t)
 
 	// Submitted booking (forced approval).
-	bookingID, _ := createTeamBooking(t, leader, true, "2026-07-01", "2026-07-05", "Sommarläger")
+	bookingID, _ := createTeamBooking(t, leader, true, nextYear+"-07-01", nextYear+"-07-05", "Sommarläger")
 	if got := getBookingStatus(t, leader, bookingID); got != "submitted" {
 		t.Fatalf("expected submitted, got %s", got)
 	}
@@ -144,7 +144,7 @@ func TestBookingEdit_ReturnsToDraft(t *testing.T) {
 	// show as available for an overlapping range.
 	assertAvailability := func(want float64, msg string) {
 		t.Helper()
-		resp, _ := leader.Get("/api/v1/articles/availability?start_date=2026-07-01&end_date=2026-07-05")
+		resp, _ := leader.Get("/api/v1/articles/availability?start_date=" + nextYear + "-07-01&end_date=" + nextYear + "-07-05")
 		avail := expectStatus(t, resp, http.StatusOK)
 		var groups []map[string]any
 		json.NewDecoder(bytes.NewReader(avail)).Decode(&groups)
@@ -220,7 +220,7 @@ func TestBookingEdit_ReopenEndpoint(t *testing.T) {
 	_, leader := setupBookingEditEnv(t)
 
 	// Auto-confirmed booking: approval level none + team booking.
-	bookingID, _ := createTeamBooking(t, leader, false, "2026-08-01", "2026-08-03", "Hajk")
+	bookingID, _ := createTeamBooking(t, leader, false, nextYear+"-08-01", nextYear+"-08-03", "Hajk")
 	if got := getBookingStatus(t, leader, bookingID); got != "confirmed" {
 		t.Fatalf("expected confirmed, got %s", got)
 	}
@@ -280,14 +280,14 @@ func TestBookingEdit_ReopenEndpoint(t *testing.T) {
 func TestBookingEdit_ConflictKeepsStatus(t *testing.T) {
 	manager, leader := setupBookingEditEnv(t)
 
-	bookingID, _ := createTeamBooking(t, leader, true, "2026-07-01", "2026-07-05", "Sommarläger")
+	bookingID, _ := createTeamBooking(t, leader, true, nextYear+"-07-01", nextYear+"-07-05", "Sommarläger")
 	if got := getBookingStatus(t, leader, bookingID); got != "submitted" {
 		t.Fatalf("expected submitted, got %s", got)
 	}
 
 	// Reserve both Stormkök for August, so moving the submitted booking there
 	// conflicts on its existing item.
-	blockerID := createBookingWithDates(t, manager, getTeamID(t, manager, "Yggdrasil"), "2026-08-01", "2026-08-05")
+	blockerID := createBookingWithDates(t, manager, getTeamID(t, manager, "Yggdrasil"), nextYear+"-08-01", nextYear+"-08-05")
 	b, _ := json.Marshal(map[string]any{"commercial_name": "Stormkök", "quantity": 2})
 	resp, err := manager.Post("/api/v1/bookings/"+blockerID+"/items", bytes.NewReader(b))
 	if err != nil {
@@ -296,7 +296,7 @@ func TestBookingEdit_ConflictKeepsStatus(t *testing.T) {
 	expectStatus(t, resp, http.StatusCreated)
 
 	t.Run("a conflicting date change keeps the submitted status", func(t *testing.T) {
-		ub, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-05"})
+		ub, _ := json.Marshal(map[string]any{"start_date": nextYear + "-08-01", "end_date": nextYear + "-08-05"})
 		resp, err := leader.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(ub))
 		if err != nil {
 			t.Fatal(err)

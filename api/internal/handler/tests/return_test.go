@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -52,7 +51,7 @@ func setupReturnEnv(t *testing.T, env *testutil.TestEnv, articleCount, bookCount
 	// the leader's own team so it auto-confirms - personal (no-team) bookings
 	// always require manager approval and are not what this suite tests.
 	teamID := getTeamID(t, leader, "Yggdrasil")
-	now := time.Now()
+	now := stockholmNow()
 	startStr := now.Format("2006-01-02")
 	endStr := now.AddDate(0, 0, 5).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startStr, "end_date": endStr, "used_by_team_id": teamID, "title": "Test booking"})
@@ -191,7 +190,7 @@ func TestReturnFlow_DelayedBlocksAvailability(t *testing.T) {
 	bookingID, itemIDs, _ := setupReturnEnv(t, env, 2, 2)
 
 	// Return one as delayed
-	now := time.Now()
+	now := stockholmNow()
 	expectedReturn := now.AddDate(0, 0, 10).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{
 		"return_status":        "delayed",
@@ -217,7 +216,7 @@ func TestReturnFlow_DelayedBlocksAvailability(t *testing.T) {
 	})
 
 	t.Run("delayed article not available for overlapping dates", func(t *testing.T) {
-		now := time.Now()
+		now := stockholmNow()
 		startStr := now.Format("2006-01-02")
 		endStr := now.AddDate(0, 0, 5).Format("2006-01-02")
 		resp, err := leaderB.Get("/api/v1/articles/availability?start_date=" + startStr + "&end_date=" + endStr)
@@ -351,7 +350,7 @@ func TestReturnFlow_InvalidStatus(t *testing.T) {
 
 	t.Run("cannot return on confirmed booking", func(t *testing.T) {
 		// Create a confirmed (not picked up) booking
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-08-01", "end_date": "2026-08-03", "title": "Test booking"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-08-01", "end_date": nextYear + "-08-03", "title": "Test booking"})
 		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)

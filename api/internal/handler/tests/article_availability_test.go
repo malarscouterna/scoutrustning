@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
-	"time"
 )
 
 // A draft reservation must make an article unavailable in the browse list,
@@ -16,11 +15,11 @@ import (
 func TestArticleListAvailabilityIncludesDraftReservations(t *testing.T) {
 	_, leader := setupBookingEditEnv(t)
 
-	now := time.Now()
+	now := stockholmNow()
 	today := now.Format("2006-01-02")
-	// Generous range around today so the test is stable across time zones and
+	// A range around today so the test is stable across time zones and
 	// the midnight boundary; the explicit date= below pins the query's as-of date.
-	startDate := now.AddDate(0, 0, -2).Format("2006-01-02")
+	startDate := today
 	endDate := now.AddDate(0, 0, 2).Format("2006-01-02")
 
 	// POST /bookings creates a draft by default.
@@ -118,8 +117,8 @@ func TestArticleListAvailabilityIncludesDraftReservations(t *testing.T) {
 func TestRejectedBookingReservesItems(t *testing.T) {
 	manager, leader := setupBookingEditEnv(t)
 
-	startDate := "2026-08-01"
-	endDate := "2026-08-05"
+	startDate := nextYear + "-08-01"
+	endDate := nextYear + "-08-05"
 
 	availableStormkok := func(t *testing.T) int {
 		t.Helper()
@@ -164,7 +163,7 @@ func TestRejectedBookingReservesItems(t *testing.T) {
 	}
 
 	// The enriched article list must mark the held article unavailable too.
-	resp, err = leader.Get("/api/v1/articles?with_availability=true&date=2026-08-02")
+	resp, err = leader.Get("/api/v1/articles?with_availability=true&date=" + nextYear + "-08-02")
 	if err != nil {
 		t.Fatalf("list articles with availability: %v", err)
 	}
@@ -199,8 +198,8 @@ func TestRejectedBookingReservesItems(t *testing.T) {
 	// Guard against over-correction: a plain unsubmitted draft still reserves
 	// its item (creating a booking and adding an item never auto-submits).
 	draftBody, _ := json.Marshal(map[string]any{
-		"start_date":      "2026-09-01",
-		"end_date":        "2026-09-05",
+		"start_date":      nextYear + "-09-01",
+		"end_date":        nextYear + "-09-05",
 		"title":           "Utkast",
 		"used_by_team_id": getTeamID(t, leader, "Yggdrasil"),
 	})
@@ -223,7 +222,7 @@ func TestRejectedBookingReservesItems(t *testing.T) {
 	if got := getBookingStatus(t, leader, draftID); got != "draft" {
 		t.Fatalf("expected draft, got %s", got)
 	}
-	resp, err = leader.Get("/api/v1/articles/availability/articles?start_date=2026-09-01&end_date=2026-09-05&commercial_name=" + url.QueryEscape("Stormkök"))
+	resp, err = leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-09-01&end_date=" + nextYear + "-09-05&commercial_name=" + url.QueryEscape("Stormkök"))
 	if err != nil {
 		t.Fatalf("list available articles: %v", err)
 	}

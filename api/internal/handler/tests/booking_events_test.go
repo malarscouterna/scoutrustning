@@ -45,7 +45,7 @@ func setItemReturn(t *testing.T, client *testutil.TestClient, bookingID, itemID,
 	t.Helper()
 	payload := map[string]any{"return_status": status}
 	if status == "delayed" {
-		payload["expected_return_date"] = "2030-01-02"
+		payload["expected_return_date"] = nextYear + "-01-02"
 	}
 	code, body := doJSON(t, client, "PUT", "/api/v1/bookings/"+bookingID+"/items/"+itemID+"/return", payload)
 	wantStatus(t, code, wantCode, body)
@@ -66,7 +66,7 @@ func TestBookingEvents_CreateEditAndCancel(t *testing.T) {
 	createApprovalArticle(t, manager, "Tält", "none", catID, locID)
 	teamID := getTeamID(t, leader, "Yggdrasil")
 
-	id := createBookingWithDates(t, leader, teamID, "2030-06-01", "2030-06-05")
+	id := createBookingWithDates(t, leader, teamID, nextYear+"-06-01", nextYear+"-06-05")
 	started := oneEvent(t, leader, id, "items_changed")
 	assertMessageContains(t, started, "Påbörjade bokning")
 
@@ -85,13 +85,13 @@ func TestBookingEvents_CreateEditAndCancel(t *testing.T) {
 	}
 
 	before := len(bookingEvents(t, leader, id))
-	update(map[string]any{"start_date": "2030-06-01", "end_date": "2030-06-05", "used_by_team_id": teamID})
+	update(map[string]any{"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05", "used_by_team_id": teamID})
 	if got := len(bookingEvents(t, leader, id)); got != before {
 		t.Errorf("an edit without changes logged %d events", got-before)
 	}
 
-	update(map[string]any{"start_date": "2030-06-02", "end_date": "2030-06-06"})
-	assertMessageContains(t, oneEvent(t, leader, id, "dates_changed"), "2030-06-01 - 2030-06-05", "2030-06-02 - 2030-06-06")
+	update(map[string]any{"start_date": nextYear + "-06-02", "end_date": nextYear + "-06-06"})
+	assertMessageContains(t, oneEvent(t, leader, id, "dates_changed"), nextYear+"-06-01 - "+nextYear+"-06-05", nextYear+"-06-02 - "+nextYear+"-06-06")
 	if events := eventsOfType(t, leader, id, "details_changed"); len(events) != 0 {
 		t.Errorf("a date change logged a details change: %+v", events)
 	}
@@ -123,11 +123,11 @@ func TestBookingEvents_RejectedEditIsNotReopened(t *testing.T) {
 	leader := env.ClientAs("leader-yggdrasil")
 	teamID := getTeamID(t, leader, "Yggdrasil")
 
-	id := createBookingWithDates(t, leader, teamID, "2030-06-01", "2030-06-05")
+	id := createBookingWithDates(t, leader, teamID, nextYear+"-06-01", nextYear+"-06-05")
 	postBooking(t, leader, "/api/v1/bookings/"+id+"/submit", map[string]any{"force_approval": true}, http.StatusOK)
 	postBooking(t, manager, "/api/v1/bookings/"+id+"/reject", map[string]any{"message": "Nej"}, http.StatusOK)
 
-	code, body := doJSON(t, leader, "PUT", "/api/v1/bookings/"+id, map[string]any{"end_date": "2030-06-04"})
+	code, body := doJSON(t, leader, "PUT", "/api/v1/bookings/"+id, map[string]any{"end_date": nextYear + "-06-04"})
 	wantStatus(t, code, http.StatusOK, body)
 	oneEvent(t, leader, id, "dates_changed")
 	if events := eventsOfType(t, leader, id, "reopened"); len(events) != 0 {
@@ -190,7 +190,7 @@ func TestBookingEvents_ReturnAndReopen(t *testing.T) {
 	id, items, _ := setupReturnEnv(t, env, 4, 4)
 
 	setItemReturn(t, leader, id, items[0], "delayed", http.StatusOK)
-	assertMessageContains(t, oneEvent(t, leader, id, "return_marked"), "Försenat: ReturnTest 1 (beräknas 2030-01-02)")
+	assertMessageContains(t, oneEvent(t, leader, id, "return_marked"), "Försenat: ReturnTest 1 (beräknas "+nextYear+"-01-02)")
 
 	setItemReturn(t, leader, id, items[1], "missing", http.StatusOK)
 	setItemReturn(t, leader, id, items[2], "reported_usable", http.StatusOK)
@@ -240,10 +240,10 @@ func TestBookingEvents_Copy(t *testing.T) {
 	mountReturnRoutes(env)
 	leader := env.ClientAs("leader-yggdrasil")
 	teamID := getTeamID(t, leader, "Yggdrasil")
-	source := createBookingWithDates(t, leader, teamID, "2030-06-01", "2030-06-05")
+	source := createBookingWithDates(t, leader, teamID, nextYear+"-06-01", nextYear+"-06-05")
 
 	code, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+source+"/copy",
-		map[string]any{"start_date": "2030-07-01", "end_date": "2030-07-02"})
+		map[string]any{"start_date": nextYear + "-07-01", "end_date": nextYear + "-07-02"})
 	wantStatus(t, code, http.StatusCreated, body)
 	copyID := decodeMap(t, body)["booking"].(map[string]any)["id"].(string)
 
@@ -252,7 +252,7 @@ func TestBookingEvents_Copy(t *testing.T) {
 		t.Errorf("unexpected metadata: %v", to["metadata"])
 	}
 	from := oneEvent(t, leader, copyID, "copied")
-	assertMessageContains(t, from, "2030-06-01 - 2030-06-05")
+	assertMessageContains(t, from, nextYear+"-06-01 - "+nextYear+"-06-05")
 	if from["metadata"].(map[string]any)["from"] != source {
 		t.Errorf("unexpected metadata: %v", from["metadata"])
 	}
@@ -269,7 +269,7 @@ func TestBookingEvents_TypedMessages(t *testing.T) {
 	createApprovalArticle(t, manager, "Kniv", "high", catID, locID)
 	teamID := getTeamID(t, leader, "Yggdrasil")
 
-	id := createBookingWithDates(t, leader, teamID, "2030-07-01", "2030-07-05")
+	id := createBookingWithDates(t, leader, teamID, nextYear+"-07-01", nextYear+"-07-05")
 	bookingPath := "/api/v1/bookings/" + id
 	postBooking(t, leader, bookingPath+"/items", map[string]any{"commercial_name": "Kniv", "quantity": 1}, http.StatusCreated)
 	postBooking(t, leader, bookingPath+"/submit", map[string]any{}, http.StatusOK)

@@ -468,7 +468,9 @@ Create a draft booking. When `used_by_team_id` is set, the user must be a member
   "title": "string"
 }
 ```
-Required: `start_date`, `end_date`, `title` (non-empty).
+Required: `start_date`, `end_date`, `title` (non-empty). `end_date` must not be before `start_date`.
+
+**Date limits** (also applied by `PUT` and `copy`): a `start_date` before today in Sweden (`Europe/Stockholm`) is refused with `start_date_in_past`, except for equipment managers, who may record bookings afterwards. No one may set a date more than 3 years from today, in either direction: `date_too_distant` with `params.years`.
 
 **Response** `201` | `400` | `403` (not a member of the team)
 
@@ -516,7 +518,7 @@ Get booking with its items (including article details) and shares. Access: creat
 ### `PUT /api/v1/bookings/{id}`
 Update a booking. Allowed on draft, submitted, approved, confirmed, and rejected bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
 
-All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409. The edit is atomic: a rejected one keeps the articles, dates and status it had.
+All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. The date limits under `POST /bookings` apply only to a date that differs from the stored one, so a booking that has started (or ended) stays editable when its dates are resent unchanged. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409. The edit is atomic: a rejected one keeps the articles, dates and status it had.
 
 Changing ownership - `used_by_team_id`, `used_by_external`, or `used_by_external_contact` - needs the manage set (creator, primary-team member, or equipment manager); an `edit` share cannot move the booking to another team or person. An `edit` share may still send these fields unchanged (the edit form always submits the unit on save), and the new owner must also satisfy the create rules.
 
@@ -750,7 +752,7 @@ An item already collected only has to be free of other bookings for the dates; o
 ```
 
 ### `POST /api/v1/bookings/{id}/copy`
-Create a new draft booking with the same team, title, and items as the source. The body is optional: `{"start_date": "2026-06-01", "end_date": "2026-06-05"}` sets the copy's dates, otherwise today + 7 days is used as a placeholder. Availability is checked for those dates: an item whose article is taken or no longer bookable gets an equivalent free unit (same product type and location), and is left out when there is none, so `items_copied` can be lower than `items_total`. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team, or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.
+Create a new draft booking with the same team, title, and items as the source. The body is optional: `{"start_date": "2026-06-01", "end_date": "2026-06-05"}` sets the copy's dates, otherwise today (in Sweden) + 7 days is used as a placeholder. Given dates follow the date limits under `POST /bookings`. Availability is checked for those dates: an item whose article is taken or no longer bookable gets an equivalent free unit (same product type and location), and is left out when there is none, so `items_copied` can be lower than `items_total`. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team, or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.
 
 **Response** `201` | `400` | `403` | `404`
 ```json

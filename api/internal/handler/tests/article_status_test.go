@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -54,13 +53,13 @@ func TestAvailability_IncomingArticles(t *testing.T) {
 	b, _ := json.Marshal(map[string]any{
 		"status":                  "incoming",
 		"comment":                 "Ordered, arriving June 10",
-		"expected_available_date": "2026-06-10",
+		"expected_available_date": nextYear + "-06-10",
 	})
 	resp, _ := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("incoming article NOT available before expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-05&end_date=2026-06-08&commercial_name=IncomingTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-05&end_date=" + nextYear + "-06-08&commercial_name=IncomingTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +73,7 @@ func TestAvailability_IncomingArticles(t *testing.T) {
 	})
 
 	t.Run("incoming article available after expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-10&end_date=2026-06-15&commercial_name=IncomingTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-10&end_date=" + nextYear + "-06-15&commercial_name=IncomingTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +87,7 @@ func TestAvailability_IncomingArticles(t *testing.T) {
 	})
 
 	t.Run("incoming article bookable for future dates", func(t *testing.T) {
-		b, _ := json.Marshal(map[string]any{"start_date": "2026-06-15", "end_date": "2026-06-20", "title": "Test booking"})
+		b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-06-15", "end_date": nextYear + "-06-20", "title": "Test booking"})
 		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any
 		json.NewDecoder(resp.Body).Decode(&booking)
@@ -126,7 +125,7 @@ func TestAvailability_IncomingWithoutDateUnbookable(t *testing.T) {
 	resp.Body.Close()
 
 	t.Run("incoming without date is unbookable", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-12-31&commercial_name=IncomingNoDate")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-01&end_date=" + nextYear + "-12-31&commercial_name=IncomingNoDate")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,13 +151,13 @@ func TestAvailability_UnderRepairWithExpectedDate(t *testing.T) {
 	b, _ := json.Marshal(map[string]any{
 		"status":                  "under_repair",
 		"comment":                 "Sent for repair, back by June 15",
-		"expected_available_date": "2026-06-15",
+		"expected_available_date": nextYear + "-06-15",
 	})
 	resp, _ := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 	resp.Body.Close()
 
 	t.Run("under_repair NOT available before expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-10&end_date=2026-06-14&commercial_name=RepairTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-10&end_date=" + nextYear + "-06-14&commercial_name=RepairTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +171,7 @@ func TestAvailability_UnderRepairWithExpectedDate(t *testing.T) {
 	})
 
 	t.Run("under_repair available after expected date", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-15&end_date=2026-06-20&commercial_name=RepairTest")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-15&end_date=" + nextYear + "-06-20&commercial_name=RepairTest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,7 +196,7 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
 			"status":                  "ok",
 			"comment":                 "test",
-			"expected_available_date": "2026-06-10",
+			"expected_available_date": nextYear + "-06-10",
 		})
 		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		if err != nil {
@@ -214,7 +213,7 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
 			"status":                  "incoming",
 			"comment":                 "Ordered",
-			"expected_available_date": "2026-06-10",
+			"expected_available_date": nextYear + "-06-10",
 		})
 		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		if err != nil {
@@ -230,8 +229,8 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 		var article map[string]any
 		json.NewDecoder(resp.Body).Decode(&article)
 		dateVal, _ := article["expected_available_date"].(string)
-		if dateVal == "" || !containsDate(dateVal, "2026-06-10") {
-			t.Errorf("expected date containing 2026-06-10, got %v", article["expected_available_date"])
+		if dateVal == "" || !containsDate(dateVal, nextYear+"-06-10") {
+			t.Errorf("expected date containing "+nextYear+"-06-10, got %v", article["expected_available_date"])
 		}
 	})
 
@@ -239,7 +238,7 @@ func TestArticleStatus_ExpectedDateValidation(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
 			"status":                  "under_repair",
 			"comment":                 "Repair",
-			"expected_available_date": "2026-07-01",
+			"expected_available_date": nextYear + "-07-01",
 		})
 		resp, err := manager.Put("/api/v1/articles/"+articleID+"/status", bytes.NewReader(b))
 		if err != nil {
@@ -316,7 +315,7 @@ func setupReturnEnvWithArticle(t *testing.T, env *testutil.TestEnv, articleID st
 	resp.Body.Close()
 	commercialName := art["commercial_name"].(string)
 
-	now := time.Now()
+	now := stockholmNow()
 	b, _ := json.Marshal(map[string]any{"start_date": now.Format("2006-01-02"), "end_date": now.AddDate(0, 0, 5).Format("2006-01-02"), "title": "Test booking"})
 	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
@@ -362,7 +361,7 @@ func TestPickupFlow_UndoPreservesCondition(t *testing.T) {
 	articleID := createReportedUsableArticle(t, env, "UndoPickup")
 
 	// Create booking spanning today, submit, pickup
-	now := time.Now()
+	now := stockholmNow()
 	b, _ := json.Marshal(map[string]any{"start_date": now.Format("2006-01-02"), "end_date": now.AddDate(0, 0, 5).Format("2006-01-02"), "title": "Test booking"})
 	resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any

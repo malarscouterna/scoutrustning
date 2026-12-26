@@ -607,7 +607,7 @@ func TestPackageFlow_TenantIsolation(t *testing.T) {
 
 	t.Run("applying another group's package is a 404", func(t *testing.T) {
 		leader := f.env.ClientAs("leader-yggdrasil")
-		bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), "2026-05-01", "2026-05-03")
+		bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), nextYear+"-05-01", nextYear+"-05-03")
 		status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+bookingID+"/apply-package", map[string]any{"package_id": otherPkg})
 		wantStatus(t, status, http.StatusNotFound, body)
 	})
@@ -681,7 +681,7 @@ func TestPackageFlow_ProductTypeWithoutCommercialName(t *testing.T) {
 	}
 
 	leader := f.env.ClientAs("leader-yggdrasil")
-	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), "2026-05-01", "2026-05-03")
+	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), nextYear+"-05-01", nextYear+"-05-03")
 	status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+bookingID+"/apply-package", map[string]any{"package_id": pkg["id"]})
 	wantStatus(t, status, http.StatusOK, body)
 	if got := decodeMap(t, body); got["added"] != float64(2) {
@@ -767,7 +767,7 @@ func TestPackageFlow_Apply(t *testing.T) {
 
 	leader := f.env.ClientAs("leader-yggdrasil")
 	teamID := getTeamID(t, leader, "Yggdrasil")
-	bookingID := createBookingWithDates(t, leader, teamID, "2026-05-01", "2026-05-05")
+	bookingID := createBookingWithDates(t, leader, teamID, nextYear+"-05-01", nextYear+"-05-05")
 	apply := func(c *testutil.TestClient, bookingID, packageID string) (int, []byte) {
 		return doJSON(t, c, "POST", "/api/v1/bookings/"+bookingID+"/apply-package", map[string]any{"package_id": packageID})
 	}
@@ -880,7 +880,7 @@ func TestPackageFlow_ApplyBookingAccess(t *testing.T) {
 	owner := f.env.ClientAs("leader-yggdrasil")
 	other := f.env.ClientAs("leader-flaskpost")
 	ensureUser(t, other)
-	bookingID := createBookingWithDates(t, owner, getTeamID(t, owner, "Yggdrasil"), "2026-05-01", "2026-05-05")
+	bookingID := createBookingWithDates(t, owner, getTeamID(t, owner, "Yggdrasil"), nextYear+"-05-01", nextYear+"-05-05")
 	apply := func(c *testutil.TestClient) (int, []byte) {
 		return doJSON(t, c, "POST", "/api/v1/bookings/"+bookingID+"/apply-package", map[string]any{"package_id": pkgID})
 	}
@@ -930,7 +930,7 @@ func TestPackageFlow_ApplyReopensBooking(t *testing.T) {
 	teamID := getTeamID(t, leader, "Yggdrasil")
 
 	// Manager-approved booking: forced approval, then approved by a manager.
-	bookingID := createBookingWithDates(t, leader, teamID, "2026-06-01", "2026-06-05")
+	bookingID := createBookingWithDates(t, leader, teamID, nextYear+"-06-01", nextYear+"-06-05")
 	status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+bookingID+"/items", map[string]any{"commercial_name": "Spade", "quantity": 1})
 	wantStatus(t, status, http.StatusCreated, body)
 	status, body = doJSON(t, leader, "POST", "/api/v1/bookings/"+bookingID+"/submit", map[string]any{"force_approval": true})
@@ -1197,7 +1197,7 @@ func TestPackageFlow_ApplyOnOtherStatuses(t *testing.T) {
 	}
 
 	t.Run("submitted", func(t *testing.T) {
-		id := newBooking("2026-07-01", "2026-07-03")
+		id := newBooking(nextYear+"-07-01", nextYear+"-07-03")
 		submit(id)
 		if got := getBookingStatus(t, leader, id); got != "submitted" {
 			t.Fatalf("expected submitted, got %s", got)
@@ -1212,7 +1212,7 @@ func TestPackageFlow_ApplyOnOtherStatuses(t *testing.T) {
 	})
 
 	t.Run("rejected", func(t *testing.T) {
-		id := newBooking("2026-08-01", "2026-08-03")
+		id := newBooking(nextYear+"-08-01", nextYear+"-08-03")
 		submit(id)
 		status, body := doJSON(t, f.manager, "POST", "/api/v1/bookings/"+id+"/reject", map[string]any{"message": "nej"})
 		wantStatus(t, status, http.StatusOK, body)
@@ -1261,7 +1261,7 @@ func TestPackageFlow_ApplyPickedUpSkipsApprovalItems(t *testing.T) {
 	}
 
 	t.Run("picked_up: only articles needing no approval, with requires_approval reported", func(t *testing.T) {
-		id := confirmed("2026-09-01", "2026-09-03")
+		id := confirmed(nextYear+"-09-01", nextYear+"-09-03")
 		tickFirstItem(t, leader, id)
 		resp := apply(id)
 		if resp["added"] != float64(3) {
@@ -1289,7 +1289,7 @@ func TestPackageFlow_ApplyPickedUpSkipsApprovalItems(t *testing.T) {
 	})
 
 	t.Run("other statuses are unchanged: approval items are added", func(t *testing.T) {
-		id := confirmed("2026-10-01", "2026-10-03")
+		id := confirmed(nextYear+"-10-01", nextYear+"-10-03")
 		resp := apply(id)
 		if resp["added"] != float64(5) {
 			t.Errorf("expected 5 added, got %v", resp)
@@ -1310,7 +1310,7 @@ func TestPackageFlow_UnnamedArticles(t *testing.T) {
 	pkg := f.create(t, map[string]any{"name": "P", "items": []any{f.line("Spade", "Kammaren", 2)}})
 
 	leader := f.env.ClientAs("leader-yggdrasil")
-	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), "2026-05-01", "2026-05-03")
+	bookingID := createBookingWithDates(t, leader, getTeamID(t, leader, "Yggdrasil"), nextYear+"-05-01", nextYear+"-05-03")
 	itemArticleIDs := func() map[string]bool {
 		ids := map[string]bool{}
 		for _, it := range bookingDetail(t, leader, bookingID)["items"].([]any) {
@@ -1394,7 +1394,7 @@ func TestPackageFlow_ConcurrentApplies(t *testing.T) {
 			if _, err := f.env.Pool.Exec(context.Background(), `DELETE FROM booking_items; DELETE FROM bookings`); err != nil {
 				t.Fatal(err)
 			}
-			id := createBookingWithDates(t, leader, teamID, "2026-05-01", "2026-05-03")
+			id := createBookingWithDates(t, leader, teamID, nextYear+"-05-01", nextYear+"-05-03")
 			resp := runApplies(t, id, id)
 			if got := resp[0]["added"].(float64) + resp[1]["added"].(float64); got != 4 {
 				t.Fatalf("round %d: expected 4 articles added in total, got %v", round, got)
@@ -1413,9 +1413,9 @@ func TestPackageFlow_ConcurrentApplies(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Three overlapping bookings compete for 4 tents wanted 2 at a time.
-			a := createBookingWithDates(t, leader, teamID, "2026-05-01", "2026-05-03")
-			b := createBookingWithDates(t, leader, teamID, "2026-05-02", "2026-05-04")
-			c := createBookingWithDates(t, leader, teamID, "2026-05-03", "2026-05-05")
+			a := createBookingWithDates(t, leader, teamID, nextYear+"-05-01", nextYear+"-05-03")
+			b := createBookingWithDates(t, leader, teamID, nextYear+"-05-02", nextYear+"-05-04")
+			c := createBookingWithDates(t, leader, teamID, nextYear+"-05-03", nextYear+"-05-05")
 			resp := runApplies(t, a, b, c)
 			total := resp[0]["added"].(float64) + resp[1]["added"].(float64) + resp[2]["added"].(float64)
 			var n, distinct int

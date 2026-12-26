@@ -17,7 +17,7 @@ func oldBooking(t *testing.T, status string) (mergeEnv, string) {
 	createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 	createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
 	e.exec(t, `UPDATE group_settings SET draft_archive_days = 3, rejected_archive_days = 7 WHERE group_id = '766'`)
-	id := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
+	id := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
 	e.exec(t, `UPDATE bookings SET status = $1, created_at = now() - interval '30 days' WHERE id = $2`, status, id)
 	e.exec(t, `UPDATE booking_events SET created_at = now() - interval '30 days' WHERE booking_id = $1`, id)
 	return e, id

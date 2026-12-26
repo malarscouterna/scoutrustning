@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -377,7 +376,7 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 	}
 
 	// Create a booking with 2 Yxa
-	b, _ := json.Marshal(map[string]any{"start_date": "2026-06-01", "end_date": "2026-06-05", "title": "Test booking"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-06-01", "end_date": nextYear + "-06-05", "title": "Test booking"})
 	resp, _ = leader.Post("/api/v1/bookings", bytes.NewReader(b))
 	var booking map[string]any
 	json.NewDecoder(resp.Body).Decode(&booking)
@@ -389,7 +388,7 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 	resp.Body.Close()
 
 	t.Run("returns individual articles", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-01&end_date=" + nextYear + "-06-05&commercial_name=Yxa")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -412,7 +411,7 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 	})
 
 	t.Run("exclude_booking_id shows articles from that booking as available", func(t *testing.T) {
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID)
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-01&end_date=" + nextYear + "-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -438,7 +437,7 @@ func TestPickupFlow_AvailableArticlesEndpoint(t *testing.T) {
 		// against its own date range (e.g. after a title-only edit that
 		// resends unchanged dates) - the booking's own items must not be
 		// spuriously flagged as unavailable.
-		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=2026-06-01&end_date=2026-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID + "&exclude_own_items=false")
+		resp, err := leader.Get("/api/v1/articles/availability/articles?start_date=" + nextYear + "-06-01&end_date=" + nextYear + "-06-05&commercial_name=Yxa&exclude_booking_id=" + bookingID + "&exclude_own_items=false")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -515,6 +514,6 @@ func TestPickupFlow_AccessControl(t *testing.T) {
 // todayRange returns a start date (today) and end date (today + days) as ISO strings.
 // Use for tests that exercise pickup/return — the booking should span the current date.
 func todayRange(days int) (string, string) {
-	now := time.Now()
+	now := stockholmNow()
 	return now.Format("2006-01-02"), now.AddDate(0, 0, days).Format("2006-01-02")
 }

@@ -86,8 +86,8 @@ func TestApprovalFlow(t *testing.T) {
 	dateCounter := 0
 	bookAndSubmitWithOpts := func(client *testutil.TestClient, commercialName string, message string, forceApproval bool, teamName ...string) (string, string) {
 		dateCounter++
-		startDate := fmt.Sprintf("2026-%02d-01", dateCounter%12+1)
-		endDate := fmt.Sprintf("2026-%02d-05", dateCounter%12+1)
+		startDate := fmt.Sprintf("%s-%02d-01", nextYear, dateCounter%12+1)
+		endDate := fmt.Sprintf("%s-%02d-05", nextYear, dateCounter%12+1)
 		bookingData := map[string]any{"start_date": startDate, "end_date": endDate, "title": "Test booking"}
 		if len(teamName) > 0 {
 			// Look up team ID by name
@@ -352,8 +352,8 @@ func TestApprovalFlow(t *testing.T) {
 	t.Run("submit with message creates event", func(t *testing.T) {
 		// Create booking with LowGear, submit with a message
 		dateCounter++
-		startDate := fmt.Sprintf("2027-%02d-01", dateCounter%12+1)
-		endDate := fmt.Sprintf("2027-%02d-05", dateCounter%12+1)
+		startDate := fmt.Sprintf("%s-%02d-01", nextYear, dateCounter%12+1)
+		endDate := fmt.Sprintf("%s-%02d-05", nextYear, dateCounter%12+1)
 		b, _ := json.Marshal(map[string]any{"start_date": startDate, "end_date": endDate, "title": "Test booking"})
 		resp, _ := leader.Post("/api/v1/bookings", bytes.NewReader(b))
 		var booking map[string]any

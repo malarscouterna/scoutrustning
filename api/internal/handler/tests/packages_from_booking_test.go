@@ -14,7 +14,7 @@ func TestPackageFlow_FromBooking(t *testing.T) {
 	leader := f.env.ClientAs("leader-yggdrasil")
 	rover := f.env.ClientAs("project-leader")
 	teamID := getTeamID(t, leader, "Yggdrasil")
-	bookingID := createBookingWithDates(t, leader, teamID, "2030-06-01", "2030-06-05")
+	bookingID := createBookingWithDates(t, leader, teamID, nextYear+"-06-01", nextYear+"-06-05")
 	for _, add := range []map[string]any{
 		{"commercial_name": "Tält", "location_name": "Kammaren", "quantity": 2},
 		{"commercial_name": "Tält", "location_name": "Ladan", "quantity": 1},
@@ -50,7 +50,7 @@ func TestPackageFlow_FromBooking(t *testing.T) {
 	expectLines(t, got, map[string]float64{"Tält@Kammaren": 2, "Tält@Ladan": 1, "Megafon@Ladan": 1})
 
 	// Invalid requests.
-	empty := createBookingWithDates(t, leader, teamID, "2030-07-01", "2030-07-05")
+	empty := createBookingWithDates(t, leader, teamID, nextYear+"-07-01", nextYear+"-07-05")
 	for _, tc := range []struct {
 		payload map[string]any
 		status  int

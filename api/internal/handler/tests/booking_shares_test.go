@@ -109,7 +109,7 @@ func TestBookingShares_EditorCanManageBooking(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-01", "2026-05-05")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-05-01", nextYear+"-05-05")
 
 	shares := addShare(t, owner, bookingID, map[string]any{
 		"user_id": "3000006", "permission": "edit",
@@ -192,7 +192,7 @@ func TestBookingShares_ViewerIsReadOnly(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-02", "2026-05-06")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-05-02", nextYear+"-05-06")
 	addShare(t, owner, bookingID, map[string]any{"user_id": "3000007", "permission": "view"})
 
 	t.Run("viewer can read the booking", func(t *testing.T) {
@@ -248,7 +248,7 @@ func TestBookingShares_OutsiderDenied(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-03", "2026-05-07")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-05-03", nextYear+"-05-07")
 
 	t.Run("outsider cannot read or write", func(t *testing.T) {
 		resp, _ := outsider.Get("/api/v1/bookings/" + bookingID)
@@ -293,7 +293,7 @@ func TestBookingShares_TeamShare(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-04", "2026-05-08")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-05-04", nextYear+"-05-08")
 
 	valborgID := getTeamID(t, owner, "Valborgskommittén")
 	addShare(t, owner, bookingID, map[string]any{"team_id": valborgID, "permission": "view"})
@@ -328,7 +328,7 @@ func TestBookingShares_Management(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-05", "2026-05-09")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-05-05", nextYear+"-05-09")
 	addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
 	addShare(t, owner, bookingID, map[string]any{"user_id": "3000007", "permission": "view"})
 
@@ -437,7 +437,7 @@ func TestBookingShares_EditorCannotChangeOwnership(t *testing.T) {
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
 	otherTeamID := getTeamID(t, owner, "Valborgskommittén")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-11", "2026-05-15")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-05-11", nextYear+"-05-15")
 	addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
 
 	usedByTeam := func() any {
@@ -448,8 +448,8 @@ func TestBookingShares_EditorCannotChangeOwnership(t *testing.T) {
 	t.Run("editor can edit title, dates and items while resending the same team", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
 			"title":           "Edited via edit share",
-			"start_date":      "2026-05-12",
-			"end_date":        "2026-05-16",
+			"start_date":      nextYear + "-05-12",
+			"end_date":        nextYear + "-05-16",
 			"used_by_team_id": teamID,
 		})
 		resp, err := editor.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
@@ -534,7 +534,7 @@ func TestBookingCopy_Permissions(t *testing.T) {
 	createApprovalArticle(t, manager, "CopyGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	sourceID := createBookingWithDates(t, owner, teamID, "2026-09-01", "2026-09-05")
+	sourceID := createBookingWithDates(t, owner, teamID, nextYear+"-09-01", nextYear+"-09-05")
 	addShare(t, owner, sourceID, map[string]any{"user_id": "3000007", "permission": "view"})
 	// An edit share grants view too, so the copy rejection below is about
 	// ownership, not a missing relationship to the source.
@@ -584,7 +584,7 @@ func TestBookingCopy_Permissions(t *testing.T) {
 
 	t.Run("personal booking copy follows the personal-booking permission", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
-			"start_date": "2026-10-20", "end_date": "2026-10-22", "title": "Personal source",
+			"start_date": nextYear + "-10-20", "end_date": nextYear + "-10-22", "title": "Personal source",
 		})
 		resp, err := manager.Post("/api/v1/bookings", bytes.NewReader(b))
 		if err != nil {
@@ -644,7 +644,7 @@ func TestBookingShares_ApprovalUsesPrimaryTeam(t *testing.T) {
 	t.Run("trusted primary team auto-confirms when a book-level editor submits", func(t *testing.T) {
 		// Booking is for Valborgskommittén (trusted); the editor only belongs to
 		// Yggdrasil (book). Approval must follow the primary team, not the actor.
-		bookingID := createBookingWithDates(t, trustedEditor, valborgID, "2026-06-01", "2026-06-05")
+		bookingID := createBookingWithDates(t, trustedEditor, valborgID, nextYear+"-06-01", nextYear+"-06-05")
 		addShare(t, trustedEditor, bookingID, map[string]any{"user_id": "3000005", "permission": "edit"})
 		addItem(leaderBookTeam, bookingID)
 		if status := submit(leaderBookTeam, bookingID); status != "confirmed" {
@@ -653,7 +653,7 @@ func TestBookingShares_ApprovalUsesPrimaryTeam(t *testing.T) {
 	})
 
 	t.Run("book-level primary team still needs approval when a trusted editor submits", func(t *testing.T) {
-		bookingID := createBookingWithDates(t, leaderBookTeam, yggID, "2026-07-01", "2026-07-05")
+		bookingID := createBookingWithDates(t, leaderBookTeam, yggID, nextYear+"-07-01", nextYear+"-07-05")
 		addShare(t, leaderBookTeam, bookingID, map[string]any{"user_id": "3000007", "permission": "edit"})
 		addItem(trustedEditor, bookingID)
 		if status := submit(trustedEditor, bookingID); status != "submitted" {
@@ -662,7 +662,7 @@ func TestBookingShares_ApprovalUsesPrimaryTeam(t *testing.T) {
 	})
 
 	t.Run("manager booking for a trusted team auto-confirms", func(t *testing.T) {
-		bookingID := createBookingWithDates(t, manager, valborgID, "2026-08-01", "2026-08-05")
+		bookingID := createBookingWithDates(t, manager, valborgID, nextYear+"-08-01", nextYear+"-08-05")
 		addItem(manager, bookingID)
 		if status := submit(manager, bookingID); status != "confirmed" {
 			t.Errorf("expected confirmed, got %s", status)
@@ -685,7 +685,7 @@ func TestBookingShares_VisibleInList(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-05-06", "2026-05-10")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-05-06", nextYear+"-05-10")
 	addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
 	addShare(t, owner, bookingID, map[string]any{"user_id": "3000007", "permission": "view"})
 
@@ -828,8 +828,8 @@ func TestBookingOwnership_CrossGroupTeamRejected(t *testing.T) {
 
 	t.Run("create rejects a team from another group", func(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{
-			"start_date":      "2026-11-01",
-			"end_date":        "2026-11-03",
+			"start_date":      nextYear + "-11-01",
+			"end_date":        nextYear + "-11-03",
 			"title":           "Cross-group booking",
 			"used_by_team_id": foreignTeamID,
 		})
@@ -842,7 +842,7 @@ func TestBookingOwnership_CrossGroupTeamRejected(t *testing.T) {
 
 	t.Run("update rejects a team from another group and leaves ownership unchanged", func(t *testing.T) {
 		ownTeamID := getTeamID(t, manager, "Yggdrasil")
-		bookingID := createBookingWithDates(t, manager, ownTeamID, "2026-11-05", "2026-11-07")
+		bookingID := createBookingWithDates(t, manager, ownTeamID, nextYear+"-11-05", nextYear+"-11-07")
 
 		b, _ := json.Marshal(map[string]any{"used_by_team_id": foreignTeamID})
 		resp, err := manager.Put("/api/v1/bookings/"+bookingID, bytes.NewReader(b))
@@ -924,7 +924,7 @@ func TestBookingShareEvents_AddRemoveAndMerge(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-12-01", "2026-12-05")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-12-01", nextYear+"-12-05")
 
 	t.Run("adding a share logs a thread event", func(t *testing.T) {
 		addShare(t, owner, bookingID, map[string]any{"user_id": "3000006", "permission": "edit"})
@@ -1019,7 +1019,7 @@ func TestBookingShareEvents_AddRemoveAndMerge(t *testing.T) {
 	})
 
 	t.Run("adding then removing the only change deletes the event", func(t *testing.T) {
-		cleanID := createBookingWithDates(t, owner, teamID, "2026-12-15", "2026-12-17")
+		cleanID := createBookingWithDates(t, owner, teamID, nextYear+"-12-15", nextYear+"-12-17")
 
 		addShare(t, owner, cleanID, map[string]any{"user_id": "3000007", "permission": "view"})
 		if events := shareEvents(t, owner, cleanID); len(events) != 1 {
@@ -1039,7 +1039,7 @@ func TestBookingShareEvents_AddRemoveAndMerge(t *testing.T) {
 	})
 
 	t.Run("removing then re-adding a target yields one addition with the new permission", func(t *testing.T) {
-		reAddID := createBookingWithDates(t, owner, teamID, "2026-12-18", "2026-12-20")
+		reAddID := createBookingWithDates(t, owner, teamID, nextYear+"-12-18", nextYear+"-12-20")
 
 		addShare(t, owner, reAddID, map[string]any{"user_id": "3000007", "permission": "view"})
 		// A different actor removes the share, starting their own event.
@@ -1084,7 +1084,7 @@ func TestBookingShareEvents_TeamShare(t *testing.T) {
 	createApprovalArticle(t, manager, "FreeGear", "none", catID, locID)
 
 	teamID := getTeamID(t, owner, "Yggdrasil")
-	bookingID := createBookingWithDates(t, owner, teamID, "2026-12-06", "2026-12-10")
+	bookingID := createBookingWithDates(t, owner, teamID, nextYear+"-12-06", nextYear+"-12-10")
 
 	valborgID := getTeamID(t, owner, "Valborgskommittén")
 	addShare(t, owner, bookingID, map[string]any{"team_id": valborgID, "permission": "view"})

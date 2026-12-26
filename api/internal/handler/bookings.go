@@ -224,6 +224,9 @@ func (h *BookingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "end_date must be after start_date")
 		return
 	}
+	if !checkNewBookingDates(w, &startDate, &endDate, claims.IsManager()) {
+		return
+	}
 
 	params := db.CreateBookingParams{
 		GroupID:   claims.GroupID,
@@ -565,6 +568,17 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if params.EndDate.Time.Before(params.StartDate.Time) {
 		WriteError(w, http.StatusBadRequest, "end_date must be after start_date")
+		return
+	}
+	// The edit form resends both dates on every save, so only changed ones count.
+	var newStart, newEnd *time.Time
+	if !params.StartDate.Time.Equal(booking.StartDate.Time) {
+		newStart = &params.StartDate.Time
+	}
+	if !params.EndDate.Time.Equal(booking.EndDate.Time) {
+		newEnd = &params.EndDate.Time
+	}
+	if !checkNewBookingDates(w, newStart, newEnd, claims.IsManager()) {
 		return
 	}
 	if req.Title != nil {
@@ -2158,7 +2172,7 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	startDate := time.Now()
+	startDate := bookingToday(time.Now())
 	endDate := startDate.AddDate(0, 0, 7)
 	if req.StartDate != "" || req.EndDate != "" {
 		if startDate, err = time.Parse("2006-01-02", req.StartDate); err != nil {
@@ -2171,6 +2185,9 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		}
 		if endDate.Before(startDate) {
 			WriteError(w, http.StatusBadRequest, "end_date must be after start_date")
+			return
+		}
+		if !checkNewBookingDates(w, &startDate, &endDate, claims.IsManager()) {
 			return
 		}
 	}

@@ -90,7 +90,7 @@ func TestStatusLockFlow_StaleStatus(t *testing.T) {
 		e := setupMergeEnv(t)
 		createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 		createApprovalArticle(t, e.manager, "Kanot", "high", e.catID, e.locID)
-		return e, e.booking(t, "2030-06-01", "2030-06-05", "Tält")
+		return e, e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
 	}
 	wantCode := func(t *testing.T, got, want int) {
 		t.Helper()
@@ -194,7 +194,7 @@ func TestStatusLockFlow_ConcurrentSubmit(t *testing.T) {
 		e.exec(t, `DELETE FROM booking_events`)
 		e.exec(t, `DELETE FROM booking_items`)
 		e.exec(t, `DELETE FROM bookings`)
-		id := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
+		id := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
 		concurrently(
 			e.post(e.leader, "/api/v1/bookings/"+id+"/submit", nil),
 			e.post(e.leader, "/api/v1/bookings/"+id+"/items", map[string]any{"commercial_name": "Kanot", "quantity": 1}),
@@ -213,7 +213,7 @@ func TestPickupFlow_ReclaimNeedsFreeArticle(t *testing.T) {
 		e := setupMergeEnv(t)
 		createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 		createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
-		id := e.booking(t, "2030-06-01", "2030-06-05", "Tält", "Kök")
+		id := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält", "Kök")
 		e.submit(t, id)
 		var tent, stove string
 		for _, item := range getBookingItems(t, e.leader, id) {
@@ -230,7 +230,7 @@ func TestPickupFlow_ReclaimNeedsFreeArticle(t *testing.T) {
 			setItemPickup(t, e.leader, id, stove, "picked_up")
 			setReturn(t, e, id, stove, "returned_ok", http.StatusOK)
 		}
-		e.booking(t, "2030-06-02", "2030-06-03", "Kök")
+		e.booking(t, nextYear+"-06-02", nextYear+"-06-03", "Kök")
 		return e, id, stove
 	}
 	refused := func(t *testing.T, e mergeEnv, id, item, kind string, body map[string]any) {
@@ -251,7 +251,7 @@ func TestPickupFlow_ReclaimNeedsFreeArticle(t *testing.T) {
 	t.Run("returned item", func(t *testing.T) {
 		e, id, stove := taken(t, "returned")
 		refused(t, e, id, stove, "return", map[string]any{"return_status": ""})
-		refused(t, e, id, stove, "return", map[string]any{"return_status": "delayed", "expected_return_date": "2030-06-07"})
+		refused(t, e, id, stove, "return", map[string]any{"return_status": "delayed", "expected_return_date": nextYear + "-06-07"})
 		refused(t, e, id, stove, "pickup", map[string]any{"pickup_status": ""})
 		// A change that keeps the article released is still allowed.
 		setReturn(t, e, id, stove, "missing", http.StatusOK)
@@ -284,7 +284,7 @@ func TestPickupFlow_SubmitAndRemoveWhilePickedUp(t *testing.T) {
 			e := setupMergeEnv(t)
 			createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 			createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
-			id := e.booking(t, "2030-06-01", "2030-06-05", "Tält", "Kök")
+			id := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält", "Kök")
 			e.submit(t, id)
 			e.exec(t, `UPDATE bookings SET status = $1 WHERE id = $2`, status, id)
 			item := getBookingItems(t, e.leader, id)[0]["id"].(string)
@@ -314,8 +314,8 @@ func TestBookingMerge_FreshArchiveDeadline(t *testing.T) {
 			createApprovalArticle(t, e.manager, "Tält", "none", e.catID, e.locID)
 			createApprovalArticle(t, e.manager, "Kök", "none", e.catID, e.locID)
 			e.exec(t, `UPDATE group_settings SET draft_archive_days = 3, rejected_archive_days = 7 WHERE group_id = '766'`)
-			target := e.booking(t, "2030-06-01", "2030-06-05", "Tält")
-			source := e.booking(t, "2030-06-01", "2030-06-05", "Kök")
+			target := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Tält")
+			source := e.booking(t, nextYear+"-06-01", nextYear+"-06-05", "Kök")
 			e.exec(t, `UPDATE bookings SET status = $1, created_at = now() - interval '30 days' WHERE id = $2`, status, target)
 			merge(t, e.leader, target, source, http.StatusOK)
 

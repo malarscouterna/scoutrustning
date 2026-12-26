@@ -39,7 +39,7 @@ func TestReturnFlow_DelayedTriggersSwap(t *testing.T) {
 	// Both X and Y are free for these dates, so adding by commercial_name also
 	// picks X deterministically.
 	teamID := getTeamID(t, leaderB, "Flaskpostorné")
-	now := time.Now()
+	now := stockholmNow()
 	startB := now.AddDate(0, 0, 10).Format("2006-01-02")
 	endB := now.AddDate(0, 0, 15).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
@@ -169,7 +169,7 @@ func TestResolveOverdueSwaps_NightlyJob(t *testing.T) {
 	// "now"), the nightly pass will consider it actively blocked once X is
 	// found overdue.
 	teamID := getTeamID(t, leaderB, "Flaskpostorné")
-	now := time.Now()
+	now := stockholmNow()
 	startB := now.Format("2006-01-02")
 	endB := now.AddDate(0, 0, 5).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
@@ -238,7 +238,7 @@ func TestResolveOverdueSwaps_SkipsUnitsStillOut(t *testing.T) {
 				t.Fatalf("failed to backdate booking A: %v", err)
 			}
 
-			now := time.Now()
+			now := stockholmNow()
 			b, _ := json.Marshal(map[string]any{
 				"start_date": now.Format("2006-01-02"), "end_date": now.AddDate(0, 0, 5).Format("2006-01-02"),
 				"used_by_team_id": getTeamID(t, leaderB, "Flaskpostorné"), "title": "Booking B",
@@ -310,7 +310,7 @@ func TestResolveOverdueSwaps_GracePeriod(t *testing.T) {
 	}
 
 	teamID := getTeamID(t, leaderB, "Flaskpostorné")
-	now := time.Now()
+	now := stockholmNow()
 	startB := now.Format("2006-01-02")
 	endB := now.AddDate(0, 0, 5).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
@@ -379,8 +379,8 @@ func TestReturnFlow_ReportedUnusableTriggersSwap(t *testing.T) {
 	}
 
 	teamID := getTeamID(t, leaderB, "Flaskpostorné")
-	now := time.Now()
-	startB := now.AddDate(0, 0, -2).Format("2006-01-02")
+	now := stockholmNow()
+	startB := now.Format("2006-01-02")
 	endB := now.AddDate(0, 0, 3).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
 	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -451,8 +451,8 @@ func TestReturnFlow_ReportedUsableUpgradeOnly(t *testing.T) {
 	}
 
 	teamID := getTeamID(t, leaderB, "Flaskpostorné")
-	now := time.Now()
-	startB := now.AddDate(0, 0, -2).Format("2006-01-02")
+	now := stockholmNow()
+	startB := now.Format("2006-01-02")
 	endB := now.AddDate(0, 0, 3).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
 	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))
@@ -530,7 +530,7 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 	articleY := articleIDs[1]
 
 	teamA := getTeamID(t, leaderA, "Yggdrasil")
-	b, _ := json.Marshal(map[string]any{"start_date": "2027-03-01", "end_date": "2027-03-05", "used_by_team_id": teamA, "title": "Booking A"})
+	b, _ := json.Marshal(map[string]any{"start_date": nextYear + "-03-01", "end_date": nextYear + "-03-05", "used_by_team_id": teamA, "title": "Booking A"})
 	resp, _ = leaderA.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingAResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingAResp)
@@ -556,7 +556,7 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 	// move booking A's dates to. Both X and Y are free for these dates, so it
 	// also deterministically gets assigned X.
 	teamC := getTeamID(t, leaderC, "Flaskpostorné")
-	b, _ = json.Marshal(map[string]any{"start_date": "2027-03-10", "end_date": "2027-03-15", "used_by_team_id": teamC, "title": "Booking C"})
+	b, _ = json.Marshal(map[string]any{"start_date": nextYear + "-03-10", "end_date": nextYear + "-03-15", "used_by_team_id": teamC, "title": "Booking C"})
 	resp, _ = leaderC.Post("/api/v1/bookings", bytes.NewReader(b))
 	var bookingCResp map[string]any
 	json.NewDecoder(resp.Body).Decode(&bookingCResp)
@@ -571,7 +571,7 @@ func TestUpdateFlow_ConflictPathSwaps(t *testing.T) {
 
 	// Move booking A's dates to overlap booking C's window. Its exact unit
 	// (X) is now held by C, but Y is free - expect a silent swap, not a 409.
-	b, _ = json.Marshal(map[string]any{"start_date": "2027-03-12", "end_date": "2027-03-13", "title": "Booking A - rescheduled"})
+	b, _ = json.Marshal(map[string]any{"start_date": nextYear + "-03-12", "end_date": nextYear + "-03-13", "title": "Booking A - rescheduled"})
 	resp, err := leaderA.Put("/api/v1/bookings/"+bookingA, bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
@@ -639,7 +639,7 @@ func TestDelayPreview(t *testing.T) {
 	// Booking B: a later, non-overlapping date range that also gets assigned X
 	// (the only unit of this product) since A's original window doesn't overlap.
 	teamID := getTeamID(t, leaderB, "Flaskpostorné")
-	now := time.Now()
+	now := stockholmNow()
 	startB := now.AddDate(0, 0, 10).Format("2006-01-02")
 	endB := now.AddDate(0, 0, 15).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
@@ -716,8 +716,8 @@ func TestGetBooking_BlockedItems(t *testing.T) {
 	}
 
 	teamID := getTeamID(t, leaderB, "Flaskpostorné")
-	now := time.Now()
-	startB := now.AddDate(0, 0, -2).Format("2006-01-02")
+	now := stockholmNow()
+	startB := now.Format("2006-01-02")
 	endB := now.AddDate(0, 0, 3).Format("2006-01-02")
 	b, _ := json.Marshal(map[string]any{"start_date": startB, "end_date": endB, "used_by_team_id": teamID, "title": "Booking B"})
 	resp, _ := leaderB.Post("/api/v1/bookings", bytes.NewReader(b))

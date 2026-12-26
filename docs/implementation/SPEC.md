@@ -99,6 +99,8 @@ A booking is a reservation of articles for a date range (day granularity), creat
 
 This means partial returns by different leaders are natural: leader A picks up on Friday, leader B returns half on Sunday, leader C returns the rest on Monday. All see the same booking because they share the unit.
 
+**Date limits.** The server refuses a start date before today in `Europe/Stockholm`, except for equipment managers, and any date more than 3 years (`maxBookingYears`) from today in either direction, for everyone. On update only changed dates are checked, so ongoing bookings stay editable. Submitting does not re-check the dates. The web form mirrors the rules in `$lib/bookingDates.ts`.
+
 #### Booking lifecycle
 
 ```

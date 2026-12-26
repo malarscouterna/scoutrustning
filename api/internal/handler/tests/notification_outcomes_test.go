@@ -197,7 +197,7 @@ func TestNotificationOutcomes(t *testing.T) {
 			day += 10
 			var booking map[string]any
 			json.Unmarshal(post(leader, "/api/v1/bookings", map[string]any{
-				"start_date": fmt.Sprintf("2099-01-%02d", day), "end_date": fmt.Sprintf("2099-01-%02d", day+1),
+				"start_date": fmt.Sprintf(yearAfter+"-01-%02d", day), "end_date": fmt.Sprintf(yearAfter+"-01-%02d", day+1),
 				"title": "Utfall", "used_by_team_id": teamID,
 			}, http.StatusCreated), &booking)
 			path := "/api/v1/bookings/" + booking["id"].(string)
