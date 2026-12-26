@@ -305,7 +305,7 @@ func sendOutcome(ctx context.Context, q *db.Queries, d *delivery, b db.Booking, 
 	}
 	var managers []recipient
 	for _, r := range groupManagers(ctx, q, b.GroupID) {
-		if r.id != actorID && d.sentBefore(ctx, EventBookingNeedsApproval, r.id, "email") {
+		if r.id != actorID && d.sentBefore(ctx, audience{event: EventBookingNeedsApproval}, r.id, "email") {
 			managers = append(managers, r)
 		}
 	}

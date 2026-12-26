@@ -147,6 +147,8 @@ A `rejected` booking still holds its items until the leader resubmits it or the 
 
 **UPDATE (2026-12-26)**: Bulk archive handles every reserving booking holding the article: swap to an equivalent unit where possible; otherwise a draft or rejected booking loses the item (noted in its thread) and any other status blocks the archive, which then changes nothing. The same rule, under the same lock, covers every archiving path: bulk archive, `PUT /articles/{id}/status`, the article edit and quantity count reduction (which takes unbooked units first). CSV import never archives.
 
+**UPDATE (2026-12-26)**: A booking reopened to draft (edit, Reopen, adding or removing items, applying a package, merge) gets a new draft archive deadline, counted from the latest reopening or merge. It is read from the `reopened` and `merged` thread events; reopening a rejected booking records a `reopened` event that the thread does not show. The advance warning is sent once per deadline, so a new countdown warns again. A draft that was never reopened or merged into counts from its creation as before.
+
 **UPDATE (2026-12-02)**: Availability queries previously omitted `rejected` from the reserving status set, allowing the same articles to be double-booked while a rejected booking awaited resubmission. All availability paths now treat `rejected` as reserving, matching the auto-archive design. `current_booking_*` display metadata and the archive conflict check (`ListActiveBookingConflicts`, confirmed/approved/picked_up) are unchanged.
 
 Availability is always **computed** from article condition + booking data - never stored as a column. This means the same article can be "available now, reserved next week, available again in August".

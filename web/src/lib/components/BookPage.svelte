@@ -161,7 +161,13 @@
 	// Auto-archive countdown (docs/implementation/pre-release.md "Booking auto-archive setting") - shown
 	// here too, not just the read-only detail page, since this is where a user is actually
 	// working on the booking. Updated every 30s; minute-level granularity, no seconds.
-	let archiveDeadline = $derived(data.existing?.archive_deadline ?? null);
+	// Reopening starts a new countdown, so the loaded deadline is replaced then.
+	let reopenedCountdown = $state<{ bookingId: string; status: string; deadline: string | null } | null>(null);
+	let countdown = $derived(
+		reopenedCountdown && reopenedCountdown.bookingId === bookingId
+			? reopenedCountdown
+			: { status: data.existing?.booking.status, deadline: data.existing?.archive_deadline ?? null }
+	);
 	let nowTick = $state(0);
 	onMount(() => {
 		nowTick = Date.now();
@@ -190,7 +196,15 @@
 			// Items stay reserved; the booking must be resubmitted.
 			if (status !== 'draft') {
 				api.reopenBooking(existing.booking.id)
-					.then(() => { reopenedFrom = status; })
+					.then(async () => {
+						reopenedFrom = status;
+						const detail = await api.getBooking(existing.booking.id);
+						reopenedCountdown = {
+							bookingId: existing.booking.id,
+							status: detail.booking.status,
+							deadline: detail.archive_deadline
+						};
+					})
 					.catch(() => { /* mutations below reopen too; keep the edit form usable */ });
 			}
 			cart.activate(existing.booking.id);
@@ -472,12 +486,12 @@
 			</div>
 		{/if}
 
-		{#if nowTick > 0 && archiveDeadline && (data.existing?.booking.status === 'draft' || data.existing?.booking.status === 'rejected')}
-			{@const msLeft = new Date(archiveDeadline).getTime() - nowTick}
+		{#if nowTick > 0 && countdown.deadline && (countdown.status === 'draft' || countdown.status === 'rejected')}
+			{@const msLeft = new Date(countdown.deadline).getTime() - nowTick}
 			{#if msLeft > 0}
 				<div class="border rounded p-3 mb-4 text-sm {msLeft < 24 * 3600_000 ? 'bg-red-50 border-red-300 text-red-900' : 'bg-amber-50 border-amber-300 text-amber-900'}">
 					<p class="font-medium mb-1">{formatCountdown(msLeft)}</p>
-					<p>{data.existing?.booking.status === 'draft' ? m.page_booking_archive_hint_draft() : m.page_booking_archive_hint_rejected()}</p>
+					<p>{countdown.status === 'draft' ? m.page_booking_archive_hint_draft() : m.page_booking_archive_hint_rejected()}</p>
 				</div>
 			{/if}
 		{/if}

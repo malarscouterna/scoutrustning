@@ -100,17 +100,15 @@ func (h *BookingHandler) reopenForEdit(ctx context.Context, groupID string, acto
 	h.Q.UpdateBookingStatus(ctx, db.UpdateBookingStatusParams{
 		ID: bookingID, GroupID: groupID, Status: "draft",
 	})
-	// Reopening a rejected booking is intentionally unlogged: the edit itself is
-	// what shows in the history.
-	if status != "rejected" {
-		metadata, _ := json.Marshal(map[string]string{"from": status})
-		h.Q.CreateBookingEvent(ctx, db.CreateBookingEventParams{
-			GroupID: groupID, BookingID: bookingID, ActorID: actorID,
-			EventType: "reopened",
-			Message:   "Bokningen återgick till utkast för redigering",
-			Metadata:  metadata,
-		})
-	}
+	// The event restarts the draft archive deadline. For a rejected booking it is
+	// left out of the thread: the edit itself is what shows in the history.
+	metadata, _ := json.Marshal(map[string]string{"from": status})
+	h.Q.CreateBookingEvent(ctx, db.CreateBookingEventParams{
+		GroupID: groupID, BookingID: bookingID, ActorID: actorID,
+		EventType: "reopened",
+		Message:   "Bokningen återgick till utkast för redigering",
+		Metadata:  metadata,
+	})
 	return "draft"
 }
 
@@ -418,7 +416,7 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 // "Booking auto-archive setting"), for the booking-detail countdown - nil unless the
 // booking is in one of the two timed states with a nonzero group setting. Mirrors the
 // SQL in GetBookingsNearingArchive/GetBookingsPastArchiveDeadline. The draft deadline
-// runs from created_at, or from the last merge into the booking, so the countdown
+// runs from created_at, or from the latest reopening or merge, so the countdown
 // applies from the moment a draft is created, with or without items yet - this supersedes the old separate 48h empty-draft cleanup.
 func archiveDeadline(ctx context.Context, q *db.Queries, groupID string, bookingID pgtype.UUID, status string, createdAt, updatedAt pgtype.Timestamptz) *time.Time {
 	settings, err := q.GetGroupSettings(ctx, groupID)
@@ -431,9 +429,9 @@ func archiveDeadline(ctx context.Context, q *db.Queries, groupID string, booking
 			return nil
 		}
 		from := createdAt.Time
-		merged, err := q.GetLastMergeTime(ctx, db.GetLastMergeTimeParams{BookingID: bookingID, GroupID: groupID})
-		if err == nil && merged.Time.After(from) {
-			from = merged.Time
+		restarted, err := q.GetDraftRestartTime(ctx, db.GetDraftRestartTimeParams{BookingID: bookingID, GroupID: groupID})
+		if err == nil && restarted.Time.After(from) {
+			from = restarted.Time
 		}
 		t := from.AddDate(0, 0, int(settings.DraftArchiveDays))
 		return &t

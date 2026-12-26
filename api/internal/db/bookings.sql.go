@@ -864,22 +864,19 @@ func (q *Queries) GetBooking(ctx context.Context, arg GetBookingParams) (GetBook
 }
 
 const getBookingsNearingArchive = `-- name: GetBookingsNearingArchive :many
-SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.used_by_external_contact, b.status, b.start_date, b.end_date, b.title, b.created_at, b.updated_at,
-    (CASE WHEN b.status = 'draft' THEN GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
-            WHERE e.booking_id = b.id AND e.group_id = b.group_id
-                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval
-         ELSE b.updated_at + (gs.rejected_archive_days || ' days')::interval END)::timestamptz AS archive_deadline
+SELECT b.id, b.group_id, b.created_by, b.used_by_team_id, b.used_by_external, b.used_by_external_contact, b.status, b.start_date, b.end_date, b.title, b.created_at, b.updated_at, c.countdown_start,
+    (c.countdown_start + (CASE WHEN b.status = 'draft' THEN gs.draft_archive_days ELSE gs.rejected_archive_days END || ' days')::interval)::timestamptz AS archive_deadline
 FROM bookings b
 JOIN group_settings gs ON gs.group_id = b.group_id
-WHERE (
-    (b.status = 'draft' AND gs.draft_archive_days > 0
-        AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
+CROSS JOIN LATERAL (
+    SELECT (CASE WHEN b.status = 'draft' THEN GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
             WHERE e.booking_id = b.id AND e.group_id = b.group_id
-                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
-    OR
-    (b.status = 'rejected' AND gs.rejected_archive_days > 0
-        AND b.updated_at + (gs.rejected_archive_days || ' days')::interval BETWEEN now() + interval '23 hours' AND now() + interval '24 hours')
-)
+                AND (e.event_type = 'reopened' OR (e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL))))
+         ELSE b.updated_at END)::timestamptz AS countdown_start
+) c
+WHERE ((b.status = 'draft' AND gs.draft_archive_days > 0) OR (b.status = 'rejected' AND gs.rejected_archive_days > 0))
+    AND c.countdown_start + (CASE WHEN b.status = 'draft' THEN gs.draft_archive_days ELSE gs.rejected_archive_days END || ' days')::interval
+        BETWEEN now() + interval '23 hours' AND now() + interval '24 hours'
 `
 
 type GetBookingsNearingArchiveRow struct {
@@ -895,16 +892,17 @@ type GetBookingsNearingArchiveRow struct {
 	Title                 string             `json:"title"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	CountdownStart        pgtype.Timestamptz `json:"countdown_start"`
 	ArchiveDeadline       pgtype.Timestamptz `json:"archive_deadline"`
 }
 
 // Bookings whose auto-archive deadline (docs/implementation/pre-release.md "Booking auto-archive setting")
 // falls between 23 and 24 hours from now (all groups). Called hourly (not the once-daily
 // scheduler) so the one-time advance warning lands close to a true 24h-before mark rather
-// than drifting by up to a full day between checks. Draft deadline runs from created_at,
-// not first-item-add, so the countdown (and this warning) applies from the moment a draft
-// is created, with or without items - this also supersedes the old separate 48h
-// empty-draft cleanup, which no longer exists.
+// than drifting by up to a full day between checks. A draft's countdown starts at
+// creation, with or without items, and starts over when the booking is reopened or
+// another booking is merged into it. countdown_start tells warnings for this
+// deadline from those sent for an earlier one.
 func (q *Queries) GetBookingsNearingArchive(ctx context.Context) ([]GetBookingsNearingArchiveRow, error) {
 	rows, err := q.db.Query(ctx, getBookingsNearingArchive)
 	if err != nil {
@@ -927,6 +925,7 @@ func (q *Queries) GetBookingsNearingArchive(ctx context.Context) ([]GetBookingsN
 			&i.Title,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CountdownStart,
 			&i.ArchiveDeadline,
 		); err != nil {
 			return nil, err
@@ -948,17 +947,17 @@ WHERE ($1::uuid IS NULL OR b.id = $1::uuid)
     (b.status = 'draft' AND gs.draft_archive_days > 0
         AND GREATEST(b.created_at, (SELECT max(e.created_at) FROM booking_events e
             WHERE e.booking_id = b.id AND e.group_id = b.group_id
-                AND e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL)) + (gs.draft_archive_days || ' days')::interval <= now())
+                AND (e.event_type = 'reopened' OR (e.event_type = 'merged' AND e.metadata->>'from' IS NOT NULL))))
+            + (gs.draft_archive_days || ' days')::interval <= now())
     OR
     (b.status = 'rejected' AND gs.rejected_archive_days > 0
         AND b.updated_at + (gs.rejected_archive_days || ' days')::interval <= now())
-
     )
 `
 
 // Bookings whose auto-archive deadline has passed (all groups) - cancelled and released
 // by the hourly archive job. booking_id narrows it to one booking, to check again
-// under the assignment lock.
+// under the assignment lock. The deadline is the one of GetBookingsNearingArchive.
 func (q *Queries) GetBookingsPastArchiveDeadline(ctx context.Context, bookingID pgtype.UUID) ([]Booking, error) {
 	rows, err := q.db.Query(ctx, getBookingsPastArchiveDeadline, bookingID)
 	if err != nil {
@@ -992,23 +991,23 @@ func (q *Queries) GetBookingsPastArchiveDeadline(ctx context.Context, bookingID 
 	return items, nil
 }
 
-const getLastMergeTime = `-- name: GetLastMergeTime :one
+const getDraftRestartTime = `-- name: GetDraftRestartTime :one
 SELECT created_at FROM booking_events
 WHERE booking_id = $1 AND group_id = $2
-    AND event_type = 'merged' AND metadata->>'from' IS NOT NULL
+    AND (event_type = 'reopened' OR (event_type = 'merged' AND metadata->>'from' IS NOT NULL))
 ORDER BY created_at DESC
 LIMIT 1
 `
 
-type GetLastMergeTimeParams struct {
+type GetDraftRestartTimeParams struct {
 	BookingID pgtype.UUID `json:"booking_id"`
 	GroupID   string      `json:"group_id"`
 }
 
-// When another booking was last merged into this one, which restarts its draft
-// archive deadline.
-func (q *Queries) GetLastMergeTime(ctx context.Context, arg GetLastMergeTimeParams) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, getLastMergeTime, arg.BookingID, arg.GroupID)
+// When the booking's draft archive countdown last started over: it was reopened,
+// or another booking was merged into it.
+func (q *Queries) GetDraftRestartTime(ctx context.Context, arg GetDraftRestartTimeParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, getDraftRestartTime, arg.BookingID, arg.GroupID)
 	var created_at pgtype.Timestamptz
 	err := row.Scan(&created_at)
 	return created_at, err
@@ -1017,6 +1016,7 @@ func (q *Queries) GetLastMergeTime(ctx context.Context, arg GetLastMergeTimePara
 const getLatestBookingEvent = `-- name: GetLatestBookingEvent :one
 SELECT id, group_id, booking_id, actor_id, event_type, message, metadata, created_at FROM booking_events
 WHERE booking_id = $1 AND group_id = $2
+    AND NOT (event_type = 'reopened' AND metadata @> '{"from": "rejected"}')
 ORDER BY created_at DESC
 LIMIT 1
 `
@@ -1026,6 +1026,7 @@ type GetLatestBookingEventParams struct {
 	GroupID   string      `json:"group_id"`
 }
 
+// The latest entry shown in the thread (see ListBookingEvents).
 func (q *Queries) GetLatestBookingEvent(ctx context.Context, arg GetLatestBookingEventParams) (BookingEvent, error) {
 	row := q.db.QueryRow(ctx, getLatestBookingEvent, arg.BookingID, arg.GroupID)
 	var i BookingEvent
@@ -1246,6 +1247,8 @@ SELECT be.id, be.group_id, be.booking_id, be.actor_id, be.event_type, be.message
 FROM booking_events be
 JOIN users u ON be.actor_id = u.id AND u.group_id = be.group_id
 WHERE be.booking_id = $1 AND be.group_id = $2
+    -- Reopening a rejected booking is recorded for its archive deadline only.
+    AND NOT (be.event_type = 'reopened' AND be.metadata @> '{"from": "rejected"}')
 ORDER BY be.created_at ASC
 `
 

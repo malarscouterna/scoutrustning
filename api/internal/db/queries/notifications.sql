@@ -10,6 +10,7 @@ SELECT EXISTS (
       AND user_id = @user_id
       AND channel = @channel
       AND status = 'sent'
+      AND (sqlc.narg('since')::timestamptz IS NULL OR created_at >= sqlc.narg('since')::timestamptz)
 ) AS sent;
 
 -- name: GetThreadMessageID :one
