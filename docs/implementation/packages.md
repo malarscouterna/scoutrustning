@@ -41,7 +41,7 @@ The rest of this document is the full design.
 - `created_by` is nullable.
 - Lines follow product type renames and location moves, including bulk location moves and CSV import renames (see SPEC.md); tags keep the spelling typed, with no reuse of other packages' casing; on a `picked_up` booking, articles needing approval are not added (`requires_approval`).
 
-**Article page** (done in part): the page lists the visible, non-archived packages that contain the product at the article's location (`listPackages()` in `+page.server.ts`, matched on `productName()` plus `location_id`); a click opens the read-only `PackageViewDialog`. Users who meet `package_manage` get "Add to kit" (`AddToPackageSheet`): a searchable multi-select with a quantity per package; the line is the product at its location, not the single copy. Each package is re-read with `GET /packages/{id}` right before its `PUT` (which replaces every line) so nobody's change is overwritten, saved one by one, with per-package success or failure and retry for the failed ones only. Hidden for archived articles. Not done: creating a new package inline, the browse "compact indicator", per-line editing from the article page.
+**Article page** (done in part): the page lists the visible, non-archived packages that contain the product at the article's location (`listPackages()` in `+page.server.ts`, matched on `productName()` plus `location_id`); a click opens the read-only `PackageViewDialog`. Users who meet `package_manage` get "Add to kit" (`AddToPackageSheet`): a searchable multi-select with a quantity per package; the line is the product at its location, not the single copy. Each package is re-read with `GET /packages/{id}` right before its `PUT` (which replaces every line) so nobody's change is overwritten, saved one by one, with per-package success or failure and retry for the failed ones only. Hidden for archived articles. "Add to kit" can also create a new package with this line. The read-only view opened from the list lets the same users change the quantity of this line or remove it (also for archived articles), again re-reading the package right before the `PUT`. Deliberately not done: the browse "compact indicator".
 
 **Read-only view and browse filter**: `PackageDetail` (cover, name, tags, description, visibility, lines with stale warning) is shared by `PackagePicker`, the settings tab (click a card or row; Edit and Close) and the article page, wrapped in `PackageViewDialog`. The `/browse` filter is the generic `MultiSelectCombobox` (ARIA combobox + multiselectable listbox; choices apply to the URL once when the list closes, because every URL change reloads the page data).
 
@@ -68,9 +68,9 @@ lock, partial add with a reason, no approval-requiring articles on a picked-up
 booking, reopening) and computes the shortfall under the lock. Nothing is ever
 removed.
 
-**Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories and colours
-(tags are used instead),
-creating a package from the article page, a package indicator in browse rows.
+**Not planned**: package categories and colours (tags are used instead) and a
+package indicator on browse rows. The sections below that describe them are the
+original design only.
 
 ## Purpose
 

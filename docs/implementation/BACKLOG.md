@@ -267,15 +267,6 @@ These must be resolved before the `feat/notifications` branch can merge.
 
 **Caddy on-demand TLS ask endpoint** - A deployment using Caddy `on_demand_tls` could authorise certificate issuance by consulting `group_settings.base_url`. No endpoint exists yet; current deployments add custom hosts to the Caddy site block explicitly. Would remove the manual proxy step from the custom-domain checklist.
 
-## Equipment packages - deferred items
-
-First version of [packages.md](packages.md) ships the backend with name, description, visibility, archive and lines. Deferred from the design:
-
-- **Package categories** - `package_categories` table, `packages.category_id`, grouping in the settings list; deleting a category uncategorizes its packages.
-- **Colours** - `packages.color` (palette token or hex), `ColorSwatchPicker`, contrast helper.
-- **Article page, remainder** - create a new package inline from "Add to kit"; edit or remove a line from the article page.
-- **Browse, remainder** - a compact package indicator on browse rows.
-
 ## Reclaiming an article without an availability check
 
 Ticking a `not_picked_up` item as picked up, or undoing a return, reclaims the article without checking that it has not been given to another booking.
