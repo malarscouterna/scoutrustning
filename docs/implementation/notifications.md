@@ -74,6 +74,8 @@ Each event has a recipient class (who gets it) and a trigger condition.
 | `booking_items_changed` | Booking edited and submitted again; item types added/removed since the previous submission. The only message for that submit | Managers when approval is required (under the `booking_needs_approval` setting, marked as awaiting approval), otherwise team + managers |
 | `booking_reminder` | 1 day before `start_date` for `confirmed`/`picked_up` bookings | Booking creator + used-by team members |
 | `booking_overdue` | `end_date` has passed and booking is still `picked_up` | Booking creator + team members + managers |
+| `booking_archive_warning` | A draft or rejected booking is about 24 hours from automatic archiving | Booking creator + used-by team members |
+| `booking_item_blocked` | An item on a waiting booking is unavailable and no equivalent unit is free | Booking creator (and the team's shared channels) |
 | `booking_commented` | A note is added to a booking | Booking creator + used-by team members, plus managers while `submitted`; never the author |
 | `booking_any_created` | Any booking created (draft or submitted) | Opt-in only - managers who want full group visibility |
 

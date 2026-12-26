@@ -490,6 +490,8 @@ Rader som inte gäller din roll visas inte. Finns det flera roller med ansvarigb
 | Bokning avbokad | Bokare + avdelningsmedlemmar |
 | Påminnelse inför start | Bokare + avdelningsmedlemmar |
 | Bokning försenad | Bokare + avdelningsmedlemmar + utrustningsansvariga |
+| Varning innan automatisk arkivering | Bokare + avdelningsmedlemmar |
+| Föremål ej tillgängligt, inget ersättningsexemplar hittades | Bokaren (och avdelningens gemensamma kanal) |
 | Kommentar på bokning | Bokare + avdelningsmedlemmar, och utrustningsansvariga medan bokningen väntar på godkännande. Aldrig den som skrev |
 | Bokningsförfrågan väntar på godkännande | Utrustningsansvariga |
 | Bokning inskickad utan godkännande | Utrustningsansvariga |
