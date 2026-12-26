@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { createApiClient, type ArticleEvent, type EquipmentPackage } from '#lib/api/client.ts';
 	import { productName } from '#lib/articles.ts';
+	import { groupKey, inBookingCounts } from '#lib/catalog.ts';
+	import { translateError } from '#lib/errors.ts';
 	import { msg } from '#lib/msg.ts';
 	import { articleStatusColors, articleEventTypeColors } from '#lib/styles.ts';
 	import { hasRole, canBook, canManagePackages } from '#lib/user.ts';
@@ -73,16 +75,40 @@
 	let addingToCart = $state(false);
 	let canBookArticles = $derived(canBook(page.data.user));
 
+	// How many of this product the active booking already holds.
+	let inBooking = $state(0);
+	let addError = $state('');
+
+	$effect(() => {
+		const _ = cart.refreshSignal;
+		const id = cart.id;
+		const key = groupKey({ commercial_name: product, location_id: article.location_id });
+		inBooking = 0;
+		addError = '';
+		if (!id) return;
+		let cancelled = false;
+		api
+			.getBooking(id)
+			.then(({ items }) => {
+				if (!cancelled) inBooking = inBookingCounts(items).get(key) ?? 0;
+			})
+			.catch(() => { /* the count is only informative */ });
+		return () => {
+			cancelled = true;
+		};
+	});
+
 	async function addToCart() {
 		if (!cart.id) return;
 		addingToCart = true;
+		addError = '';
 		try {
-			await api.addBookingItems(cart.id, article.commercial_name, 1, article.location_name);
+			await api.addBookingItems(cart.id, product, 1, article.location_name);
 			message = m.page_article_added_to_booking();
 			cart.refresh(); // Notify FloatingCart to reload
 			setTimeout(() => message = '', 3000);
-		} catch {
-			// FloatingCart will show state
+		} catch (e) {
+			addError = translateError(e);
 		}
 		addingToCart = false;
 	}
@@ -223,6 +249,12 @@
 			>
 				{addingToCart ? '...' : m.page_article_btn_add_to_booking()}
 			</scout-button>
+			{#if inBooking > 0}
+				<p class="text-sm font-medium text-blue-700 mt-1">{m.booking_already_count({ count: String(inBooking) })}</p>
+			{/if}
+			{#if addError}
+				<p class="text-sm text-red-700 mt-1" role="alert">{addError}</p>
+			{/if}
 		</div>
 	{/if}
 

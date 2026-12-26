@@ -11,6 +11,8 @@
 		cartActive: boolean;
 		cartAvailable: number;
 		inCart: number;
+		/** Articles in the active booking. */
+		cartArticleIds: Set<string>;
 		adding: boolean;
 		removing: boolean;
 		managerMode: boolean;
@@ -42,6 +44,7 @@
 		cartActive,
 		cartAvailable,
 		inCart,
+		cartArticleIds,
 		adding,
 		removing,
 		managerMode,
@@ -123,9 +126,20 @@
 		return { className: 'bg-green-500', label: m.page_browse_approval_dot_none() };
 	});
 
+	// What the booking already holds is named, so "0 remaining" does not read as
+	// taken by someone else.
+	let bookingRemaining = $derived(
+		[
+			inCart > 0 ? m.booking_already_count({ count: String(inCart) }) : '',
+			m.availability_remaining_count({ count: String(cartAvailable) })
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+
 	let availabilityLabel = $derived(
 		cartActive
-			? m.availability_remaining_count({ count: String(cartAvailable) })
+			? bookingRemaining
 			: group.individuallyTracked
 				? m.page_browse_available_individual({
 						available: String(group.availableCount),
@@ -138,9 +152,6 @@
 	);
 	let availabilityBadgeClass = $derived(
 		group.individuallyTracked ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-800'
-	);
-	let bookingRemaining = $derived(
-		m.availability_remaining_count({ count: String(cartAvailable) })
 	);
 	let contextLine = $derived(
 		grouping === 'category'
@@ -248,7 +259,7 @@
 		{#if cartActive}
 			<div class="flex items-center justify-between gap-2 border-t bg-white px-2.5 py-1.5">
 				<span
-					class="text-xs {cartAvailable === 0
+					class="text-xs {cartAvailable === 0 && inCart === 0
 						? 'text-neutral-500'
 						: group.individuallyTracked
 							? 'text-blue-600'
@@ -312,7 +323,7 @@
 					{:else if approvalBadge?.variant === 'high'}
 						<span class="px-1.5 py-0.5 rounded text-xs" style="background:#fee2e2;color:#b91c1c">{approvalBadge.label}</span>
 					{/if}
-					<span class="px-2 py-0.5 rounded {cartActive && cartAvailable === 0
+					<span class="px-2 py-0.5 rounded {cartActive && cartAvailable === 0 && inCart === 0
 						? 'bg-neutral-200 text-neutral-500'
 						: availabilityBadgeClass}">{availabilityLabel}</span>
 					<span class="text-xs" aria-hidden="true">{expanded ? '▲' : '▼'}</span>
@@ -365,6 +376,8 @@
 				showImage={!managerMode}
 				{cartActive}
 				{cartAvailable}
+				{inCart}
+				{cartArticleIds}
 				{access}
 				{managerMode}
 				{isManager}

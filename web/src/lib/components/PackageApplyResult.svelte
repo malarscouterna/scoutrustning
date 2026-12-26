@@ -43,6 +43,9 @@
 			{#each result.items as item}
 				<li>
 					{item.commercial_name} - {item.location_name}: {m.package_result_line({ added: String(item.added), requested: String(item.requested) })}
+					{#if item.in_booking > 0}
+						<span class="block text-xs">{m.booking_already_count({ count: String(item.in_booking) })}</span>
+					{/if}
 					{#if item.reason}
 						<span class="block text-xs">{msg(`package_reason_${item.reason}`) ?? item.reason}</span>
 					{/if}

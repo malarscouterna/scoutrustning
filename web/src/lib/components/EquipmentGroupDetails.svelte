@@ -21,6 +21,9 @@
 		showMetadata?: boolean;
 		cartActive?: boolean;
 		cartAvailable?: number;
+		/** How many of the group the active booking holds, and which articles it has. */
+		inCart?: number;
+		cartArticleIds?: Set<string>;
 		access: string;
 		managerMode: boolean;
 		isManager: boolean;
@@ -41,6 +44,8 @@
 		showMetadata = false,
 		cartActive = false,
 		cartAvailable = 0,
+		inCart = 0,
+		cartArticleIds = new Set<string>(),
 		access,
 		managerMode,
 		isManager,
@@ -106,7 +111,12 @@
 	);
 	let availabilityText = $derived(
 		cartActive
-			? m.availability_remaining_count({ count: String(cartAvailable) })
+			? [
+					inCart > 0 ? m.booking_already_count({ count: String(inCart) }) : '',
+					m.availability_remaining_count({ count: String(cartAvailable) })
+				]
+					.filter(Boolean)
+					.join(' · ')
 			: group.individuallyTracked
 				? m.page_browse_available_individual({
 						available: String(group.availableCount),
@@ -197,6 +207,8 @@
 	}
 
 	function bookingLabel(article: Article): string | null {
+		// The booking's own reservation must not read as someone else's.
+		if (cartActive && cartArticleIds.has(article.id)) return m.booking_this_booking();
 		if (!article.current_booking_id) {
 			// Draft/submitted reservations are deliberately not exposed through
 			// current_booking_*, but they still make the unit unavailable. Explain

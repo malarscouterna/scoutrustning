@@ -8,6 +8,7 @@
 		type PackageItem
 	} from '#lib/api/client.ts';
 	import { productName } from '#lib/articles.ts';
+	import { groupKey, inBookingCounts } from '#lib/catalog.ts';
 	import { translateError } from '#lib/errors.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import PackageBrowser from './PackageBrowser.svelte';
@@ -36,14 +37,16 @@
 
 	// What can still be added for the booking's saved dates.
 	let available = $state<Awaited<ReturnType<typeof api.listAvailableArticles>>>([]);
+	let inBooking = $state(new Map<string, number>());
 	let pickedUp = $state(false);
 	// The caller's changes to the open package, per line id.
-	let excluded = $state<Record<string, boolean>>({});
+	let ticked = $state<Record<string, boolean>>({});
 	let quantities = $state<Record<string, number>>({});
 
 	// One entry per line of the open package. The server enforces the same rules.
 	let choices = $derived((selected?.items ?? []).map(toChoice));
 	let chosen = $derived(choices.filter((c) => c.checked));
+	let allCovered = $derived(choices.length > 0 && choices.every((c) => c.covered));
 
 	function toChoice(item: PackageItem) {
 		const inLine = available.filter(
@@ -52,13 +55,21 @@
 		// A picked-up booking takes nothing that needs approval.
 		const free = pickedUp ? inLine.filter((a) => a.approval_level === 'none').length : inLine.length;
 		const max = Math.min(free, 999);
+		const booked = inBooking.get(groupKey(item)) ?? 0;
+		const shortfall = Math.max(item.quantity - booked, 0);
+		const covered = shortfall === 0;
+		// A covered line can still be ticked, to add more than the kit holds.
+		const wanted = shortfall || 1;
 		return {
 			item,
 			free,
 			max,
-			needsApproval: free < item.quantity && free < inLine.length,
-			checked: max > 0 && !excluded[item.id],
-			quantity: Math.max(1, Math.min(quantities[item.id] ?? item.quantity, max))
+			booked,
+			covered,
+			short: free < shortfall,
+			needsApproval: !covered && free < shortfall && free < inLine.length,
+			checked: max > 0 && (ticked[item.id] ?? !covered),
+			quantity: Math.max(1, Math.min(quantities[item.id] ?? wanted, max))
 		};
 	}
 
@@ -76,6 +87,7 @@
 			const { start_date, end_date, status } = detail.booking;
 			available = await api.listAvailableArticles(start_date, end_date, { exclude_booking_id: bookingId });
 			pickedUp = status === 'picked_up';
+			inBooking = inBookingCounts(detail.items);
 			packages = list;
 		} catch (e) {
 			error = translateError(e);
@@ -101,7 +113,7 @@
 	async function selectPackage(pkg: EquipmentPackage) {
 		listScrollTop = scrollEl?.scrollTop ?? 0;
 		selectedId = pkg.id;
-		excluded = {};
+		ticked = {};
 		quantities = {};
 		error = '';
 		await tick();
@@ -208,7 +220,7 @@
 											type="checkbox"
 											checked={c.checked}
 											disabled={applying || c.max === 0}
-											onchange={(e) => (excluded[c.item.id] = !e.currentTarget.checked)}
+											onchange={(e) => (ticked[c.item.id] = e.currentTarget.checked)}
 											class="mt-0.5 h-4 w-4 shrink-0"
 										/>
 										<span class="block min-w-0 text-sm break-words" class:text-neutral-400={c.max === 0}>
@@ -217,10 +229,15 @@
 											{#if c.item.stale}
 												<span class="block text-xs text-orange-600">{m.package_picker_line_stale()}</span>
 											{:else}
-												<span class="block text-xs {c.free < c.item.quantity ? 'text-orange-600' : 'text-neutral-500'}">{m.package_picker_line_counts({ planned: String(c.item.quantity), free: String(c.free) })}</span>
+												<span class="block text-xs {c.short ? 'text-orange-600' : 'text-neutral-500'}">{m.package_picker_line_counts({ planned: String(c.item.quantity), free: String(c.free) })}</span>
 												{#if c.needsApproval}
 													<span class="block text-xs text-orange-600">{m.package_reason_requires_approval()}</span>
 												{/if}
+											{/if}
+											{#if c.covered}
+												<span class="block text-xs font-medium text-green-700">{m.package_picker_line_covered({ count: String(c.booked) })}</span>
+											{:else if c.booked > 0}
+												<span class="block text-xs font-medium text-blue-700">{m.booking_already_count({ count: String(c.booked) })}</span>
 											{/if}
 										</span>
 									</label>
@@ -238,7 +255,7 @@
 		{#if selected}
 			<div class="flex flex-wrap items-center gap-3 px-4 py-3 border-t">
 				{#if chosen.length === 0 && selected.items.length > 0}
-					<p class="basis-full text-xs text-neutral-500" role="status">{m.package_picker_none_selected()}</p>
+					<p class="basis-full text-xs text-neutral-500" role="status">{allCovered ? m.package_picker_all_covered() : m.package_picker_none_selected()}</p>
 				{/if}
 				<button
 					type="button"

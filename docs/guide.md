@@ -167,7 +167,7 @@ Ett kit är en färdig uppsättning utrustning, till exempel allt som behövs f�
 
 1. Klicka **Lägg till från kit**. Kiten visas som rutnät med omslagsbilder (eller som lista - byt med **Lista**/**Rutnät**, valet sparas). Sök på namn, beskrivning eller tagg, eller klicka på en eller flera taggar för att filtrera - då visas kit som har alla valda taggar. **Rensa filter** återställer.
 2. Klicka på ett kit för att se bild, beskrivning och exakt vad det innehåller. **← Tillbaka** tar dig till listan igen med dina sökord, taggval och scrollposition kvar.
-3. Alla rader med ledig utrustning är förvalda med kitets antal. Bocka ur det du inte vill ha och ändra antalet med **−** och **+** - fler eller färre än kitet föreslår, men aldrig fler än vad som är ledigt under bokningens datum. Varje rad visar hur många kitet har och hur många som är lediga. Rader utan lediga artiklar kan inte väljas.
+3. Alla rader med ledig utrustning är förvalda med kitets antal. Bocka ur det du inte vill ha och ändra antalet med **−** och **+** - fler eller färre än kitet föreslår, men aldrig fler än vad som är ledigt under bokningens datum. Varje rad visar hur många kitet har och hur många som är lediga. Har bokningen redan något av det visas hur många, och då föreslås bara det som saknas. En rad som redan finns i bokningen står som **Redan tillagd** och är urbockad; bocka i den om du vill lägga till fler. Rader utan lediga artiklar kan inte väljas.
 4. Klicka **Lägg till i bokningen**. Utrustningen läggs till utöver det som redan finns i bokningen.
 5. Överst på sidan visas en sammanfattning av vad som lades till. Den ligger kvar tills du stänger den.
 
