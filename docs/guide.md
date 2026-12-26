@@ -19,7 +19,7 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Bilder](#bilder)
   - [Boka utrustning](#boka-utrustning)
   - [Jämför med kit](#jämför-med-kit)
-  - [Lägg till ett kit](#lägg-till-ett-kit)
+  - [Lägg till från ett kit](#lägg-till-från-ett-kit)
   - [Dela en bokning](#dela-en-bokning)
   - [Profilkort för personer](#profilkort-för-personer)
   - [Hur tilldelning fungerar](#hur-tilldelning-fungerar)
@@ -161,11 +161,11 @@ En personlig bokning gäller dig som person i stället för en avdelning eller r
 
 På en bokningssida finns **Jämför med kit**. Välj ett kit för att se vad som saknas i bokningen, vad som har annat antal och vad som inte ingår i kitet. Får du ändra bokningen kan du lägga till det som saknas, rad för rad eller allt på en gång. Samma regler gäller som när du lägger till ett kit: bara lediga artiklar läggs till, och en inskickad eller bekräftad bokning öppnas då som utkast. Inget tas bort.
 
-### Lägg till ett kit
+### Lägg till från ett kit
 
-Ett kit är en färdig uppsättning utrustning, till exempel allt som behövs för en hajk. Knappen **Lägg till ett kit** finns på redigeringssidan för din bokning (bredvid **Lägg till utrustning**) och på bokningssidan när du hämtar ut utrustning (bredvid **+ Lägg till utrustning**).
+Ett kit är en färdig uppsättning utrustning, till exempel allt som behövs för en hajk. Knappen **Lägg till från ett kit** finns på redigeringssidan för din bokning (bredvid **Lägg till utrustning**) och på bokningssidan när du hämtar ut utrustning (bredvid **+ Lägg till utrustning**).
 
-1. Klicka **Lägg till ett kit**. Kiten visas som rutnät med omslagsbilder (eller som lista - byt med **Lista**/**Rutnät**, valet sparas). Sök på namn, beskrivning eller tagg, eller klicka på en eller flera taggar för att filtrera - då visas kit som har alla valda taggar. **Rensa filter** återställer.
+1. Klicka **Lägg till från ett kit**. Kiten visas som rutnät med omslagsbilder (eller som lista - byt med **Lista**/**Rutnät**, valet sparas). Sök på namn, beskrivning eller tagg, eller klicka på en eller flera taggar för att filtrera - då visas kit som har alla valda taggar. **Rensa filter** återställer.
 2. Klicka på ett kit för att se bild, beskrivning och exakt vad det innehåller. **← Tillbaka** tar dig till listan igen med dina sökord, taggval och scrollposition kvar.
 3. Alla rader med ledig utrustning är förvalda med kitets antal. Bocka ur det du inte vill ha och ändra antalet med **−** och **+** - fler eller färre än kitet föreslår, men aldrig fler än vad som är ledigt under bokningens datum. Varje rad visar hur många kitet har och hur många som är lediga. Rader utan lediga artiklar kan inte väljas.
 4. Klicka **Lägg till i bokningen**. Utrustningen läggs till utöver det som redan finns i bokningen.
