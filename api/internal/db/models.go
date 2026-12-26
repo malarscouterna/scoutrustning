@@ -252,6 +252,16 @@ type Package struct {
 	Tags        []string           `json:"tags"`
 }
 
+type PackageEvent struct {
+	ID        pgtype.UUID        `json:"id"`
+	GroupID   string             `json:"group_id"`
+	PackageID pgtype.UUID        `json:"package_id"`
+	UserID    string             `json:"user_id"`
+	EventType string             `json:"event_type"`
+	Detail    json.RawMessage    `json:"detail"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type PackageItem struct {
 	ID             pgtype.UUID `json:"id"`
 	GroupID        string      `json:"group_id"`

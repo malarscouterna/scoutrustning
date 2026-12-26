@@ -16,6 +16,7 @@
 	import QuantityStepper from './QuantityStepper.svelte';
 	import PackageBrowser from './PackageBrowser.svelte';
 	import PackageCover from './PackageCover.svelte';
+	import PackageHistory from './PackageHistory.svelte';
 	import PackageViewDialog from './PackageViewDialog.svelte';
 	import ImageUploadDialog from './ImageUploadDialog.svelte';
 	import SharedImageBrowser from './SharedImageBrowser.svelte';
@@ -494,7 +495,13 @@
 				{/if}
 			</div>
 
-			<div class="flex gap-3">
+			{#if savedId}
+				{#key savedId}
+					<PackageHistory packageId={savedId} />
+				{/key}
+			{/if}
+
+			<div class="flex flex-wrap gap-3">
 				<button type="submit" disabled={saving} class="bg-blue-700 text-white rounded px-4 py-2 text-sm disabled:opacity-50">{m.btn_save()}</button>
 				<button type="button" onclick={closeEditor} disabled={saving} class="border rounded px-4 py-2 text-sm text-neutral-700 disabled:opacity-50">{justCreated ? m.btn_close() : m.btn_cancel()}</button>
 			</div>
