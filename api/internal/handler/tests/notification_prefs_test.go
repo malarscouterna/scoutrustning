@@ -215,3 +215,23 @@ func TestNotificationPrefs(t *testing.T) {
 		}
 	})
 }
+
+func TestNotificationPrefs_ArchiveAndBlockedEvents(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountNotifPrefsRoutes(env)
+	manager := env.ClientAs("manager-equipment")
+	leader := env.ClientAs("leader-yggdrasil")
+
+	events := []string{"booking_archive_warning", "booking_item_blocked"}
+	for _, event := range events {
+		status, body := doJSON(t, leader, "PUT", "/api/v1/me/notification-prefs", map[string]any{event: map[string]any{"personal_email_policy": "never"}})
+		wantStatus(t, status, http.StatusNoContent, body)
+		status, body = doJSON(t, manager, "PUT", "/api/v1/group-settings/notification-defaults", map[string]any{
+			"defaults": map[string]any{event: map[string]any{"gruppkanal": false, "personal_email_policy": "if_no_broadcast"}},
+		})
+		wantStatus(t, status, http.StatusNoContent, body)
+		if got := getPrefs(t, leader)[event]["policy"]; got != "never" {
+			t.Errorf("%s: expected the user's choice never, got %v", event, got)
+		}
+	}
+}

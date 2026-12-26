@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Settings rows for the archive warning and blocked item notifications
+
+Both were sent but could not be turned off in `/settings`. They now have rows in the personal, team and group default tables. They concern the booking team and creator, so they are not manager-only.
+
 ### Rejected bookings are included in the delayed-return swap
 
 A rejected booking holds its items, but the swap for delayed or broken items skipped it, as did the delay preview. See [delayed-return-swap.md](delayed-return-swap.md).

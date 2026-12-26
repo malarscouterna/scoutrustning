@@ -328,3 +328,24 @@ func TestNotificationDispatch_BookingItemBlocked(t *testing.T) {
 		t.Errorf("expected notification_log entry keyed by blocked item ID, not the booking ID")
 	}
 }
+
+// The settings page offers a row for both events, so the choice made there must
+// be honoured when they are sent.
+func TestNotificationDispatch_BookingItemBlocked_UserOptOut(t *testing.T) {
+	d := setupDispatchEnv(t)
+	b := d.newBooking(t)
+	if err := d.q.SetUserNotificationPrefs(context.Background(), db.SetUserNotificationPrefsParams{
+		ID: d.reporterID, GroupID: b.GroupID,
+		NotificationPrefs: []byte(`{"booking_item_blocked": {"personal_email_policy": "never"}}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	n := &notifications.CapturingNotifier{}
+	notifications.SendBookingItemBlocked(context.Background(), d.q, n, &notifications.NoopNotifier{}, b,
+		pgtype.UUID{Bytes: [16]byte{5}, Valid: true}, "Sibley 1", "http://localhost")
+
+	if containsEmail(n.Messages(), "user@test.example") {
+		t.Fatalf("expected no personal email after opting out, got %v", recipientEmails(n.Messages()))
+	}
+}
