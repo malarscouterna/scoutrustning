@@ -12,7 +12,7 @@
 	import { isManager as isManagerUser, canBookPersonal } from '#lib/user.ts';
 	import { articleRemovalPriority, productName } from '#lib/articles.ts';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import BookingItemsList from '#lib/components/BookingItemsList.svelte';
 	import BookingCommentThread from '#lib/components/BookingCommentThread.svelte';
@@ -22,6 +22,7 @@
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
+	import { bookingDateLimits, bookingDateProblem } from '#lib/bookingDates.ts';
 
 	interface Props {
 		data: {
@@ -83,19 +84,22 @@
 	let creating = $state(false);
 	let createError = $state('');
 
+	// Why the create button is disabled, shown next to it.
+	let createLimits = $derived(bookingDateLimits(isManager));
+	let createDateProblem = $derived(bookingDateProblem(newStartDate, newEndDate, isManager));
+	let createMissing = $derived(missingFields(newStartDate, newEndDate, newTitle));
+	let canCreate = $derived(!createDateProblem && createMissing.length === 0);
+
+	function missingFields(start: string, end: string, bookingTitle: string): string[] {
+		const missing: string[] = [];
+		if (!start) missing.push(m.error_invalid_start_date());
+		if (!end) missing.push(m.error_invalid_end_date());
+		if (!bookingTitle.trim()) missing.push(m.error_title_is_required());
+		return missing;
+	}
+
 	async function createBooking() {
-		if (!newStartDate) {
-			createError = m.error_invalid_start_date();
-			return;
-		}
-		if (!newEndDate) {
-			createError = m.error_invalid_end_date();
-			return;
-		}
-		if (!newTitle.trim()) {
-			createError = m.error_title_is_required();
-			return;
-		}
+		if (!canCreate || creating) return;
 		creating = true;
 		createError = '';
 		try {
@@ -121,18 +125,31 @@
 	let title = $state(untrack(() => data.existing?.booking.title ?? ''));
 	let selectedUnit = $state(untrack(() => data.existing?.booking.used_by_team_id ?? ''));
 	let cartItems = $state<BookingItem[]>(untrack(() => data.existing?.items ?? []));
-	let error = $state('');
+	// Errors are shown next to the control that caused them.
+	let saveError = $state('');
+	let itemError = $state<{ key: string; message: string } | null>(null);
+	let actionError = $state('');
+	let cancelError = $state('');
 	let message = $state('');
 	let saving = $state(false);
 	let submitting = $state(false);
 	let submitted = $state(false);
 	let reopenedFrom = $state<string | null>(null);
 
-	// The dates the server holds. Applying a package checks availability against
-	// these, so the button waits until the dates on screen have been saved.
+	// What the server holds. Applying a package checks availability against the
+	// saved dates, so that button waits until the dates on screen have been saved.
 	let savedStartDate = $state(untrack(() => data.existing?.booking.start_date ?? ''));
 	let savedEndDate = $state(untrack(() => data.existing?.booking.end_date ?? ''));
+	let savedTitle = $state(untrack(() => data.existing?.booking.title ?? ''));
+	let savedUnit = $state(untrack(() => data.existing?.booking.used_by_team_id ?? ''));
 	let datesSaved = $derived(startDate === savedStartDate && endDate === savedEndDate);
+	let unsaved = $derived(
+		!!data.existing && !submitted && (!datesSaved || title !== savedTitle || selectedUnit !== savedUnit)
+	);
+	let cancelled = false;
+	let savedDates = $derived({ start: savedStartDate, end: savedEndDate });
+	let editLimits = $derived(bookingDateLimits(isManager, savedDates));
+	let dateProblem = $derived(bookingDateProblem(startDate, endDate, isManager, savedDates));
 	let showPackagePicker = $state(false);
 	// Outcome of the last "fill from package"; stays visible until dismissed.
 	let packageOutcome = $state<{ result: ApplyPackageResult; packageName: string } | null>(null);
@@ -227,7 +244,36 @@
 		}
 	}
 
+	// Leaving through the add button saves first; every other way out asks.
+	beforeNavigate((navigation) => {
+		if (!unsaved || cancelled) return;
+		// Closing or reloading the tab gets the browser's own prompt.
+		if (navigation.type === 'leave' || !confirm(m.page_book_unsaved_leave_confirm())) {
+			navigation.cancel();
+		}
+	});
+
+	// The floating cart can submit this booking too, so it saves the form first.
+	onMount(() => {
+		const id = data.existing?.booking.id;
+		if (!id) return;
+		return cart.onBeforeSubmit(id, async () => {
+			actionError = await saveIfUnsaved();
+			return actionError;
+		});
+	});
+
+	/** Saves the form and returns why that failed, or '' when nothing is left unsaved. */
+	async function saveIfUnsaved(): Promise<string> {
+		if (!unsaved) return '';
+		const problem = dateProblem || missingFields(startDate, endDate, title).join(' ');
+		if (problem) return problem;
+		return saveDetails();
+	}
+
 	async function openBrowse() {
+		actionError = await saveIfUnsaved();
+		if (actionError) return;
 		const status = data.existing?.booking.status;
 		if (bookingId && status && status !== 'draft' && !reopenedFrom) {
 			try {
@@ -240,29 +286,38 @@
 		goto('/browse');
 	}
 
-	async function saveDetails() {
+	async function saveForm() {
 		if (!bookingId) return;
-		saving = true;
-		error = '';
-		conflictingIds = new Set();
 		// Capture what is sent: the inputs stay editable while the request runs.
-		const sentStart = startDate;
-		const sentEnd = endDate;
+		const sent = { start: startDate, end: endDate, title, unit: selectedUnit };
+		await api.updateBooking(bookingId, {
+			start_date: sent.start,
+			end_date: sent.end,
+			title: sent.title,
+			used_by_team_id: sent.unit || ''
+		});
+		savedStartDate = sent.start;
+		savedEndDate = sent.end;
+		savedTitle = sent.title;
+		savedUnit = sent.unit;
+	}
+
+	async function saveDetails(): Promise<string> {
+		if (!bookingId) return '';
+		saving = true;
+		saveError = '';
+		actionError = '';
+		itemError = null;
+		conflictingIds = new Set();
+		let failure = '';
 		try {
-			await api.updateBooking(bookingId, {
-				start_date: sentStart,
-				end_date: sentEnd,
-				title,
-				used_by_team_id: selectedUnit || ''
-			});
-			savedStartDate = sentStart;
-			savedEndDate = sentEnd;
+			await saveForm();
 			// Check for conflicts after date change. exclude_own_items must be
 			// false here: we're revalidating the booking's own current items
 			// against the (possibly unchanged) date range, not offering new
 			// items to add - the default (true) would flag every held item
 			// as unavailable since it excludes them from the result set.
-			const available = await api.listAvailableArticles(sentStart, sentEnd, { exclude_booking_id: bookingId, exclude_own_items: false });
+			const available = await api.listAvailableArticles(savedStartDate, savedEndDate, { exclude_booking_id: bookingId, exclude_own_items: false });
 
 			const availableIds = new Set(available.map((a) => a.id));
 			const conflicts = new Set(cartItems.filter((item) => !availableIds.has(item.article_id)).map((item) => item.article_id));
@@ -272,28 +327,37 @@
 				showMessage(m.page_book_changes_saved());
 			}
 		} catch (e) {
-			error = translateError(e);
+			failure = translateError(e);
 			flagConflictFromError(e);
 		}
 		saving = false;
+		return failure;
+	}
+
+	async function clickSave() {
+		saveError = await saveDetails();
+	}
+
+	function setItemError(commercialName: string, locationName: string, e: unknown) {
+		itemError = { key: `${commercialName}||${locationName}`, message: translateError(e) };
 	}
 
 	async function addOneToCart(commercialName: string, locationName: string) {
 		if (!bookingId) return;
-		error = '';
+		itemError = null;
 		try {
 			await api.addBookingItems(bookingId, commercialName, 1, locationName);
 			const result = await api.getBooking(bookingId);
 			cartItems = result.items;
 			cart.refresh(); // Notify FloatingCart to reload
 		} catch (e) {
-			error = translateError(e);
+			setItemError(commercialName, locationName, e);
 		}
 	}
 
 	async function handlePackageApplied(result: ApplyPackageResult, pkg: EquipmentPackage) {
 		showPackagePicker = false;
-		error = '';
+		actionError = '';
 		try {
 			const detail = await api.getBooking(bookingId!);
 			cartItems = detail.items;
@@ -305,15 +369,16 @@
 				reopenedFrom = status;
 			}
 		} catch (e) {
-			error = translateError(e);
+			actionError = translateError(e);
 		}
 		packageOutcome = { result, packageName: pkg.name };
 	}
 
 	async function removeFromCart(itemId: string) {
 		if (!bookingId) return;
-		error = '';
-		const articleId = cartItems.find((i) => i.id === itemId)?.article_id;
+		itemError = null;
+		const item = cartItems.find((i) => i.id === itemId);
+		const articleId = item?.article_id;
 		try {
 			await api.removeBookingItem(bookingId, itemId);
 			const result = await api.getBooking(bookingId);
@@ -325,7 +390,7 @@
 				conflictingIds = next;
 			}
 		} catch (e) {
-			error = translateError(e);
+			if (item) setItemError(productName(item), item.location_name, e);
 		}
 	}
 
@@ -344,33 +409,17 @@
 
 	async function submitBooking() {
 		if (!bookingId || hasConflicts) return;
-		if (!startDate) {
-			error = m.error_invalid_start_date();
-			return;
-		}
-		if (!endDate) {
-			error = m.error_invalid_end_date();
-			return;
-		}
-		if (!title.trim()) {
-			error = m.error_title_is_required();
-			return;
-		}
+		actionError = dateProblem || missingFields(startDate, endDate, title).join(' ');
+		if (actionError) return;
 		submitting = true;
-		error = '';
 		try {
-			await api.updateBooking(bookingId, {
-				start_date: startDate,
-				end_date: endDate,
-				title,
-				used_by_team_id: selectedUnit || ''
-			});
+			await saveForm();
 			const booking = await api.submitBooking(bookingId);
 			cart.clear();
 			submitted = true;
 			message = booking.status === 'confirmed' ? m.page_book_booking_confirmed() : m.page_book_booking_submitted();
 		} catch (e) {
-			error = translateError(e);
+			actionError = translateError(e);
 			flagConflictFromError(e);
 		}
 		submitting = false;
@@ -381,31 +430,34 @@
 		if (!confirm(m.common_confirm())) return;
 		try {
 			await api.cancelBooking(bookingId);
+			cancelled = true;
 			cart.clear();
 			window.location.href = '/';
 		} catch (e) {
-			error = translateError(e);
+			cancelError = translateError(e);
 		}
 	}
 </script>
+
+{#snippet errorBox(text: string)}
+	{#if text}
+		<div class="bg-red-50 border border-red-200 rounded p-3 mt-2 text-red-800 text-sm" role="alert">{text}</div>
+	{/if}
+{/snippet}
 
 <div class="max-w-4xl mx-auto p-4">
 	{#if !data.existing}
 		<!-- Create mode -->
 		<h1 class="text-heading-sm font-bold mb-4">{m.page_book_heading()}</h1>
 
-		{#if createError}
-			<div class="bg-red-50 border border-red-200 rounded p-3 mb-4 text-red-800 text-sm">{createError}</div>
-		{/if}
-
 		<div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 mb-4">
 			<label class="flex flex-col gap-1">
 				<span class="text-sm">{m.page_book_start_date()}</span>
-				<input type="date" bind:value={newStartDate} class="border rounded px-3 py-2" />
+				<input type="date" bind:value={newStartDate} min={createLimits.min} max={createLimits.max} class="border rounded px-3 py-2" />
 			</label>
 			<label class="flex flex-col gap-1">
 				<span class="text-sm">{m.page_book_end_date()}</span>
-				<input type="date" bind:value={newEndDate} class="border rounded px-3 py-2" />
+				<input type="date" bind:value={newEndDate} min={newStartDate || createLimits.min} max={createLimits.max} class="border rounded px-3 py-2" />
 			</label>
 			<label class="flex flex-col gap-1 col-span-2">
 				<span class="text-sm">{m.page_book_title()}</span>
@@ -444,10 +496,18 @@
 			type="button"
 			variant="primary"
 			onclick={createBooking}
-			disabled={!newStartDate || !newEndDate || !newTitle.trim() || creating ? true : undefined}
+			disabled={!canCreate || creating ? true : undefined}
 		>
 			{creating ? '...' : m.page_book_btn_create()}
 		</scout-button>
+		{@render errorBox(createDateProblem || createError)}
+		{#if createMissing.length > 0}
+			<ul class="text-sm text-neutral-600 mt-2">
+				{#each createMissing as missing (missing)}
+					<li>{missing}</li>
+				{/each}
+			</ul>
+		{/if}
 
 	{:else if submitted}
 		<div class="bg-green-50 border border-green-200 rounded p-4">
@@ -464,10 +524,6 @@
 
 		{#if message}
 			<div class="bg-green-50 border border-green-200 rounded p-3 mb-4 text-green-800 text-sm">{message}</div>
-		{/if}
-
-		{#if error}
-			<div class="bg-red-50 border border-red-200 rounded p-3 mb-4 text-red-800 text-sm">{error}</div>
 		{/if}
 
 		{#if packageOutcome}
@@ -507,11 +563,11 @@
 		<div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 mb-3">
 			<label class="flex flex-col gap-1">
 				<span class="text-sm">{m.page_book_start_date()}</span>
-				<input type="date" bind:value={startDate} class="border rounded px-3 py-2" />
+				<input type="date" bind:value={startDate} min={editLimits.min} max={editLimits.max} class="border rounded px-3 py-2" />
 			</label>
 			<label class="flex flex-col gap-1">
 				<span class="text-sm">{m.page_book_end_date()}</span>
-				<input type="date" bind:value={endDate} class="border rounded px-3 py-2" />
+				<input type="date" bind:value={endDate} min={startDate || editLimits.min} max={editLimits.max} class="border rounded px-3 py-2" />
 			</label>
 			<label class="flex flex-col gap-1 col-span-2">
 				<span class="text-sm">{m.page_book_title()}</span>
@@ -547,22 +603,23 @@
 			{/if}
 		</div>
 
-		<div class="flex gap-2 mb-6">
+		<div class="mb-6">
 			<!-- svelte-ignore a11y_click_events_have_key_events --><!-- svelte-ignore a11y_no_static_element_interactions -->
 			<scout-button
 				type="button"
 				variant="outlined"
-				onclick={saveDetails}
-				disabled={saving ? true : undefined}
+				onclick={clickSave}
+				disabled={saving || dateProblem ? true : undefined}
 			>
 				{saving ? '...' : m.page_book_btn_save_changes()}
 			</scout-button>
+			{@render errorBox(dateProblem || saveError)}
 		</div>
 
 		<!-- Item list -->
 		{#if cartItems.length > 0}
 			<h2 class="font-medium mb-2">{m.page_booking_items_heading({ count: String(cartItems.length) })}</h2>
-			<BookingItemsList items={cartItems} editable conflictingIds={conflictingIds} onRemove={removeFromCart} onAddOne={addOneToCart} onRemoveOne={removeOneFromCart} />
+			<BookingItemsList items={cartItems} editable conflictingIds={conflictingIds} onRemove={removeFromCart} onAddOne={addOneToCart} onRemoveOne={removeOneFromCart} rowError={itemError} />
 		{:else}
 			<p class="text-sm text-neutral-500 mb-4">{m.page_book_items_empty()}</p>
 		{/if}
@@ -587,11 +644,12 @@
 				type="button"
 				variant="primary"
 				onclick={submitBooking}
-				disabled={cartItems.length === 0 || !startDate || !endDate || hasConflicts || submitting ? true : undefined}
+				disabled={cartItems.length === 0 || !startDate || !endDate || !!dateProblem || hasConflicts || submitting ? true : undefined}
 			>
 				{submitting ? '...' : m.page_booking_btn_submit()}
 			</scout-button>
 		</div>
+		{@render errorBox(actionError || (!startDate || !endDate ? missingFields(startDate, endDate, title).join(' ') : dateProblem))}
 		{#if !datesSaved}
 			<p class="text-xs text-neutral-500 mt-2">{m.package_unsaved_dates_hint()}</p>
 		{/if}
@@ -611,6 +669,7 @@
 				<scout-button type="button" variant="danger" size="large" onclick={cancelBooking}>
 					{m.page_book_btn_cancel()}
 				</scout-button>
+				{@render errorBox(cancelError)}
 			</div>
 		{/if}
 	{/if}

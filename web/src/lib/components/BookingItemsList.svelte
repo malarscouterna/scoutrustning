@@ -13,9 +13,11 @@
 		onRemove?: (itemId: string) => void;
 		onAddOne?: (commercialName: string, locationName: string) => void;
 		onRemoveOne?: (commercialName: string, locationName: string) => void;
+		/** A failed change, shown on the group whose key is `product||location`. */
+		rowError?: { key: string; message: string } | null;
 	}
 
-	let { items, editable = false, conflictingIds = new Set(), onRemove, onAddOne, onRemoveOne }: Props = $props();
+	let { items, editable = false, conflictingIds = new Set(), onRemove, onAddOne, onRemoveOne, rowError = null }: Props = $props();
 
 	const api = createApiClient();
 	let latestComments = $state<Map<string, string>>(new Map());
@@ -201,6 +203,9 @@
 									</div>
 								{/if}
 							</div>
+							{#if rowError?.key === group.key}
+								<p class="px-4 py-2 border-b bg-red-50 text-red-800 text-sm" role="alert">{rowError.message}</p>
+							{/if}
 							{#if expanded}
 								<div class="px-4 py-2 border-b bg-white space-y-2 text-xs text-neutral-600">
 									{#if group.imageIds.length > 0}

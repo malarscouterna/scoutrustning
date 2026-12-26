@@ -194,6 +194,11 @@
 		submitting = true;
 		error = '';
 		try {
+			error = await cart.submitBlocker();
+			if (error) {
+				submitting = false;
+				return;
+			}
 			await api.submitBooking(cart.id);
 			const id = cart.id;
 			cart.clear();
