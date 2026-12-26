@@ -322,7 +322,7 @@ WHERE id = @id AND group_id = @group_id AND booking_id = @booking_id
 RETURNING *;
 
 -- name: FindWaitingBookingItemsForArticle :many
--- Non-terminal bookings (docs/implementation/delayed-return-swap.md decision 2) already holding
+-- Reserving bookings not yet picked up (docs/implementation/delayed-return-swap.md decision 2) holding
 -- the exact given article, whose own start_date has arrived by check_date - i.e.
 -- bookings actively blocked by this article right now. Also doubles as the
 -- "next expected user" preview query, called with check_date = the date typed
@@ -334,7 +334,7 @@ JOIN bookings b ON bi.booking_id = b.id
 LEFT JOIN users u ON b.created_by = u.id AND u.group_id = b.group_id
 WHERE bi.article_id = @article_id
     AND b.group_id = @group_id
-    AND b.status IN ('draft', 'submitted', 'approved', 'confirmed')
+    AND b.status IN ('draft', 'submitted', 'rejected', 'approved', 'confirmed')
     AND b.start_date <= @check_date
     AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
 ORDER BY b.start_date ASC;

@@ -26,7 +26,7 @@ All three reduce to the same underlying operation (find an equivalent available 
 
 1. **Persist `expected_return_date`.** New nullable column `booking_items.expected_return_date date`, set when `return_status = 'delayed'`. Left `NULL` for items the nightly job auto-detects as overdue without ever being explicitly marked (no one estimated a date for those). Migration `00020_delayed_return_swap.sql` (also adds `swap` to `booking_events_type_check`) - **written**.
 
-2. **"Waiting booking" = any non-terminal booking holding the exact `article_id`.** `draft`, `submitted`, `approved`, `confirmed` all count. Since availability checks already prevent two active bookings from holding the same physical unit for overlapping ranges, there is normally at most one such booking per delayed article.
+2. **"Waiting booking" = any non-terminal booking holding the exact `article_id`.** `draft`, `submitted`, `approved`, `confirmed` all count. **UPDATE 2026-12-26**: `rejected` counts too. It is a reserving status, but was missing from the query, so a rejected booking was neither swapped nor told. Since availability checks already prevent two active bookings from holding the same physical unit for overlapping ranges, there is normally at most one such booking per delayed article.
 
 3. **Shared swap-resolution helper, used by every trigger below - including `Update`'s general conflict path, not just Copy.** The user shouldn't care which physical unit they're assigned, only that they have one. One operation (`FindEquivalentAvailableArticle` + swap), several callers, all part of this same commit:
    - Delayed/overdue items (mark-as-delayed + nightly job) - the original case.

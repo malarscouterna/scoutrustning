@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Rejected bookings are included in the delayed-return swap
+
+A rejected booking holds its items, but the swap for delayed or broken items skipped it, as did the delay preview. See [delayed-return-swap.md](delayed-return-swap.md).
+
 ### Archiving covers every reserving booking
 
 Bulk archive only looked at confirmed, approved and picked up bookings, so drafts, submitted and rejected bookings kept archived articles. It now swaps, removes (draft, rejected) or blocks (all others) as described in [delayed-return-swap.md](delayed-return-swap.md). A blocked archive changes nothing, swaps are logged in the booking thread, and an article held by several bookings is swapped in all of them, not just the first.
