@@ -257,3 +257,34 @@ func TestBookingEvents_Copy(t *testing.T) {
 		t.Errorf("unexpected metadata: %v", from["metadata"])
 	}
 }
+
+// The UI never hides an entry that carries text a person typed, so the API has
+// to tell those apart from the texts it writes itself.
+func TestBookingEvents_TypedMessages(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	mountReturnRoutes(env)
+	manager := env.ClientAs("manager-equipment")
+	leader := env.ClientAs("leader-yggdrasil")
+	locID, catID := seedIDs(t, manager)
+	createApprovalArticle(t, manager, "Kniv", "high", catID, locID)
+	teamID := getTeamID(t, leader, "Yggdrasil")
+
+	id := createBookingWithDates(t, leader, teamID, "2030-07-01", "2030-07-05")
+	bookingPath := "/api/v1/bookings/" + id
+	postBooking(t, leader, bookingPath+"/items", map[string]any{"commercial_name": "Kniv", "quantity": 1}, http.StatusCreated)
+	postBooking(t, leader, bookingPath+"/submit", map[string]any{}, http.StatusOK)
+	postBooking(t, manager, bookingPath+"/reject", map[string]any{}, http.StatusOK)
+	postBooking(t, leader, bookingPath+"/submit", map[string]any{"message": "Till hajken"}, http.StatusOK)
+	postBooking(t, manager, bookingPath+"/approve", map[string]any{"message": "Hämta på torsdag"}, http.StatusOK)
+	postBooking(t, leader, bookingPath+"/events", map[string]any{"message": "Tack"}, http.StatusCreated)
+
+	var typed []string
+	for _, e := range bookingEvents(t, leader, id) {
+		if e["typed_message"].(bool) {
+			typed = append(typed, e["event_type"].(string))
+		}
+	}
+	if got, want := strings.Join(typed, ","), "submitted,approved,note"; got != want {
+		t.Errorf("typed messages: got %q, want %q", got, want)
+	}
+}

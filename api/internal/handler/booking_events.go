@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -12,6 +13,26 @@ import (
 
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
 )
+
+// Texts the server itself writes on a submitted event.
+const teamChangeNeedsApprovalMessage = "Bokning behöver godkännande efter byte av avdelning"
+
+var itemCountOnlyMessage = regexp.MustCompile(`^\d+ föremål$`)
+
+// hasTypedMessage reports whether the event carries text a person wrote. A
+// submission stores the typed message in front of the item count.
+func hasTypedMessage(eventType, message string) bool {
+	if message == "" {
+		return false
+	}
+	switch eventType {
+	case "note", "approved", "rejected":
+		return true
+	case "submitted":
+		return message != teamChangeNeedsApprovalMessage && !itemCountOnlyMessage.MatchString(message)
+	}
+	return false
+}
 
 // logBookingEvent records an action in the booking thread. Failures are logged
 // only: recording the history must never fail the action itself.

@@ -632,7 +632,8 @@ Get the event history for a booking. Returns all booking events ordered chronolo
     "actor_id": "3000005",
     "actor_name": "Hanna Yggdrasil",
     "event_type": "submitted",
-    "message": "Vi behöver detta för hajk",
+    "message": "Vi behöver detta för hajk - 3 föremål",
+    "typed_message": true,
     "metadata": {},
     "created_at": "2026-06-01T10:00:00Z"
   }
@@ -640,6 +641,8 @@ Get the event history for a booking. Returns all booking events ordered chronolo
 ```
 
 Event types: `submitted`, `approved`, `rejected`, `cancelled`, `note`, `items_changed`, `dates_changed`, `details_changed`, `auto_archived`, `swap`, `reopened`, `pickup_started`, `pickup_finished`, `return_marked`, `return_finished`, `copied`, `shares_changed`.
+
+`typed_message` is `true` when `message` holds text a person typed: notes, approvals and rejections with a message, and submissions with one (stored in front of the item count). The UI never hides those entries.
 
 Every action that changes a booking logs an event. Ticking single items as picked up or returned OK does not, and neither does reopening a rejected booking by editing it. A new booking starts with a pre-submission `items_changed` entry, which later item changes merge into. `message` is a stored Swedish summary; clients localise the event type. `metadata.system` is `true` on automatic swaps for delayed or broken items: show the system, not `actor_id` (which holds the waiting booking's creator), as the actor. `copied` is logged on both bookings, with `metadata.to` on the source and `metadata.from` on the copy.
 
