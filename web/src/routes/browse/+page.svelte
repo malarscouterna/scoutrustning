@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { createApiClient, type AvailabilityGroup } from '#lib/api/client.ts';
+	import { createApiClient, type AvailabilityGroup, type ArchiveConflict } from '#lib/api/client.ts';
+	import ArchiveConflicts from '#lib/components/ArchiveConflicts.svelte';
 	import type { TeamMembership } from '#lib/user.ts';
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
@@ -242,9 +243,7 @@
 	let bulkComment = $state('');
 	let bulkLoading = $state(false);
 	let bulkMessage = $state('');
-	let bulkConflicts = $state<
-		Array<{ article_id: string; article_name: string; booking_id: string; booking_dates: string; booking_team: string }>
-	>([]);
+	let bulkConflicts = $state<ArchiveConflict[]>([]);
 
 	let selectedCount = $derived(selectedArticles.size);
 
@@ -843,11 +842,7 @@
 		<div class="bg-amber-50 border border-amber-200 rounded p-3 mb-4 text-amber-800 text-sm">
 			{bulkMessage}
 			{#if bulkConflicts.length > 0}
-				<ul class="mt-1 list-disc list-inside">
-					{#each bulkConflicts as conflict (conflict.article_id + '|' + conflict.booking_id)}
-						<li>{conflict.article_name} — {conflict.booking_team} ({conflict.booking_dates})</li>
-					{/each}
-				</ul>
+				<ArchiveConflicts conflicts={bulkConflicts} />
 			{/if}
 		</div>
 	{/if}

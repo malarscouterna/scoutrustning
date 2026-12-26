@@ -309,7 +309,7 @@ Klicka på en artikel för att se historiken och ändra status:
 - **OK (löst)**: problemet är åtgärdat, artikeln är tillbaka i drift.
 - **Under reparation**: artikeln är inskickad eller under lagning. Den blir inte bokbar förrän du sätter ett förväntat tillgänglighetsdatum.
 - **Saknas**: artikeln är borttappad.
-- **Arkiverad**: artikeln är uttjänt och tas ur inventariet.
+- **Arkiverad**: artikeln är uttjänt och tas ur inventariet. Arkiverar du en bokad artikel (i **Hanteringsläge**, på artikelns redigeringssida eller genom att minska antalet) byter systemet till ett likvärdigt exemplar om det finns ett ledigt. Annars tas föremålet bort ur utkast och nekade bokningar (det syns i kommentarstråden), medan en inskickad, bekräftad eller uthämtad bokning stoppar arkiveringen - då ändras ingenting.
 
 Varje statusändring loggas med datum, vem som gjorde det, och en valfri kommentar. Det ger en komplett historik per artikel.
 

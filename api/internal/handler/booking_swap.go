@@ -67,7 +67,7 @@ func ResolveBlockedItemsForArticle(ctx context.Context, pool *pgxpool.Pool, q *d
 
 	replacementID, err := txQ.FindReplacementArticle(ctx, db.FindReplacementArticleParams{
 		GroupID:        groupID,
-		CommercialName: article.CommercialName,
+		ScopeKey:       linkScopeKey(article.CommercialName, article.CommonName),
 		LocationID:     article.LocationID,
 		Statuses:       statuses,
 		ExcludeIds:     []pgtype.UUID{articleID},

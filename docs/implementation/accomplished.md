@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Archiving covers every reserving booking
+
+Bulk archive only looked at confirmed, approved and picked up bookings, so drafts, submitted and rejected bookings kept archived articles. It now swaps, removes (draft, rejected) or blocks (all others) as described in [delayed-return-swap.md](delayed-return-swap.md). A blocked archive changes nothing, swaps are logged in the booking thread, and an article held by several bookings is swapped in all of them, not just the first.
+
 ### Article assignment is serialised
 
 Adding items, date changes, pickup swaps, the automatic swaps and copying could give one article to two bookings when requests overlapped, and copying did not check availability at all. All of them now share the per-group advisory lock that package apply introduced (`booking_assignment.go`). A date change is atomic, and `POST /bookings/{id}/copy` takes the new dates, substitutes equivalent units and reports what it had to leave out, which the copy dialog shows.
@@ -634,3 +638,9 @@ Full internationalisation system covering both frontend and backend. See [i18n.m
 **Language preference UI (Phase 5)**: `PUT /api/v0/me/language` endpoint. Profile page: personal language select (with note that user-generated content is unaffected) and group default language select in manager tab.
 
 **Dev tooling**: Air watches `.json` files so embedded message changes trigger a Go rebuild. Paraglide Vite plugin watches message files via the inlang project for HMR.
+
+## 2026-12-26
+
+### Archive rule on all status changes
+
+The status endpoint, the article edit and quantity count reduction now archive by the same rule as bulk archive, under the assignment lock. The UI lists the blocking bookings.

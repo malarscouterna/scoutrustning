@@ -182,10 +182,11 @@ UPDATE articles SET location_id = @location_id, updated_at = now()
 WHERE id = ANY(@ids::uuid[]) AND group_id = @group_id;
 
 -- name: ListActiveBookingConflicts :many
--- Returns articles from the given list that are in active bookings (confirmed/approved/picked_up)
--- with booking details for conflict resolution.
+-- Returns articles from the given list that are held by a reserving booking
+-- (draft, submitted, rejected, confirmed, approved, picked_up), one row per
+-- article and booking, with booking details for conflict resolution.
 SELECT DISTINCT a.id AS article_id, a.common_name AS article_name,
-    b.id AS booking_id,
+    bi.id AS booking_item_id, b.id AS booking_id, b.status AS booking_status,
     b.start_date AS booking_start_date, b.end_date AS booking_end_date,
     COALESCE(t.name, b.used_by_external, '') AS booking_team
 FROM articles a
@@ -193,12 +194,13 @@ JOIN booking_items bi ON bi.article_id = a.id
 JOIN bookings b ON bi.booking_id = b.id
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 WHERE a.id = ANY(@ids::uuid[]) AND a.group_id = @group_id
-    AND b.status IN ('confirmed', 'approved', 'picked_up')
+    AND b.status IN ('draft', 'submitted', 'rejected', 'confirmed', 'approved', 'picked_up')
     AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
     AND bi.pickup_status IS DISTINCT FROM 'not_picked_up';
 
 -- name: FindReplacementArticle :one
--- Finds a replacement article with the same commercial_name + location, status
+-- Finds a replacement article of the same product type (commercial_name, or
+-- common_name when empty, as in availability grouping) and location, status
 -- in the given allowed list (e.g. ['ok', 'reported_usable'] normally, or just
 -- ['ok'] for the delayed-return-swap opportunistic-upgrade case), not in the
 -- given exclude list, and not held by any overlapping reserving booking
@@ -219,7 +221,7 @@ WHERE a.id = ANY(@ids::uuid[]) AND a.group_id = @group_id
 SELECT a.id
 FROM articles a
 WHERE a.group_id = @group_id
-    AND a.commercial_name = @commercial_name
+    AND COALESCE(NULLIF(a.commercial_name, ''), a.common_name) = @scope_key::text
     AND a.location_id = @location_id
     AND a.status = ANY(@statuses::text[])
     AND a.id != ALL(@exclude_ids::uuid[])
@@ -280,25 +282,24 @@ WHERE a.group_id = @group_id
 ORDER BY a.created_at;
 
 -- name: ListNewestInGroup :many
--- Returns articles in a group ordered newest first, for archiving excess.
--- Excludes articles held by reserving bookings (draft, submitted, rejected,
--- confirmed, approved, picked_up) so reducing a count never archives an item
--- that a pending booking still needs.
+-- Returns the articles in a group in the order to archive excess units: those
+-- no reserving booking holds, then those held only by draft or rejected
+-- bookings (which can lose an item), then the rest. Newest first within each.
 SELECT a.id
 FROM articles a
 WHERE a.group_id = @group_id
     AND a.commercial_name = @commercial_name
     AND a.location_id = @location_id
     AND a.status != 'archived'
-    AND a.id NOT IN (
-        SELECT bi.article_id FROM booking_items bi
-        JOIN bookings b ON bi.booking_id = b.id
-        WHERE b.group_id = @group_id
-            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
-            AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
-            AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
-    )
-ORDER BY a.created_at DESC;
+ORDER BY COALESCE((
+    SELECT MAX(CASE WHEN b.status IN ('draft', 'rejected') THEN 1 ELSE 2 END)
+    FROM booking_items bi
+    JOIN bookings b ON bi.booking_id = b.id
+    WHERE bi.article_id = a.id AND b.group_id = @group_id
+        AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
+        AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
+        AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
+), 0), a.created_at DESC;
 
 -- name: UpdateArticleGroupFields :execrows
 -- Updates shared fields for all articles in a quantity tracked group.

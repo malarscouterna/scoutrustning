@@ -100,6 +100,10 @@ New endpoint: `GET /bookings/{id}/items/{itemId}/delay-preview?expected_return_d
 
 `FindReplacementArticle` used to judge other bookings by `end_date` alone, so a unit that was overdue but still picked up counted as free. With two units of a product overdue, each run of the job swapped the waiting booking from one missing unit to the other and logged a `swap` event, indefinitely (hourly in production, every minute in dev). A picked-up unit that has not been returned now counts as held until today or its expected return date, whichever is later. This applies to every caller of the query. When every unit is out, the booking keeps its item and the "no swap available" notification is sent as intended.
 
+### UPDATE 2026-12-26: archiving, and what counts as equivalent
+
+Archiving an article (bulk update) reuses `FindReplacementArticle` for every reserving booking that holds it, and logs a `swap` event per booking. Without a replacement a draft or rejected booking loses the item and anything else blocks the whole archive. "Equivalent" now means the same product type as in availability grouping (`commercial_name`, or `common_name` when empty) plus location; before, any two articles without a commercial name counted as equivalent.
+
 ## Known simplifications / accepted limitations
 
 - Swap resolution only ever considers the *exact same* `commercial_name` + `location_id` - no cross-location substitution, matching how every other availability query in the codebase already groups articles.

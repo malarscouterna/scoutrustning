@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { createApiClient } from '#lib/api/client.ts';
+	import { ApiError, createApiClient, type ArchiveConflict } from '#lib/api/client.ts';
+	import ArchiveConflicts from '#lib/components/ArchiveConflicts.svelte';
 	import { msg } from '#lib/msg.ts';
 	import { articleStatusColors } from '#lib/styles.ts';
 	import ArticleForm from '#lib/components/ArticleForm.svelte';
@@ -18,6 +19,7 @@
 	let isGroupEdit = $derived(page.url.searchParams.get('group') === 'true');
 	let error = $state('');
 	let saving = $state(false);
+	let conflicts = $state<ArchiveConflict[]>([]);
 	let showItems = $state(false);
 	let imageIds = $state<string[]>([]);
 	let converting = $state(false);
@@ -33,6 +35,7 @@
 	async function handleSubmit(articles: Record<string, unknown>[]) {
 		saving = true;
 		error = '';
+		conflicts = [];
 		try {
 			const articleData = { ...articles[0] };
 			const newCount = articleData._newCount as number | undefined;
@@ -51,6 +54,7 @@
 			goto('/browse');
 		} catch (e) {
 			error = translateError(e);
+			if (e instanceof ApiError) conflicts = e.body.conflicts ?? [];
 			saving = false;
 		}
 	}
@@ -144,6 +148,12 @@
 		error={error}
 		saving={saving}
 	/>
+
+	{#if conflicts.length > 0}
+		<div class="bg-amber-50 border border-amber-200 rounded p-3 mt-4 text-amber-800 text-sm" role="alert">
+			<ArchiveConflicts {conflicts} />
+		</div>
+	{/if}
 
 	{#if data.article.status === 'archived' && !isGroupEdit}
 		<div class="mt-8 pt-4 border-t">

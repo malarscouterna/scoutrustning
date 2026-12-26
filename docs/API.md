@@ -90,6 +90,8 @@ Update an article. Same body as create.
 
 **Response** `200` | `400` | `403` | `404`
 
+Setting `status` to `archived` follows the rule under `PUT /articles/bulk`: `409` `article_has_active_bookings` when a booking blocks it, and then no field is changed.
+
 ### 🔒 `DELETE /api/v1/articles/{id}`
 
 **Response** `204` | `403` | `404`
@@ -316,7 +318,7 @@ Results are grouped by commercial_name + location. Same product in different loc
 **Response** `200`
 
 ### `PUT /api/v1/articles/{id}/status`
-Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses (`reported_usable`, `reported_unusable`, `reported_missing`) are set automatically via the issues system (`POST /api/v1/issues`), not via this endpoint. Use `archived` for confirmed-gone articles.
+Update article status. Manager-only. Valid statuses: `ok`, `incoming`, `under_repair`, `archived`. The `reported_*` statuses (`reported_usable`, `reported_unusable`, `reported_missing`) are set automatically via the issues system (`POST /api/v1/issues`), not via this endpoint. Use `archived` for confirmed-gone articles. Archiving follows the rule under `PUT /articles/bulk` and can respond `409` `article_has_active_bookings`.
 
 `expected_available_date` is only valid for `incoming` and `under_repair` statuses. When set, the article becomes bookable for date ranges starting on or after this date.
 
@@ -374,7 +376,11 @@ Get the aggregated event history for all articles in a quantity tracked group (m
 ### 🔒 `PUT /api/v1/articles/bulk`
 Bulk update articles. Supports status change, location move, and archive with conflict detection.
 
-For archive: checks active booking conflicts, auto-swaps where a replacement is available, returns unresolved conflicts.
+For archive: every booking that reserves one of the articles (`draft`, `submitted`, `rejected`, `confirmed`, `approved`, `picked_up`) is moved to an equivalent free unit (same product type and location) where there is one, with a `swap` event in the booking thread. Without one, a `draft` or `rejected` booking loses the item (noted in the thread), while any other booking blocks the archive: the response has `updated: 0` and lists the `conflicts`, and nothing is changed - no article, booking or other field in the request. The same rule applies to every other archiving path: `PUT /articles/{id}/status`, `PUT /articles/{id}` and a count reduction with `POST /articles/group-count`. Those respond `409` when blocked, with nothing changed:
+```json
+{"error": "article_has_active_bookings", "conflicts": [{"article_id": "uuid", "article_name": "Tält 1", "booking_id": "uuid", "booking_dates": "2026-06-01 — 2026-06-05", "booking_team": "Yggdrasil"}]}
+```
+CSV import never archives.
 
 **Body**
 ```json
@@ -403,7 +409,7 @@ At least one of `status` or `location_id` required.
 ```
 
 ### 🔒 `POST /api/v1/articles/group-count`
-Adjust the count of a quantity tracked article group. Creates or archives article records to match the new count. Logs a single `count_changed` event on the representative (oldest) article. Never archives the representative.
+Adjust the count of a quantity tracked article group. Creates or archives article records to match the new count. Logs a single `count_changed` event on the representative (oldest) article. Never archives the representative (`409` `cannot_reduce_count`). A reduction archives units no booking holds first, then units held only by draft or rejected bookings; booked units follow the archive rule under `PUT /articles/bulk` and can respond `409` `article_has_active_bookings`.
 
 **Body**
 ```json

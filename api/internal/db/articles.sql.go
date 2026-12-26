@@ -386,7 +386,7 @@ const findReplacementArticle = `-- name: FindReplacementArticle :one
 SELECT a.id
 FROM articles a
 WHERE a.group_id = $1
-    AND a.commercial_name = $2
+    AND COALESCE(NULLIF(a.commercial_name, ''), a.common_name) = $2::text
     AND a.location_id = $3
     AND a.status = ANY($4::text[])
     AND a.id != ALL($5::uuid[])
@@ -409,16 +409,17 @@ LIMIT 1
 `
 
 type FindReplacementArticleParams struct {
-	GroupID        string        `json:"group_id"`
-	CommercialName string        `json:"commercial_name"`
-	LocationID     pgtype.UUID   `json:"location_id"`
-	Statuses       []string      `json:"statuses"`
-	ExcludeIds     []pgtype.UUID `json:"exclude_ids"`
-	EndDate        pgtype.Date   `json:"end_date"`
-	StartDate      pgtype.Date   `json:"start_date"`
+	GroupID    string        `json:"group_id"`
+	ScopeKey   string        `json:"scope_key"`
+	LocationID pgtype.UUID   `json:"location_id"`
+	Statuses   []string      `json:"statuses"`
+	ExcludeIds []pgtype.UUID `json:"exclude_ids"`
+	EndDate    pgtype.Date   `json:"end_date"`
+	StartDate  pgtype.Date   `json:"start_date"`
 }
 
-// Finds a replacement article with the same commercial_name + location, status
+// Finds a replacement article of the same product type (commercial_name, or
+// common_name when empty, as in availability grouping) and location, status
 // in the given allowed list (e.g. ['ok', 'reported_usable'] normally, or just
 // ['ok'] for the delayed-return-swap opportunistic-upgrade case), not in the
 // given exclude list, and not held by any overlapping reserving booking
@@ -439,7 +440,7 @@ type FindReplacementArticleParams struct {
 func (q *Queries) FindReplacementArticle(ctx context.Context, arg FindReplacementArticleParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, findReplacementArticle,
 		arg.GroupID,
-		arg.CommercialName,
+		arg.ScopeKey,
 		arg.LocationID,
 		arg.Statuses,
 		arg.ExcludeIds,
@@ -621,7 +622,7 @@ func (q *Queries) GetArticleGroupInfo(ctx context.Context, arg GetArticleGroupIn
 
 const listActiveBookingConflicts = `-- name: ListActiveBookingConflicts :many
 SELECT DISTINCT a.id AS article_id, a.common_name AS article_name,
-    b.id AS booking_id,
+    bi.id AS booking_item_id, b.id AS booking_id, b.status AS booking_status,
     b.start_date AS booking_start_date, b.end_date AS booking_end_date,
     COALESCE(t.name, b.used_by_external, '') AS booking_team
 FROM articles a
@@ -629,7 +630,7 @@ JOIN booking_items bi ON bi.article_id = a.id
 JOIN bookings b ON bi.booking_id = b.id
 LEFT JOIN teams t ON b.used_by_team_id = t.id
 WHERE a.id = ANY($1::uuid[]) AND a.group_id = $2
-    AND b.status IN ('confirmed', 'approved', 'picked_up')
+    AND b.status IN ('draft', 'submitted', 'rejected', 'confirmed', 'approved', 'picked_up')
     AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
     AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
 `
@@ -642,14 +643,17 @@ type ListActiveBookingConflictsParams struct {
 type ListActiveBookingConflictsRow struct {
 	ArticleID        pgtype.UUID `json:"article_id"`
 	ArticleName      string      `json:"article_name"`
+	BookingItemID    pgtype.UUID `json:"booking_item_id"`
 	BookingID        pgtype.UUID `json:"booking_id"`
+	BookingStatus    string      `json:"booking_status"`
 	BookingStartDate pgtype.Date `json:"booking_start_date"`
 	BookingEndDate   pgtype.Date `json:"booking_end_date"`
 	BookingTeam      string      `json:"booking_team"`
 }
 
-// Returns articles from the given list that are in active bookings (confirmed/approved/picked_up)
-// with booking details for conflict resolution.
+// Returns articles from the given list that are held by a reserving booking
+// (draft, submitted, rejected, confirmed, approved, picked_up), one row per
+// article and booking, with booking details for conflict resolution.
 func (q *Queries) ListActiveBookingConflicts(ctx context.Context, arg ListActiveBookingConflictsParams) ([]ListActiveBookingConflictsRow, error) {
 	rows, err := q.db.Query(ctx, listActiveBookingConflicts, arg.Ids, arg.GroupID)
 	if err != nil {
@@ -662,7 +666,9 @@ func (q *Queries) ListActiveBookingConflicts(ctx context.Context, arg ListActive
 		if err := rows.Scan(
 			&i.ArticleID,
 			&i.ArticleName,
+			&i.BookingItemID,
 			&i.BookingID,
+			&i.BookingStatus,
 			&i.BookingStartDate,
 			&i.BookingEndDate,
 			&i.BookingTeam,
@@ -1196,15 +1202,15 @@ WHERE a.group_id = $1
     AND a.commercial_name = $2
     AND a.location_id = $3
     AND a.status != 'archived'
-    AND a.id NOT IN (
-        SELECT bi.article_id FROM booking_items bi
-        JOIN bookings b ON bi.booking_id = b.id
-        WHERE b.group_id = $1
-            AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
-            AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
-            AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
-    )
-ORDER BY a.created_at DESC
+ORDER BY COALESCE((
+    SELECT MAX(CASE WHEN b.status IN ('draft', 'rejected') THEN 1 ELSE 2 END)
+    FROM booking_items bi
+    JOIN bookings b ON bi.booking_id = b.id
+    WHERE bi.article_id = a.id AND b.group_id = $1
+        AND b.status IN ('confirmed', 'approved', 'picked_up', 'submitted', 'rejected', 'draft')
+        AND (bi.return_status IS NULL OR bi.return_status IN ('pending', 'delayed'))
+        AND bi.pickup_status IS DISTINCT FROM 'not_picked_up'
+), 0), a.created_at DESC
 `
 
 type ListNewestInGroupParams struct {
@@ -1213,10 +1219,9 @@ type ListNewestInGroupParams struct {
 	LocationID     pgtype.UUID `json:"location_id"`
 }
 
-// Returns articles in a group ordered newest first, for archiving excess.
-// Excludes articles held by reserving bookings (draft, submitted, rejected,
-// confirmed, approved, picked_up) so reducing a count never archives an item
-// that a pending booking still needs.
+// Returns the articles in a group in the order to archive excess units: those
+// no reserving booking holds, then those held only by draft or rejected
+// bookings (which can lose an item), then the rest. Newest first within each.
 func (q *Queries) ListNewestInGroup(ctx context.Context, arg ListNewestInGroupParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listNewestInGroup, arg.GroupID, arg.CommercialName, arg.LocationID)
 	if err != nil {
