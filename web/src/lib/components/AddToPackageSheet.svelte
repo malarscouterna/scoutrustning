@@ -2,11 +2,13 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { createApiClient, type EquipmentPackage, type PackageVisibility } from '#lib/api/client.ts';
 	import { translateError } from '#lib/errors.ts';
+	import { updatePackageLines } from '#lib/packageLines.ts';
 	import { mergeTags } from '#lib/packageTags.ts';
 	import type { User } from '#lib/user.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import PackageMetaFields from './PackageMetaFields.svelte';
 	import QuantityStepper from './QuantityStepper.svelte';
+	import TagChip from './TagChip.svelte';
 
 	interface Props {
 		user: User;
@@ -98,8 +100,11 @@
 		}
 	}
 
+	const isLine = (i: { commercial_name: string; location_id: string }) =>
+		i.commercial_name === commercialName && i.location_id === locationId;
+
 	function lineOf(pkg: EquipmentPackage) {
-		return pkg.items.find((i) => i.commercial_name === commercialName && i.location_id === locationId);
+		return pkg.items.find(isLine);
 	}
 
 	function upsert(pkg: EquipmentPackage) {
@@ -142,29 +147,18 @@
 		for (const id of ids) {
 			rows = { ...rows, [id]: { status: 'saving' } };
 			try {
-				// Read the package right before writing: the PUT replaces all lines, so
-				// a stale copy would overwrite someone else's change.
-				const fresh = await api.getPackage(id);
-				if (fresh.archived) throw ARCHIVED;
-				if (lineOf(fresh)) {
-					upsert(fresh);
+				const line = { commercial_name: commercialName, location_id: locationId, quantity: selected[id] ?? 1 };
+				const { pkg, saved: added } = await updatePackageLines(api, id, (lines) =>
+					lines.some(isLine) ? null : [...lines, line]
+				);
+				if (!added) {
+					if (pkg.archived) throw ARCHIVED;
+					upsert(pkg);
 					unselect(id);
 					rows = { ...rows, [id]: { status: 'already' } };
 					continue;
 				}
-				const updated = await api.updatePackage(id, {
-					name: fresh.name,
-					description: fresh.description,
-					items: [
-						...fresh.items.map((i) => ({
-							commercial_name: i.commercial_name,
-							location_id: i.location_id,
-							quantity: i.quantity
-						})),
-						{ commercial_name: commercialName, location_id: locationId, quantity: selected[id] ?? 1 }
-					]
-				});
-				upsert(updated);
+				upsert(pkg);
 				unselect(id);
 				rows = { ...rows, [id]: { status: 'saved' } };
 				saved++;
@@ -312,7 +306,7 @@
 	{#if pkg.tags.length > 0}
 		<span class="mt-1 flex flex-wrap gap-1">
 			{#each pkg.tags as tag}
-				<span class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{tag}</span>
+				<TagChip {tag} />
 			{/each}
 		</span>
 	{/if}

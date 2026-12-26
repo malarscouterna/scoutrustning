@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createApiClient, type EquipmentPackage } from '#lib/api/client.ts';
 	import { translateError } from '#lib/errors.ts';
+	import { updatePackageLines } from '#lib/packageLines.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import QuantityStepper from './QuantityStepper.svelte';
 
@@ -33,28 +34,13 @@
 		saving = true;
 		error = '';
 		try {
-			// Read the package right before writing: the PUT replaces all lines, so
-			// a stale copy would overwrite someone else's change.
-			const fresh = await api.getPackage(packageId);
-			if (fresh.archived) {
-				error = m.error_package_archived();
-			} else if (!fresh.items.some(isLine)) {
-				error = m.package_line_gone();
-			} else {
-				const items = fresh.items
-					.filter((i) => newQuantity !== null || !isLine(i))
-					.map((i) => ({
-						commercial_name: i.commercial_name,
-						location_id: i.location_id,
-						quantity: isLine(i) && newQuantity !== null ? newQuantity : i.quantity
-					}));
-				const updated = await api.updatePackage(packageId, {
-					name: fresh.name,
-					description: fresh.description,
-					items
-				});
-				onSaved(updated, newQuantity === null);
-			}
+			const { pkg, saved } = await updatePackageLines(api, packageId, (lines) => {
+				if (!lines.some(isLine)) return null;
+				if (newQuantity === null) return lines.filter((i) => !isLine(i));
+				return lines.map((i) => (isLine(i) ? { ...i, quantity: newQuantity } : i));
+			});
+			if (saved) onSaved(pkg, newQuantity === null);
+			else error = pkg.archived ? m.error_package_archived() : m.package_line_gone();
 		} catch (e) {
 			error = translateError(e);
 		} finally {

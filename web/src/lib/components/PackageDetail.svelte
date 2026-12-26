@@ -4,6 +4,7 @@
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import PackageCover from './PackageCover.svelte';
+	import TagChip from './TagChip.svelte';
 
 	interface Props {
 		pkg: EquipmentPackage;
@@ -31,7 +32,7 @@
 	{#if pkg.tags.length > 0}
 		<div class="mt-1 flex flex-wrap gap-1">
 			{#each pkg.tags as tag}
-				<span class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{tag}</span>
+				<TagChip {tag} />
 			{/each}
 		</div>
 	{/if}

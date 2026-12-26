@@ -3,6 +3,8 @@
 	import type { EquipmentPackage } from '#lib/api/client.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import PackageCover from './PackageCover.svelte';
+	import { collectTags } from '#lib/packageTags.ts';
+	import TagChip from './TagChip.svelte';
 
 	interface Props {
 		packages: EquipmentPackage[];
@@ -37,17 +39,7 @@
 	}
 
 	// One chip per tag, spelled as first seen (the server keeps one spelling per group).
-	let tagOptions = $derived.by(() => {
-		const seen = new Map<string, string>();
-		for (const pkg of packages) {
-			for (const tag of pkg.tags) {
-				if (!seen.has(tag.toLowerCase())) seen.set(tag.toLowerCase(), tag);
-			}
-		}
-		return [...seen.entries()]
-			.map(([key, label]) => ({ key, label }))
-			.sort((a, b) => a.label.localeCompare(b.label, 'sv'));
-	});
+	let tagOptions = $derived(collectTags(packages).map((label) => ({ key: label.toLowerCase(), label })));
 
 	// Ignore selected tags that no longer exist, for example after a package was edited.
 	let effectiveTags = $derived(activeTags.filter((t) => tagOptions.some((o) => o.key === t)));
@@ -182,7 +174,7 @@
 		{#if pkg.tags.length > 0}
 			<span class="mt-1 flex flex-wrap gap-1">
 				{#each card ? pkg.tags.slice(0, MAX_CARD_TAGS) : pkg.tags as tag}
-					<span class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{tag}</span>
+					<TagChip {tag} />
 				{/each}
 				{#if card && pkg.tags.length > MAX_CARD_TAGS}
 					<span class="px-1 py-0.5 text-[11px] text-neutral-500">+{pkg.tags.length - MAX_CARD_TAGS}</span>
