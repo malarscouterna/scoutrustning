@@ -104,6 +104,9 @@ type packageRequest struct {
 	Archived    *bool                 `json:"archived"`
 	Tags        *[]string             `json:"tags"`
 	Items       *[]packageItemRequest `json:"items"`
+	// FromBookingID, on create only, fills the lines from a booking instead
+	// of Items.
+	FromBookingID string `json:"from_booking_id"`
 }
 
 // visibleLevels returns the package visibility levels a caller with the given
@@ -389,10 +392,26 @@ func (h *PackageHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	var lines packageLines
 	if req.Items != nil {
+		if req.FromBookingID != "" {
+			WriteError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
 		var errKey string
 		if lines, errKey = parsePackageLines(*req.Items); errKey != "" {
 			WriteError(w, http.StatusBadRequest, errKey)
 			return
+		}
+	}
+	// Lines taken from a booking come from its articles, so they need no
+	// check against the catalogue: a product archived since is flagged stale.
+	existing := map[packageLineKey]bool{}
+	if req.FromBookingID != "" {
+		var ok bool
+		if lines, ok = h.linesFromBooking(w, r, claims, req.FromBookingID); !ok {
+			return
+		}
+		for i := range lines.names {
+			existing[lines.key(i)] = true
 		}
 	}
 	tags := []string{}
@@ -412,7 +431,7 @@ func (h *PackageHandler) Create(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context()) //nolint:errcheck
 	q := h.Q.WithTx(tx)
 
-	if !h.validateNewLines(w, r, q, claims.GroupID, lines, nil) {
+	if !h.validateNewLines(w, r, q, claims.GroupID, lines, existing) {
 		return
 	}
 	pkg, err := q.CreatePackage(r.Context(), db.CreatePackageParams{
@@ -449,6 +468,59 @@ func (h *PackageHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusCreated, out[0])
+}
+
+// linesFromBooking turns a booking the caller may view into package lines: one
+// per (product type, location), counting its items. Items not picked up are
+// left out. It writes the error response and returns false on failure.
+func (h *PackageHandler) linesFromBooking(w http.ResponseWriter, r *http.Request, claims auth.Claims, rawID string) (packageLines, bool) {
+	var lines packageLines
+	bookingID, err := parseUUID(rawID)
+	if err != nil || !bookingID.Valid {
+		WriteError(w, http.StatusBadRequest, "invalid id")
+		return lines, false
+	}
+	booking, err := h.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
+	if err != nil {
+		WriteError(w, http.StatusNotFound, "booking not found")
+		return lines, false
+	}
+	bookings := &BookingHandler{Q: h.Q, Perms: h.Perms}
+	if !bookings.canViewBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return lines, false
+	}
+	items, err := h.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{BookingID: bookingID, GroupID: claims.GroupID})
+	if err != nil {
+		slog.Error("failed to list booking items", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to create package")
+		return lines, false
+	}
+	index := map[packageLineKey]int{}
+	for _, item := range items {
+		if item.PickupStatus.String == "not_picked_up" {
+			continue
+		}
+		key := packageLineKey{name: linkScopeKey(item.CommercialName, item.CommonName), location: item.LocationID}
+		i, ok := index[key]
+		if !ok {
+			i = len(lines.names)
+			index[key] = i
+			lines.names = append(lines.names, key.name)
+			lines.locationID = append(lines.locationID, key.location)
+			lines.quantities = append(lines.quantities, 0)
+		}
+		lines.quantities[i] = min(lines.quantities[i]+1, maxPackageItemQuantity)
+	}
+	switch {
+	case len(lines.names) == 0:
+		WriteError(w, http.StatusBadRequest, "booking_has_no_items")
+		return lines, false
+	case len(lines.names) > maxPackageItems:
+		WriteError(w, http.StatusBadRequest, "too_many_items")
+		return lines, false
+	}
+	return lines, true
 }
 
 // saveLines makes the package's lines exactly the given set.

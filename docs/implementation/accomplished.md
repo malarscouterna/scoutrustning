@@ -666,3 +666,7 @@ The status endpoint, the article edit and quantity count reduction now archive b
 ### Kit change history
 
 Who changed a kit and when, stored in `package_events` (migration 00036) and shown collapsibly in the kit edit form. See [packages.md](packages.md).
+
+### Save a booking as a kit
+
+"Spara som kit" on the booking page creates a kit from the booking's equipment. See [packages.md](packages.md).

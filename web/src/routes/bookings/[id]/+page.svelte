@@ -6,13 +6,14 @@
 	import ReturnChecklist from '#lib/components/ReturnChecklist.svelte';
 	import AddItemSheet from '#lib/components/AddItemSheet.svelte';
 	import PackagePicker from '#lib/components/PackagePicker.svelte';
+	import SaveAsPackageDialog from '#lib/components/SaveAsPackageDialog.svelte';
 	import PackageApplyResult from '#lib/components/PackageApplyResult.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import UserBadge from '#lib/components/UserBadge.svelte';
 	import BookingCommentThread from '#lib/components/BookingCommentThread.svelte';
 	import CopyBookingModal from '#lib/components/CopyBookingModal.svelte';
 	import BookingSharingDialog from '#lib/components/BookingSharingDialog.svelte';
-	import { isManager as checkManager } from '#lib/user.ts';
+	import { isManager as checkManager, canManagePackages } from '#lib/user.ts';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
@@ -165,6 +166,13 @@
 	let returnMode = $state(false);
 	let showAddItemSheet = $state(false);
 	let showPackagePicker = $state(false);
+	let showSaveAsPackage = $state(false);
+	// Items not picked up are not saved, so at least one other item is needed.
+	let canSaveAsPackage = $derived(
+		data.caller_access !== '' &&
+			canManagePackages(data.user) &&
+			items.some((i) => i.pickup_status !== 'not_picked_up')
+	);
 	// Outcome of the last "fill from package"; stays visible until dismissed.
 	let packageOutcome = $state<{ result: ApplyPackageResult; packageName: string; reopened: boolean } | null>(null);
 
@@ -551,6 +559,13 @@
 						class="text-sm text-blue-700 underline"
 					>{m.copy_booking_btn()}</button>
 				{/if}
+				{#if canSaveAsPackage}
+					<button
+						type="button"
+						onclick={() => (showSaveAsPackage = true)}
+						class="text-sm text-blue-700 underline"
+					>{m.package_save_from_booking()}</button>
+				{/if}
 			</div>
 		</div>
 
@@ -628,6 +643,21 @@
 		endDate={booking.end_date}
 		onAdded={async () => { await reload(); showAddItemSheet = false; }}
 		onClose={() => showAddItemSheet = false}
+	/>
+{/if}
+
+{#if showSaveAsPackage && data.user}
+	<SaveAsPackageDialog
+		user={data.user}
+		bookingId={booking.id}
+		initialName={booking.title ?? ''}
+		onSaved={(pkg) => {
+			showSaveAsPackage = false;
+			message = m.package_saved_from_booking({ name: pkg.name });
+			setTimeout(() => (message = ''), 4000);
+			window.scrollTo({ top: 0, behavior: 'smooth' });
+		}}
+		onClose={() => (showSaveAsPackage = false)}
 	/>
 {/if}
 

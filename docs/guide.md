@@ -342,6 +342,7 @@ Tryck **Kompakt vy** för att visa en kompakt lista anpassad för papper. Där s
 
 Under **Profil → Kit** skapar och underhåller du kiten som ledare kan fylla en bokning från. Klicka på ett kit i listan för att se det skrivskyddat (bild, taggar, beskrivning, synlighet och innehåll, även för arkiverade kit). Därifrån når du **Redigera**; knapparna på kortet (redigera, arkivera, återställ, ta bort) fungerar som vanligt.
 
+- **Spara som kit** - på en bokningssida kan du spara bokningens utrustning som ett nytt kit (knappen **Spara som kit**). Du behöver få hantera kit och kunna se bokningen. Utrustningen summeras per utrustningstyp och plats; sådant som inte hämtades ut tas inte med. Du anger namn, beskrivning, taggar och synlighet.
 - **Nytt kit** - ange namn, beskrivning och vem kitet ska vara synligt för (den nivån och högre). Du kan inte göra ett kit synligt för en högre nivå än din egen.
 - **Innehåll** - lägg till utrustning med **+ Lägg till utrustning**. En rad är en produkttyp på en plats, med ett föreslaget antal. Antalet får vara högre än antalet artiklar som finns, men då visas en varning eftersom en bokning inte kan få hela antalet.
 - **Rader som saknar artiklar** - om alla artiklar för en rad har arkiverats grånas raden och varnas för. Den hoppas över när kitet används. Ta bort raden eller byt ut den.

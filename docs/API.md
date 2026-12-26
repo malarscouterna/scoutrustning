@@ -1039,6 +1039,8 @@ One save can log several events. Description, tag and cover changes are not logg
 ### 🔒 `POST /api/v1/packages`
 Create a package with its lines.
 
+Instead of `items`, `from_booking_id` takes the lines from a booking the caller may view (the same access as `GET /bookings/{id}`): one line per product type and location, with the number of the booking's items in it (capped at 999). Items marked `not_picked_up` are left out. A product whose articles have all been archived since becomes a stale line. Errors: `400 invalid id`, `403 forbidden` (booking not viewable), `404 booking not found`, `400 booking_has_no_items`, `400 too_many_items`, and `400 invalid request body` when `items` is sent too.
+
 **Body**
 ```json
 {

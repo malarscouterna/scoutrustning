@@ -1227,5 +1227,9 @@
   "package_event_item_quantity_changed": "Changed the quantity of {name} ({location}) from {from} to {to}",
   "package_event_visibility_changed": "Changed visibility from {from} to {to}",
   "package_event_archived": "Archived the kit",
-  "package_event_unarchived": "Restored the kit"
+  "package_event_unarchived": "Restored the kit",
+  "package_save_from_booking": "Save as kit",
+  "package_save_from_booking_note": "The kit gets the equipment in the booking, with a quantity per product and location.",
+  "package_saved_from_booking": "The kit \"{name}\" is saved.",
+  "error_booking_has_no_items": "The booking has no equipment to save."
 }
