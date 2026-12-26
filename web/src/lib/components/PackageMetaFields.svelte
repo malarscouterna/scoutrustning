@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { EquipmentPackage, PackageVisibility } from '#lib/api/client.ts';
 	import { msg } from '#lib/msg.ts';
-	import { MAX_PACKAGE_TAGS, mergeTags } from '#lib/packageTags.ts';
+	import { MAX_PACKAGE_TAGS, collectTags, mergeTags } from '#lib/packageTags.ts';
 	import { accessAtLeast, type User } from '#lib/user.ts';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -35,13 +35,7 @@
 	// Tags already used in the group, offered as suggestions (the server reuses their spelling).
 	let tagSuggestions = $derived.by(() => {
 		const taken = new Set(tags.map((t) => t.toLowerCase()));
-		const seen = new Map<string, string>();
-		for (const pkg of packages) {
-			for (const tag of pkg.tags) {
-				if (!taken.has(tag.toLowerCase()) && !seen.has(tag.toLowerCase())) seen.set(tag.toLowerCase(), tag);
-			}
-		}
-		return [...seen.values()].sort((a, b) => a.localeCompare(b, 'sv'));
+		return collectTags(packages).filter((t) => !taken.has(t.toLowerCase()));
 	});
 
 	function onTagKeydown(e: KeyboardEvent) {

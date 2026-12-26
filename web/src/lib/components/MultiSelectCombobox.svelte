@@ -9,6 +9,7 @@
 
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import TagChip from './TagChip.svelte';
 
 	interface Props {
 		options: ComboboxOption[];
@@ -256,7 +257,7 @@
 							{#if opt.tags && opt.tags.length > 0}
 								<span class="mt-0.5 flex flex-wrap gap-1">
 									{#each opt.tags as tag}
-										<span class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{tag}</span>
+										<TagChip {tag} />
 									{/each}
 								</span>
 							{/if}
