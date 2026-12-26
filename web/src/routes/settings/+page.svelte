@@ -731,12 +731,21 @@
 		return (notifPrefs?.[key]?.policy ?? 'always') !== 'never';
 	}
 
-	// Three-column radio value for team/role events: only the user's own choice. The
-	// default in effect depends on the team of each booking, so none is highlighted.
-	function teamEventRadio(key: string): 'always' | 'if_no_broadcast' | 'never' | null {
+	// Three-column radio for team/role events. The middle button ("Föredra gemensam")
+	// is the default: no own choice, follow what the team or role has set (usually a
+	// shared notice, personal email only without a shared channel). "Alltid" and
+	// "Aldrig" change only the personal email; shared notices are not affected.
+	// A stored if_no_broadcast is shown as the middle button too.
+	function teamEventRadio(key: string): 'always' | 'follow' | 'never' {
 		const pref = notifPrefs?.[key];
-		return pref?.source === 'user' ? pref.policy : null;
+		if (pref?.source !== 'user' || pref.policy === 'if_no_broadcast') return 'follow';
+		return pref.policy;
 	}
+
+	// The team/role rows are collapsed until asked for: most keep the default.
+	let teamNotifsOpen = $state(false);
+	let visibleTeamEvents = $derived(teamEvents.filter((r) => !managerOnlyKeys.has(r.key) || mgr));
+	let teamOverrides = $derived(visibleTeamEvents.filter((r) => teamEventRadio(r.key) !== 'follow').length);
 
 	async function saveNotifEmail() {
 		notifEmailSaving = true;
@@ -760,9 +769,12 @@
 		} catch { /* ignore */ }
 	}
 
-	async function setTeamEventRadio(key: string, value: 'always' | 'if_no_broadcast' | 'never') {
+	async function setTeamEventRadio(key: string, value: 'always' | 'follow' | 'never') {
 		try {
-			await api.updateNotificationPrefs({ [key]: { personal_email_policy: value } });
+			// null removes the override, so the team, group or system default applies.
+			await api.updateNotificationPrefs({
+				[key]: value === 'follow' ? null : { personal_email_policy: value }
+			});
 			const result = await api.getNotificationPrefs();
 			notifPrefs = result.prefs;
 		} catch { /* ignore */ }
@@ -1401,46 +1413,58 @@
 					</table>
 
 					<!-- Team/role events: three-column radio -->
-					<div class="flex items-center justify-between mb-2">
+					<div class="flex items-center justify-between gap-3 mb-1">
 						<h3 class="text-sm font-semibold text-neutral-600">{m.page_profile_notifs_team_heading()}</h3>
-						{#if user && user.teams?.length > 0}
-							<button
-								onclick={() => switchToTeamsTab()}
-								class="text-xs text-blue-700 underline"
-							>{m.page_profile_notifs_manage_teams_link()}</button>
-						{/if}
+						<button
+							type="button"
+							onclick={() => (teamNotifsOpen = !teamNotifsOpen)}
+							aria-expanded={teamNotifsOpen}
+							aria-controls="team-notifs-panel"
+							class="shrink-0 text-xs text-blue-700 border border-blue-200 bg-blue-50 rounded px-3 py-1.5"
+						>{m.page_profile_notifs_customize()} <span aria-hidden="true">{teamNotifsOpen ? '▴' : '▾'}</span></button>
 					</div>
-					<p class="text-xs text-neutral-500 mb-3">{m.page_profile_notifs_team_help()}</p>
-					<div class="space-y-0">
-						{#each teamEvents as row}
-							{#if !managerOnlyKeys.has(row.key) || mgr}
-					<div class="border-t border-neutral-100 py-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-0">
-									<span class="text-sm flex-1 pr-3">{row.label()}
-										{#if teamEventRadio(row.key) === null}
-											<span class="block text-xs text-neutral-400">{m.page_profile_notifs_following_default()}</span>
-										{/if}
-									</span>
+					<p class="text-xs text-neutral-500">
+						{#if teamOverrides === 0}
+							{m.page_profile_notifs_team_summary_default()}
+						{:else if teamOverrides === 1}
+							{m.page_profile_notifs_team_summary_own_one({ count: String(teamOverrides) })}
+						{:else}
+							{m.page_profile_notifs_team_summary_own_many({ count: String(teamOverrides) })}
+						{/if}
+					</p>
+					<div id="team-notifs-panel" class="mt-3" hidden={!teamNotifsOpen}>
+						<p class="text-xs text-neutral-500 mb-3">{m.page_profile_notifs_team_help()}</p>
+						<div>
+							{#each visibleTeamEvents as row}
+								<div class="border-t border-neutral-100 py-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-0">
+									<span class="text-sm flex-1 pr-3">{row.label()}</span>
 									<div class="flex gap-1">
 										{#each [
 											['always', m.page_profile_notifs_always_short()],
-											['if_no_broadcast', m.page_profile_notifs_follow_short()],
-								['never', m.page_profile_notifs_no_email_short()],
+											['follow', m.page_profile_notifs_follow_short()],
+											['never', m.page_profile_notifs_no_email_short()],
 										] as [val, label]}
 											<button
-												onclick={() => setTeamEventRadio(row.key, val as 'always' | 'if_no_broadcast' | 'never')}
-									class="px-2 py-0.5 text-xs rounded border whitespace-nowrap {teamEventRadio(row.key) === val ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-neutral-600 border-neutral-300 hover:border-blue-400'}"
+												type="button"
+												aria-pressed={teamEventRadio(row.key) === val}
+												onclick={() => setTeamEventRadio(row.key, val as 'always' | 'follow' | 'never')}
+												class="px-2 py-0.5 text-xs rounded border whitespace-nowrap {teamEventRadio(row.key) === val ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-neutral-600 border-neutral-300 hover:border-blue-400'}"
 											>{label}</button>
 										{/each}
 									</div>
 								</div>
+							{/each}
+						</div>
+						<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+							{#if teamOverrides > 0}
+								<button type="button" onclick={restoreNotifDefaults} disabled={notifRestoring} class="text-sm text-neutral-500 underline disabled:opacity-50">
+									{m.page_profile_notifs_restore()}
+								</button>
 							{/if}
-						{/each}
-					</div>
-
-					<div class="mt-3">
-				<button onclick={restoreNotifDefaults} disabled={notifRestoring} class="text-sm text-neutral-500 underline disabled:opacity-50">
-					{m.page_profile_notifs_restore()}
-				</button>
+							{#if user && user.teams?.length > 0}
+								<button type="button" onclick={() => switchToTeamsTab()} class="text-xs text-blue-700 underline">{m.page_profile_notifs_manage_teams_link()}</button>
+							{/if}
+						</div>
 					</div>
 				</section>
 			{/if}

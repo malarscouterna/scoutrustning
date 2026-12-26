@@ -514,11 +514,13 @@ Händelser som direkt berör dig - t.ex. att din bokning nekades - styr du med e
 
 ### Avdelnings- och rollnotiser
 
-Händelser kopplade till din avdelning eller roll (t.ex. bokningsbekräftelser) visas i en tre-valsrad: **Alltid** · **Föredra gemensam** · **Aldrig**. Har du inte valt något är ingen knapp markerad och raden visar **Följer standardinställningen** - då avgör avdelningens eller kårens inställning, annars gäller Föredra gemensam.
+Händelser kopplade till din avdelning eller roll (t.ex. bokningsbekräftelser) är hopfällda på profilsidan, med en rad som säger om du följer avdelningen eller rollen eller har egna val. Klicka **Anpassa** för att se dem. Varje händelse visas som en tre-valsrad: **Alltid** · **Föredra gemensam** · **Aldrig**. **Föredra gemensam** är markerad så länge du inte har gjort ett eget val. **Alltid** och **Aldrig** ändrar bara ditt personliga mail - de gemensamma utskicken påverkas inte.
 
 - **Alltid** - du får alltid ett eget mail, oavsett vad avdelningen har ställt in.
-- **Föredra gemensam** - du får inget personligt mail när händelsen faktiskt skickas till en gemensam kanal (gemensam e-post eller Google Chat) för en avdelning eller roll som du tillhör; annars får du ett personligt mail. Klickar du på knappen gäller ditt val oavsett vad avdelningen eller kåren har satt som standard.
+- **Föredra gemensam** - standardvalet. Du har inget eget val utan följer det avdelningen eller rollen har ställt in, annars kårens inställning. Oftast betyder det ett gemensamt utskick, och personligt mail bara om det inte går något utskick till en gemensam kanal (gemensam e-post eller Google Chat) för en avdelning eller roll som du tillhör.
 - **Aldrig** - du får aldrig personlig e-post för den här händelsen, även om avdelningen saknar gemensam kanal.
+
+**Återställ till standard** visas när du har egna val och tar bort alla dina egna notisval, även kryssrutorna för personliga händelser.
 
 Rader som inte gäller din roll visas inte. Finns det flera roller med ansvarigbehörighet får alla deras gemensamma kanaler utskicken.
 
