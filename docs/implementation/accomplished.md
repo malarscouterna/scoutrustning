@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Booking form: date limits, visible errors, no lost edits
+
+The server refuses past start dates (managers excepted) and dates more than 3 years away (see "Date limits" in [SPEC.md](SPEC.md)). The create form says what is missing or wrong next to the button, and the edit page shows errors next to what caused them. Unsaved title, date and team changes are saved before "Lägg till utrustning" leaves the page (they were lost before) and before submitting from the cart; other ways of leaving ask first. Test fixtures use dates relative to the current year.
+
 ### What the booking already holds is named while editing it
 
 Availability leaves out every reserved article, the booking's own included, so equipment already added looked taken. "Lägg till från kit" now shows per line how many are already in the booking, proposes only the shortfall and leaves a covered line unticked. The add-item sheet keeps groups whose free units are all in the booking and counts free units as the server picks them; `/browse` in booking mode and the article page say how many are booked. Items not picked up do not count. `apply-package` lines carry `in_booking` (see [API.md](../API.md)).

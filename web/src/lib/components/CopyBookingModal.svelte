@@ -5,6 +5,7 @@
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
+	import { bookingDateLimits, bookingDateProblem } from '#lib/bookingDates.ts';
 
 	interface Props {
 		source: Booking;
@@ -38,6 +39,8 @@
 	}
 
 	let isManager = $derived(hasRole(page.data.user, 'equipment_manager'));
+	let limits = $derived(bookingDateLimits(isManager));
+	let dateProblem = $derived(bookingDateProblem(startDate, endDate, isManager));
 	let canPersonal = $derived(canBookPersonal(page.data.user));
 	let myTeamSet = $derived(new Set((page.data.user?.teams ?? []).map((t: { team_name: string }) => t.team_name)));
 	let myTeams = $derived(teams.filter((u) => myTeamSet.has(u.name)));
@@ -60,6 +63,7 @@
 			error = m.error_invalid_end_date();
 			return;
 		}
+		if (dateProblem) return;
 		saving = true;
 		error = '';
 		try {
@@ -132,13 +136,17 @@
 			<div class="grid grid-cols-2 gap-3">
 				<label class="flex flex-col gap-1">
 					<span class="text-sm">{m.page_book_start_date()}</span>
-					<input type="date" bind:value={startDate} class="border rounded px-3 py-2" />
+					<input type="date" bind:value={startDate} min={limits.min} max={limits.max} class="border rounded px-3 py-2" />
 				</label>
 				<label class="flex flex-col gap-1">
 					<span class="text-sm">{m.page_book_end_date()}</span>
-					<input type="date" bind:value={endDate} class="border rounded px-3 py-2" />
+					<input type="date" bind:value={endDate} min={startDate || limits.min} max={limits.max} class="border rounded px-3 py-2" />
 				</label>
 			</div>
+
+			{#if dateProblem}
+				<p class="text-sm text-red-800" role="alert">{dateProblem}</p>
+			{/if}
 
 			<div class="flex justify-end gap-2 pt-2">
 				<button
@@ -150,7 +158,7 @@
 				<button
 					type="button"
 					onclick={submit}
-					disabled={saving}
+					disabled={saving || !!dateProblem}
 					class="bg-green-700 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
 				>
 					{m.copy_booking_modal_btn_confirm()}

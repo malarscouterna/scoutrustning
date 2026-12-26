@@ -99,7 +99,7 @@ På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Dä
 ### Boka utrustning
 
 1. Klicka **Boka utrustning** på startsidan.
-2. Välj start- och slutdatum, vem bokningen gäller (din avdelning eller roll, eller personlig), och skriv en **titel** som beskriver vad bokningen gäller, till exempel "Hajk med Yggdrasil". Titeln krävs för att du ska kunna skapa och skicka bokningen.
+2. Välj start- och slutdatum, vem bokningen gäller (din avdelning eller roll, eller personlig), och skriv en **titel** som beskriver vad bokningen gäller, till exempel "Hajk med Yggdrasil". Titeln krävs för att du ska kunna skapa och skicka bokningen. Vid knappen ser du vad som saknas eller är fel i datumen. Startdatum kan inte vara bakåt i tiden (utrustningsansvariga undantagna), och inget datum kan ligga mer än 3 år från idag.
 3. Klicka **Skapa bokning** - bokningen sparas som ett utkast och du skickas vidare till utrustningssidan.
 4. Du ser nu vad som finns ledigt under dina datum. Lägg till utrustning med **+**-knappen bredvid varje grupp.
 5. Varukorgsikonen (shopping bag-symbol) längst ner till höger visar hur många artiklar du lagt till. Tryck på den för att se innehållet, justera antal, eller skicka direkt.
@@ -128,6 +128,8 @@ Om utrustningsansvarig nekar bokningen får den status **Nekad**, och en eventue
 #### Ändra en bokning som redan skickats in
 
 Du behöver inte dra tillbaka en bokning för att ändra den. Öppna bokningen och klicka **Redigera** - du kan ändra datum, titel, vem bokningen gäller och utrustning även när bokningen väntar på godkännande eller redan är bekräftad. Bokningen öppnas då som utkast igen och måste skickas in på nytt. Utrustningsansvarig ser den uppdaterade bokningen när den skickas in igen.
+
+Ändringar i datum, titel och vem bokningen gäller sparas med **Spara ändringar**. Klickar du **Lägg till utrustning** sparas de automatiskt först; går det inte att spara stannar du kvar och får veta varför. Lämnar du sidan på annat sätt med osparade ändringar får du en fråga om du vill fortsätta utan att spara. Har bokningen redan börjat kan du ändra den som vanligt; det är bara om du byter startdatum som det nya datumet inte får vara bakåt i tiden.
 
 Om du ändrar datum och något av de exakta exemplaren inte är ledigt byter systemet automatiskt till ett likvärdigt exemplar om det finns - annars får du en datumkonflikt att åtgärda.
 

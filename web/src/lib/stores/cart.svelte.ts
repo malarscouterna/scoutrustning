@@ -5,6 +5,8 @@ const STORAGE_KEY = 'active-booking-id';
 let activeBookingId = $state<string | null>(null);
 let refreshVersion = $state(0);
 let hydrated = false;
+// Set while a page holds unsaved edits of a booking.
+let beforeSubmit: { bookingId: string; run: () => Promise<string> } | null = null;
 
 export const cart = {
 	get id() {
@@ -35,5 +37,17 @@ export const cart = {
 	},
 	refresh() {
 		refreshVersion++;
+	},
+	/** Registers what must succeed before this booking is submitted; returns the unregister call. */
+	onBeforeSubmit(bookingId: string, run: () => Promise<string>) {
+		const registered = { bookingId, run };
+		beforeSubmit = registered;
+		return () => {
+			if (beforeSubmit === registered) beforeSubmit = null;
+		};
+	},
+	/** Why the active booking must not be submitted yet, or '' when it may. */
+	async submitBlocker() {
+		return beforeSubmit?.bookingId === activeBookingId ? beforeSubmit.run() : '';
 	}
 };
