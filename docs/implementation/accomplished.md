@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Merge owner and approval rules adjusted
+
+Bookings can be merged when they share the booker, the team or the external borrower. An earlier approval carries over when the dates are about the same (at most 2 days outside the approved period). See "Merging bookings" in [SPEC.md](SPEC.md).
+
 ### Removed booking items are logged on the article
 
 `RemoveItem` now writes an `unbooked` article event (migration `00034`), so the article history shows removals and someone who only removed items from a booking finds it among their open bookings.
@@ -678,3 +682,7 @@ Who changed a kit and when, stored in `package_events` (migration 00036) and sho
 ### Kits from the article page
 
 "Add to kit" can create a new kit, and a kit's quantity for the product can be changed or removed from the article page. See [packages.md](packages.md).
+
+### Merge bookings
+
+"Slå ihop en annan bokning med denna" on the booking page moves another booking's equipment here and cancels it, with a linked note on both (migration 00037 adds the `merged` event). All or nothing, and never past approval. See "Merging bookings" in [SPEC.md](SPEC.md).

@@ -119,6 +119,20 @@ Draft → Submitted → [Approved] → Confirmed → Picked up → Returned
   - Broken (triggers issue report)
   - Lost (triggers issue report, article status updated)
 
+#### Merging bookings
+
+A user can merge another booking into the one they are viewing. Its items move over, it is cancelled, and both threads get a `merged` note linking to the other. The kept booking's dates, title and shares apply; comments stay where they were written. No cancellation notification is sent.
+
+- **Who and what**: cancel rights on both (creator, primary-team member or equipment manager). They must share the creator, the team or the external borrower name; a missing team or borrower matches nothing. The kept booking's owner fields apply. Returned and cancelled bookings are excluded, as is any booking where a return has started. A picked-up booking can only be merged into a `confirmed`, `approved` or `picked_up` one.
+- **All or nothing**: nothing changes if a moved item is not free for the kept booking's dates, or if both bookings hold the same unit (possible when their dates differ). No substitute unit is picked. Items released as `not_picked_up` stay behind, and such a row on the kept booking gives way to the incoming one. An item already collected only has to be free of other bookings, whatever its condition.
+- **Status**: picked-up items stay picked up, and the result is `picked_up` if either booking is. A `rejected` booking reopens to `draft`; `draft` and `submitted` are unchanged.
+- **Approval**: judged by the kept booking's team. A moved item keeps an earlier approval if the source was approved, the kept period overlaps the approved one and at most 2 days of it fall outside (`mergeApprovalSlackDays`); separate or much longer periods do not carry over. Across teams only a manager's approval counts, not an automatic confirmation, so merging is no way around approval. Otherwise, if the item needs approval, a `confirmed` or `approved` booking goes back to `submitted`, and a merge that would end in `picked_up` is refused, since a picked-up booking is never reopened.
+- **UPDATE (2026-12-26)**: Merging was first accomplished per spec requiring the same creator, team and borrower, and source dates covering the kept dates; the two points above replace that.
+
+The merge holds the assignment lock and row locks on both bookings and their items in one transaction.
+
+**UPDATE (2026-12-26)**: A merge restarts the kept booking's draft archive deadline (counted from the latest merge into it instead of from creation), so an old or rejected booking is not archived right after receiving another's items. A merge into a `submitted` booking notifies the managers like a resubmission, listing the changes.
+
 #### Availability
 
 An article is available for a date range if:
@@ -127,7 +141,7 @@ An article is available for a date range if:
 
 A `rejected` booking still holds its items until the leader resubmits it or the rejected-booking auto-archive releases it, so those items are not offered to other bookings in the meantime.
 
-**UPDATE (2026-12-26)**: Assigning is check-then-write, so every path that assigns an article (adding items, applying a package, copying, pickup swap, date-change swap, delayed-return and nightly swap, archive swap) runs in one transaction holding a per-group advisory lock and re-reads the booking inside it. Copying a booking checks availability too: an item whose article is taken gets an equivalent free unit, or is left out and counted.
+**UPDATE (2026-12-26)**: Assigning is check-then-write, so every path that assigns an article (adding items, applying a package, copying, merging, pickup swap, date-change swap, delayed-return and nightly swap, archive swap) runs in one transaction holding a per-group advisory lock and re-reads the booking inside it. Copying a booking checks availability too: an item whose article is taken gets an equivalent free unit, or is left out and counted.
 
 **UPDATE (2026-12-26)**: Bulk archive handles every reserving booking holding the article: swap to an equivalent unit where possible; otherwise a draft or rejected booking loses the item (noted in its thread) and any other status blocks the archive, which then changes nothing. The same rule, under the same lock, covers every archiving path: bulk archive, `PUT /articles/{id}/status`, the article edit and quantity count reduction (which takes unbooked units first). CSV import never archives.
 
@@ -491,14 +505,14 @@ Exactly one of `user_id`/`team_id` is set. Unique per (booking, user) and (booki
 | id | uuid | PK |
 | booking_id | uuid | FK → bookings |
 | actor_id | text | FK → users |
-| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed, auto_archived, swap, reopened, pickup_started, pickup_finished, return_marked, return_finished, copied, shares_changed |
+| event_type | text | submitted, approved, rejected, cancelled, note, items_changed, dates_changed, details_changed, auto_archived, swap, reopened, pickup_started, pickup_finished, return_marked, return_finished, copied, merged, shares_changed |
 | message | text | Human-readable message (approval comment, leader explanation, etc.) |
 | metadata | jsonb | Structured data (items added/removed, old/new dates, share changes, etc.) |
 | created_at | timestamptz | |
 
 `items_changed` (item add/remove) and `shares_changed` (share add/remove) merge a burst of same-actor actions within 10 minutes into one row, bumping `created_at` so it sorts as the latest activity. A different actor or intervening event starts a new row. `shares_changed` stores `{"changes": [...]}` in `metadata` (action, target type/name, permission for additions) and a rendered summary in `message`; it is shown to everyone with view access in the booking comment thread, with no notification sent. Opposite actions for the same target within the window collapse to their net effect (add then remove drops the target; remove then add keeps the latest permission), and an event left with no changes is deleted. Dates/details changes also appear in the thread.
 
-Every booking-changing action is logged: create (as the pre-submission `items_changed` entry), cancel, date and title/team/external borrower changes, start and finish pickup, manual and automatic swaps, delayed/damaged/missing marks (`return_marked`, merged like `items_changed`), finish return, reopening a returned booking and copying (on both bookings). Deliberately not logged: ticking items picked up or returned OK, and reopening a rejected booking. Automatic swaps for delayed or broken items carry `metadata.system = true` and are shown as system actions, since `actor_id` is required.
+Every booking-changing action is logged: create (as the pre-submission `items_changed` entry), cancel, date and title/team/external borrower changes, start and finish pickup, manual and automatic swaps, delayed/damaged/missing marks (`return_marked`, merged like `items_changed`), finish return, reopening a returned booking, copying and merging (both on both bookings). Deliberately not logged: ticking items picked up or returned OK, and reopening a rejected booking. Automatic swaps for delayed or broken items carry `metadata.system = true` and are shown as system actions, since `actor_id` is required.
 
 A log with more than 8 entries is collapsed in the UI: the latest 5, every message a person typed (notes, and messages given on submit, approve or reject; `typed_message` from the events endpoint) and the latest rejection stay visible, and the rest sit behind a "Show all (N)" button (N is the total) that can collapse them again.
 

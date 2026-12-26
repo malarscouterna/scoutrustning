@@ -109,3 +109,41 @@ func TestBookingItemsChangedNotification_OnResubmit(t *testing.T) {
 		}
 	}
 }
+
+// Merging into a submitted booking changes what the manager is asked to
+// approve, so it notifies like a resubmission.
+func TestBookingItemsChangedNotification_OnMergeIntoSubmitted(t *testing.T) {
+	env := testutil.SetupTestEnv(t)
+	notifier := &notifications.CapturingNotifier{}
+	mountNotifRoutes(env, notifier)
+	const managerEmail = "mergemanager@test.example"
+	_, err := env.Pool.Exec(context.Background(), `
+		INSERT INTO users (id, group_id, name, email, max_access_level)
+		VALUES ('merge-mgr', '766', 'Merge Manager', $1, 'manager')
+		ON CONFLICT (id, group_id) DO UPDATE SET email = EXCLUDED.email
+	`, managerEmail)
+	if err != nil {
+		t.Fatalf("seed manager: %v", err)
+	}
+	manager := env.ClientAs("manager-equipment")
+	leader := env.ClientAs("leader-yggdrasil")
+	createTestArticle(t, manager, "MergeTält")
+	createTestArticle(t, manager, "MergeKök")
+	teamID := getTeamID(t, leader, "Yggdrasil")
+
+	booking := func(product string) string {
+		id := createBookingWithDates(t, leader, teamID, "2030-11-01", "2030-11-03")
+		postBooking(t, leader, "/api/v1/bookings/"+id+"/items", map[string]any{"commercial_name": product, "quantity": 1}, http.StatusCreated)
+		return id
+	}
+	target, source := booking("MergeTält"), booking("MergeKök")
+	postBooking(t, leader, "/api/v1/bookings/"+target+"/submit", map[string]any{"force_approval": true}, http.StatusOK)
+	waitForMessage(t, notifier, func(m notifications.Message) bool { return m.To == managerEmail })
+	notifier.Reset()
+
+	merge(t, leader, target, source, http.StatusOK)
+	diff := waitForMessage(t, notifier, func(m notifications.Message) bool { return m.To == managerEmail })
+	if !strings.Contains(diff.TextBody, "MergeKök") || !strings.Contains(diff.TextBody, "Tillagda") {
+		t.Errorf("expected the added items, got %q", diff.TextBody)
+	}
+}

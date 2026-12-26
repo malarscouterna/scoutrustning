@@ -49,6 +49,8 @@ func (h *BookingHandler) Routes() chi.Router {
 	r.Post("/{id}/reopen", h.Reopen)
 	r.Post("/{id}/cancel", h.Cancel)
 	r.Post("/{id}/copy", h.Copy)
+	r.Get("/{id}/merge-candidates", h.MergeCandidates)
+	r.Post("/{id}/merge", h.Merge)
 	r.Post("/{id}/approve", auth.RequireRole("equipment_manager")(http.HandlerFunc(h.Approve)).ServeHTTP)
 	r.Post("/{id}/reject", auth.RequireRole("equipment_manager")(http.HandlerFunc(h.Reject)).ServeHTTP)
 	r.Post("/{id}/pickup", h.Pickup)
@@ -400,7 +402,7 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 		"booking":           booking,
 		"items":             attachVisibleLinks(r.Context(), h.Q, claims, items),
 		"auto_approves":     autoApproves,
-		"archive_deadline":  archiveDeadline(r.Context(), h.Q, claims.GroupID, booking.Status, booking.CreatedAt, booking.UpdatedAt),
+		"archive_deadline":  archiveDeadline(r.Context(), h.Q, claims.GroupID, booking.ID, booking.Status, booking.CreatedAt, booking.UpdatedAt),
 		"blocked_items":     blockedItems,
 		"shares":            bookingShareResponses(shares),
 		"caller_access":     h.callerAccess(r.Context(), claims, access, permission),
@@ -412,9 +414,9 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 // "Booking auto-archive setting"), for the booking-detail countdown - nil unless the
 // booking is in one of the two timed states with a nonzero group setting. Mirrors the
 // SQL in GetBookingsNearingArchive/GetBookingsPastArchiveDeadline. The draft deadline
-// runs from created_at, so the countdown applies from the moment a draft is created,
-// with or without items yet - this supersedes the old separate 48h empty-draft cleanup.
-func archiveDeadline(ctx context.Context, q *db.Queries, groupID, status string, createdAt, updatedAt pgtype.Timestamptz) *time.Time {
+// runs from created_at, or from the last merge into the booking, so the countdown
+// applies from the moment a draft is created, with or without items yet - this supersedes the old separate 48h empty-draft cleanup.
+func archiveDeadline(ctx context.Context, q *db.Queries, groupID string, bookingID pgtype.UUID, status string, createdAt, updatedAt pgtype.Timestamptz) *time.Time {
 	settings, err := q.GetGroupSettings(ctx, groupID)
 	if err != nil {
 		return nil
@@ -424,7 +426,12 @@ func archiveDeadline(ctx context.Context, q *db.Queries, groupID, status string,
 		if settings.DraftArchiveDays <= 0 {
 			return nil
 		}
-		t := createdAt.Time.AddDate(0, 0, int(settings.DraftArchiveDays))
+		from := createdAt.Time
+		merged, err := q.GetLastMergeTime(ctx, db.GetLastMergeTimeParams{BookingID: bookingID, GroupID: groupID})
+		if err == nil && merged.Time.After(from) {
+			from = merged.Time
+		}
+		t := from.AddDate(0, 0, int(settings.DraftArchiveDays))
 		return &t
 	case "rejected":
 		if settings.RejectedArchiveDays <= 0 {

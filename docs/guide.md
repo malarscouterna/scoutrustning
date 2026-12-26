@@ -115,7 +115,7 @@ På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Dä
 
 #### Automatisk arkivering av utkast och nekade bokningar
 
-Ett utkast som inte skickas in arkiveras automatiskt efter ett antal dagar som kåren har ställt in (standard 3 dagar). Det gäller både tomma utkast och utkast med utrustning. Så länge utkastet finns kvar är utrustningen reserverad åt dig. En nekad bokning som väntar på att skickas in igen har sin egen tidsgräns (standard 7 dagar). Utrustningsansvariga ändrar dagarna under **Kårinställningar → Automatisk arkivering**; sätter man 0 stängs automatisk arkivering av för det steget.
+Ett utkast som inte skickas in arkiveras automatiskt efter ett antal dagar som kåren har ställt in (standard 3 dagar). Det gäller både tomma utkast och utkast med utrustning. Så länge utkastet finns kvar är utrustningen reserverad åt dig. Slår du ihop en annan bokning med utkastet börjar dagarna räknas om från sammanslagningen. En nekad bokning som väntar på att skickas in igen har sin egen tidsgräns (standard 7 dagar). Utrustningsansvariga ändrar dagarna under **Kårinställningar → Automatisk arkivering**; sätter man 0 stängs automatisk arkivering av för det steget.
 
 På bokningssidan, och när du bygger bokningen, visas en nedräkning: "Arkiveras om 2d 4h" när det är mer än ett dygn kvar, annars "Arkiveras om 5h 30m". När det är mindre än ett dygn kvar blir rutan röd. Skickar du in bokningen hålls den aktiv - du kan fortfarande ändra den efteråt. Om tiden går ut avbokas bokningen automatiskt, eventuell utrustning släpps och det syns i kommentarstråden.
 
@@ -136,6 +136,16 @@ Kommentarstråden finns alltid på bokningssidan, även innan bokningen skickats
 #### Kopiera en bokning
 
 Öppna bokningen och klicka **Kopiera bokning**, eller använd kopieringsikonen på bokningskortet i listan. I dialogen väljer du titel, vem bokningen gäller och nya datum innan kopian skapas - klicka **Skapa kopia**. Kopian blir ett nytt utkast med samma utrustning. Om något av föremålen inte är ledigt under de nya datumen byts det till ett likvärdigt exemplar. Finns inget ledigt utelämnas föremålet, och dialogen talar om hur många som inte kom med innan du öppnar kopian.
+
+#### Slå ihop två bokningar
+
+Öppna bokningen du vill behålla och klicka **Slå ihop en annan bokning med denna**. Välj den andra bokningen och klicka **Slå ihop**. Utrustningen flyttas över och den andra bokningen avbokas. Den du behåller har kvar sina datum, sin titel, sin bokare och sin avdelning eller låntagare. Kommentarerna ligger kvar i respektive bokning, och båda får en anteckning med länk till den andra.
+
+Länken visas för dig som skapat bokningen, hör till den bokade avdelningen eller är utrustningsansvarig, och bara när det finns något att slå ihop: en annan bokning med samma bokare, avdelning eller externa låntagare, som du själv får hantera, som inte är avbokad eller återlämnad och där återlämningen inte har börjat.
+
+- Utrustning som redan är uthämtad förblir uthämtad. En uthämtad bokning kan bara slås ihop med en bekräftad eller uthämtad.
+- Går något föremål inte att flytta ändras ingenting, och du får veta vilka det gäller: föremålet är inte ledigt under datumen, eller finns redan i båda bokningarna.
+- Godkännandet bedöms efter avdelningen på den bokning du behåller. Ett tidigare godkännande följer med om datumen är ungefär desamma: perioderna överlappar och högst 2 dagar av den behållna bokningen ligger utanför den godkända. Har bokningarna olika avdelningar räknas bara ett godkännande från utrustningsansvarig. Annars går en bekräftad bokning tillbaka till väntar på godkännande om något av de flyttade föremålen kräver det. Till en uthämtad bokning kan sådana föremål inte läggas till.
 
 #### Personliga bokningar
 

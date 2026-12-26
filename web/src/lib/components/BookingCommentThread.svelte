@@ -100,6 +100,12 @@
 					{#if event.message}
 						<p class="text-neutral-700">{event.message}</p>
 					{/if}
+					{#if event.event_type === 'merged'}
+						{@const otherId = event.metadata?.from ?? event.metadata?.to}
+						{#if otherId}
+							<a href="/bookings/{otherId}" class="text-blue-700 underline">{m.booking_merge_event_link()}</a>
+						{/if}
+					{/if}
 				</div>
 			{/if}
 		{/each}
