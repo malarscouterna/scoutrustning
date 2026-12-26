@@ -67,7 +67,7 @@
 		adding = true;
 		error = '';
 		try {
-			await api.addBookingItems(bookingId, group.commercial_name, qty, group.location_name);
+			await api.addBookingItems(bookingId, group.commercial_name, qty, group.location_name, true);
 			await onAdded();
 		} catch (e) {
 			error = translateError(e);

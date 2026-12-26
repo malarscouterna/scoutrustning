@@ -681,6 +681,11 @@ async function requestMut<T>(path: string, method: string, body: unknown, opts: 
 	return res.json();
 }
 
+/** Item changes made from the pickup list must not reopen the booking. */
+function pickupQuery(duringPickup: boolean): string {
+	return duringPickup ? '?during_pickup=true' : '';
+}
+
 export function createApiClient(opts: FetchOptions = {}) {
 	return {
 		getMe: () => request<{ member_id: string; group_id: string; group_name: string; name: string; email: string; picture: string | null; notification_email: string | null; teams: { team_id: string; team_name: string; team_type: string; access_level: string }[]; max_access: string }>('/me', opts),
@@ -729,8 +734,8 @@ export function createApiClient(opts: FetchOptions = {}) {
 		// must be resubmitted). No-op for drafts.
 		reopenBooking: (id: string) =>
 			requestMut<Booking>(`/bookings/${id}/reopen`, 'POST', {}, opts),
-		applyPackage: (bookingId: string, packageId: string) =>
-			requestMut<ApplyPackageResult>(`/bookings/${bookingId}/apply-package`, 'POST', { package_id: packageId }, opts),
+		applyPackage: (bookingId: string, packageId: string, duringPickup = false) =>
+			requestMut<ApplyPackageResult>(`/bookings/${bookingId}/apply-package${pickupQuery(duringPickup)}`, 'POST', { package_id: packageId }, opts),
 		comparePackage: (bookingId: string, packageId: string) =>
 			request<PackageComparison>(`/bookings/${bookingId}/compare-package?package_id=${packageId}`, opts),
 		/** Adds what the booking is short of, for one line or for the whole package. */
@@ -754,10 +759,10 @@ export function createApiClient(opts: FetchOptions = {}) {
 		updatePackage: (id: string, data: PackageInput) =>
 			requestMut<EquipmentPackage>(`/packages/${id}`, 'PUT', data, opts),
 		deletePackage: (id: string) => requestMut<void>(`/packages/${id}`, 'DELETE', undefined, opts),
-		addBookingItems: (bookingId: string, commercialName: string, quantity: number, locationName?: string) =>
-			requestMut<BookingItem[]>(`/bookings/${bookingId}/items`, 'POST', { commercial_name: commercialName, quantity, location_name: locationName }, opts),
-		removeBookingItem: (bookingId: string, itemId: string) =>
-			requestMut<void>(`/bookings/${bookingId}/items/${itemId}`, 'DELETE', undefined, opts),
+		addBookingItems: (bookingId: string, commercialName: string, quantity: number, locationName?: string, duringPickup = false) =>
+			requestMut<BookingItem[]>(`/bookings/${bookingId}/items${pickupQuery(duringPickup)}`, 'POST', { commercial_name: commercialName, quantity, location_name: locationName }, opts),
+		removeBookingItem: (bookingId: string, itemId: string, duringPickup = false) =>
+			requestMut<void>(`/bookings/${bookingId}/items/${itemId}${pickupQuery(duringPickup)}`, 'DELETE', undefined, opts),
 		cancelBooking: (id: string) =>
 			requestMut<Booking | void>(`/bookings/${id}/cancel`, 'POST', {}, opts),
 		listMergeCandidates: (id: string) => request<MergeCandidate[]>(`/bookings/${id}/merge-candidates`, opts),
@@ -765,8 +770,6 @@ export function createApiClient(opts: FetchOptions = {}) {
 			requestMut<{ booking: Booking; items_moved: number }>(`/bookings/${id}/merge`, 'POST', { source_booking_id: sourceBookingId }, opts),
 		copyBooking: (id: string, dates?: { start_date: string; end_date: string }) =>
 			requestMut<{ booking: Booking; items_copied: number; items_total: number }>(`/bookings/${id}/copy`, 'POST', dates ?? {}, opts),
-		pickupBooking: (id: string) =>
-			requestMut<Booking>(`/bookings/${id}/pickup`, 'POST', {}, opts),
 		finishPickup: (id: string) =>
 			requestMut<{ released: number; picked: number }>(`/bookings/${id}/finish-pickup`, 'POST', {}, opts),
 		updateItemPickup: (bookingId: string, itemId: string, pickupStatus: string, articleStatus?: string, comment?: string, imageIds?: string[]) =>

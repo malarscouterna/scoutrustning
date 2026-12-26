@@ -172,14 +172,9 @@ func TestBookingShares_EditorCanManageBooking(t *testing.T) {
 			t.Fatalf("expected confirmed after submit, got %v", booking["status"])
 		}
 
-		resp, err = editor.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		body = expectStatus(t, resp, http.StatusOK)
-		json.NewDecoder(bytes.NewReader(body)).Decode(&booking)
-		if booking["status"] != "picked_up" {
-			t.Errorf("expected picked_up, got %v", booking["status"])
+		tickFirstItem(t, editor, bookingID)
+		if got := getBookingStatus(t, editor, bookingID); got != "picked_up" {
+			t.Errorf("expected picked_up, got %v", got)
 		}
 	})
 }

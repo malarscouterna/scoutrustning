@@ -155,10 +155,10 @@ func TestBookingEvents_PickupAndSwap(t *testing.T) {
 	id := createBookingWithDates(t, leader, teamID, today, today)
 	postBooking(t, leader, "/api/v1/bookings/"+id+"/items", map[string]any{"commercial_name": "Kök", "quantity": 2}, http.StatusCreated)
 	postBooking(t, leader, "/api/v1/bookings/"+id+"/submit", nil, http.StatusOK)
-	postBooking(t, leader, "/api/v1/bookings/"+id+"/pickup", nil, http.StatusOK)
+	items := getBookingItems(t, leader, id)
+	setItemPickup(t, leader, id, items[0]["id"].(string), "picked_up")
 	oneEvent(t, leader, id, "pickup_started")
 
-	items := getBookingItems(t, leader, id)
 	before := len(bookingEvents(t, leader, id))
 	setItemPickup(t, leader, id, items[0]["id"].(string), "picked_up")
 	if got := len(bookingEvents(t, leader, id)); got != before {

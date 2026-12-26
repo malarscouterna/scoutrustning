@@ -890,8 +890,7 @@ func TestBookingFlow_CancelAndDeleteDraft(t *testing.T) {
 		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/submit", nil)
 		resp.Body.Close()
 
-		resp, _ = leader.Post("/api/v1/bookings/"+bookingID+"/pickup", nil)
-		resp.Body.Close()
+		tickFirstItem(t, leader, bookingID)
 
 		resp, err := leader.Post("/api/v1/bookings/"+bookingID+"/cancel", nil)
 		if err != nil {

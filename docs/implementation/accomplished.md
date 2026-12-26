@@ -10,6 +10,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 Bookings can be merged when they share the booker, the team or the external borrower. An earlier approval carries over when the dates are about the same (at most 2 days outside the approved period). See "Merging bookings" in [SPEC.md](SPEC.md).
 
+### A pickup starts with the first ticked item
+
+"Starta utlämning" set the booking to `picked_up` at once, leaving a booking with nothing ticked that could not be finished, cancelled or returned. The button now only opens the list ("Öppna utlämningslistan"); the first ticked item starts the pickup and unticking the last one undoes it. "Påbörja återlämning" is hidden until something is collected. See "Leader: Pick up equipment" in [SPEC.md](SPEC.md).
+
 ### Removed booking items are logged on the article
 
 `RemoveItem` now writes an `unbooked` article event (migration `00034`), so the article history shows removals and someone who only removed items from a booking finds it among their open bookings.

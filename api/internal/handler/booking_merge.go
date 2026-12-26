@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -339,7 +340,7 @@ func (h *BookingHandler) Merge(w http.ResponseWriter, r *http.Request) {
 
 	status := target.Status
 	switch {
-	case target.Status == "picked_up" || source.Status == "picked_up":
+	case target.Status == "picked_up" || slices.ContainsFunc(moving, isCollected):
 		// A picked-up booking is never sent back for approval, so it only
 		// takes items that do not need any.
 		if len(unapproved) > 0 {
@@ -392,7 +393,8 @@ func (h *BookingHandler) Merge(w http.ResponseWriter, r *http.Request) {
 		"Bokningen "+describe(source)+" slogs ihop med den här. "+count+" föremål flyttades hit.",
 		map[string]string{"from": formatUUID(sourceID)})
 	if status == "picked_up" && target.Status != "picked_up" {
-		txh.logBookingEvent(ctx, claims.GroupID, targetID, claims.MemberID, "pickup_started", "", nil)
+		txh.logBookingEvent(ctx, claims.GroupID, targetID, claims.MemberID, "pickup_started", "",
+			map[string]string{"from": target.Status})
 	}
 	// A submitted booking is submitted again: a manager must not approve items
 	// they have not been told about.

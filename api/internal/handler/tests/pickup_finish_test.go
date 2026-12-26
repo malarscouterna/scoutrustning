@@ -172,13 +172,14 @@ func TestFinishPickup_RequiresPickedItemAndAccess(t *testing.T) {
 	}
 	expectStatus(t, resp, http.StatusOK)
 
+	// Nothing is collected, so there is no pickup to finish.
 	finishPickup(t, leader, bookingID, http.StatusBadRequest)
 
 	// A leader from an unrelated team cannot finish somebody else's pickup.
 	other := env.ClientAs("leader-flaskpost")
 	finishPickup(t, other, bookingID, http.StatusForbidden)
 
-	// Status must still be picked_up after the rejected calls.
+	// The rejected calls change nothing.
 	resp, _ = leader.Get("/api/v1/bookings/" + bookingID)
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
@@ -186,7 +187,7 @@ func TestFinishPickup_RequiresPickedItemAndAccess(t *testing.T) {
 		Booking map[string]any `json:"booking"`
 	}
 	json.NewDecoder(bytes.NewReader(body)).Decode(&detail)
-	if detail.Booking["status"] != "picked_up" {
-		t.Errorf("expected picked_up to be untouched, got %v", detail.Booking["status"])
+	if detail.Booking["status"] != "confirmed" {
+		t.Errorf("expected confirmed to be untouched, got %v", detail.Booking["status"])
 	}
 }

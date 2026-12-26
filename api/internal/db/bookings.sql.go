@@ -1002,6 +1002,34 @@ func (q *Queries) GetLatestBookingEvent(ctx context.Context, arg GetLatestBookin
 	return i, err
 }
 
+const getLatestPickupStartedEvent = `-- name: GetLatestPickupStartedEvent :one
+SELECT id, group_id, booking_id, actor_id, event_type, message, metadata, created_at FROM booking_events
+WHERE booking_id = $1 AND group_id = $2 AND event_type = 'pickup_started'
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetLatestPickupStartedEventParams struct {
+	BookingID pgtype.UUID `json:"booking_id"`
+	GroupID   string      `json:"group_id"`
+}
+
+func (q *Queries) GetLatestPickupStartedEvent(ctx context.Context, arg GetLatestPickupStartedEventParams) (BookingEvent, error) {
+	row := q.db.QueryRow(ctx, getLatestPickupStartedEvent, arg.BookingID, arg.GroupID)
+	var i BookingEvent
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.BookingID,
+		&i.ActorID,
+		&i.EventType,
+		&i.Message,
+		&i.Metadata,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getLatestSubmittedBookingEvent = `-- name: GetLatestSubmittedBookingEvent :one
 SELECT id, group_id, booking_id, actor_id, event_type, message, metadata, created_at FROM booking_events
 WHERE booking_id = $1 AND group_id = $2 AND event_type = 'submitted'
@@ -1732,6 +1760,23 @@ func (q *Queries) ReservedArticleIDs(ctx context.Context, arg ReservedArticleIDs
 	return items, nil
 }
 
+const restoreReleasedBookingItem = `-- name: RestoreReleasedBookingItem :exec
+UPDATE booking_items SET pickup_status = NULL
+WHERE id = $1 AND group_id = $2 AND booking_id = $3
+    AND pickup_status = 'not_picked_up'
+`
+
+type RestoreReleasedBookingItemParams struct {
+	ID        pgtype.UUID `json:"id"`
+	GroupID   string      `json:"group_id"`
+	BookingID pgtype.UUID `json:"booking_id"`
+}
+
+func (q *Queries) RestoreReleasedBookingItem(ctx context.Context, arg RestoreReleasedBookingItemParams) error {
+	_, err := q.db.Exec(ctx, restoreReleasedBookingItem, arg.ID, arg.GroupID, arg.BookingID)
+	return err
+}
+
 const swapBookingItemArticle = `-- name: SwapBookingItemArticle :one
 UPDATE booking_items SET article_id = $1, pickup_status = 'swapped'
 WHERE id = $2 AND group_id = $3 AND booking_id = $4
@@ -1854,7 +1899,9 @@ func (q *Queries) UpdateBookingEventMessage(ctx context.Context, arg UpdateBooki
 }
 
 const updateBookingItemPickupStatus = `-- name: UpdateBookingItemPickupStatus :one
-UPDATE booking_items SET pickup_status = $1
+UPDATE booking_items SET pickup_status = $1,
+    return_status = CASE WHEN $1::text IS NULL THEN NULL ELSE return_status END,
+    expected_return_date = CASE WHEN $1::text IS NULL THEN NULL ELSE expected_return_date END
 WHERE id = $2 AND group_id = $3 AND booking_id = $4
 RETURNING id, group_id, booking_id, article_id, pickup_status, return_status, expected_return_date
 `
@@ -1866,6 +1913,8 @@ type UpdateBookingItemPickupStatusParams struct {
 	BookingID    pgtype.UUID `json:"booking_id"`
 }
 
+// Clearing the pickup also clears any return registered for the item, which
+// would otherwise stop it from reserving the article.
 func (q *Queries) UpdateBookingItemPickupStatus(ctx context.Context, arg UpdateBookingItemPickupStatusParams) (BookingItem, error) {
 	row := q.db.QueryRow(ctx, updateBookingItemPickupStatus,
 		arg.PickupStatus,

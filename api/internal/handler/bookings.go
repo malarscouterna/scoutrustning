@@ -842,7 +842,7 @@ func (h *BookingHandler) AddItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	added, err := txh.addArticlesToBooking(r.Context(), claims, &booking, matching)
+	added, err := txh.addArticlesToBooking(r.Context(), claims, &booking, matching, duringPickup(r, booking.Status))
 	if err == nil {
 		err = tx.Commit(r.Context())
 	}
@@ -887,12 +887,16 @@ func pickAvailable(available []db.AvailableArticlesExcludingBookingRow, match fu
 // for editing (only once the articles are known to be available), assigns the
 // articles, records one merged items_changed event for the whole batch and
 // applies the approval auto-transition. booking.Status is updated to the
-// effective status. Every statement goes through h.Q, so a caller that needs
+// effective status. With fromPickupList set (see duringPickup) the booking
+// keeps its status, unless the articles need approval. Every statement goes through h.Q, so a caller that needs
 // atomicity passes a handler whose Q is bound to a transaction.
-func (h *BookingHandler) addArticlesToBooking(ctx context.Context, claims auth.Claims, booking *db.GetBookingRow, articles []db.AvailableArticlesExcludingBookingRow) ([]db.BookingItem, error) {
+func (h *BookingHandler) addArticlesToBooking(ctx context.Context, claims auth.Claims, booking *db.GetBookingRow, articles []db.AvailableArticlesExcludingBookingRow, fromPickupList bool) ([]db.BookingItem, error) {
 	// Only downgrade the booking once the request is valid and the items are
 	// actually available: a failed add must leave the status untouched.
-	booking.Status = h.reopenForEdit(ctx, claims.GroupID, claims.MemberID, booking.ID, booking.Status)
+	keepStatus := fromPickupList && !h.anyNeedsApproval(ctx, claims.GroupID, booking.UsedByTeamID, articles)
+	if !keepStatus {
+		booking.Status = h.reopenForEdit(ctx, claims.GroupID, claims.MemberID, booking.ID, booking.Status)
+	}
 
 	added := make([]db.BookingItem, 0, len(articles))
 	for _, a := range articles {
@@ -913,7 +917,7 @@ func (h *BookingHandler) addArticlesToBooking(ctx context.Context, claims auth.C
 	h.logItemsChangedEvent(ctx, claims.GroupID, booking.ID, claims.MemberID, len(added), 0)
 
 	// Auto-transition: if confirmed booking now has approval-required items, check level
-	if booking.Status == "confirmed" {
+	if booking.Status == "confirmed" && !keepStatus {
 		maxLevel, err := h.Q.BookingMaxApprovalLevel(ctx, db.BookingMaxApprovalLevelParams{
 			BookingID: booking.ID, GroupID: claims.GroupID,
 		})
@@ -979,7 +983,9 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 
 	// Only downgrade the booking once the item is known to exist and belong to
 	// this booking: a 404 must leave the status untouched.
-	booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
+	if !duringPickup(r, booking.Status) {
+		booking.Status = h.reopenForEdit(r.Context(), claims.GroupID, claims.MemberID, bookingID, booking.Status)
+	}
 
 	err = h.Q.RemoveBookingItem(r.Context(), db.RemoveBookingItemParams{
 		ID: itemID, GroupID: claims.GroupID, BookingID: bookingID,
@@ -1376,7 +1382,8 @@ func (h *BookingHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, updated)
 }
 
-// Pickup transitions a confirmed/approved booking to picked_up.
+// Pickup is kept for API compatibility and changes nothing: a booking becomes
+// picked_up when the first item is collected (see startPickup).
 func (h *BookingHandler) Pickup(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	bookingID, err := parseUUID(chi.URLParam(r, "id"))
@@ -1398,16 +1405,7 @@ func (h *BookingHandler) Pickup(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "booking must be confirmed or approved")
 		return
 	}
-
-	updated, err := h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
-		ID: bookingID, GroupID: claims.GroupID, Status: "picked_up",
-	})
-	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
-		return
-	}
-	h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "pickup_started", "", nil)
-	WriteJSON(w, http.StatusOK, updated)
+	WriteJSON(w, http.StatusOK, booking)
 }
 
 // FinishPickup closes a partial pickup. Items that were not actually collected
@@ -1500,8 +1498,8 @@ func (h *BookingHandler) UpdateItemPickup(w http.ResponseWriter, r *http.Request
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
-	if booking.Status != "picked_up" {
-		WriteError(w, http.StatusBadRequest, "booking must be in picked_up status")
+	if !canCollect(booking.Status) {
+		WriteError(w, http.StatusBadRequest, "booking must be confirmed, approved or picked_up")
 		return
 	}
 
@@ -1525,7 +1523,18 @@ func (h *BookingHandler) UpdateItemPickup(w http.ResponseWriter, r *http.Request
 		pickupStatus = pgtype.Text{String: req.PickupStatus, Valid: true}
 	}
 
-	item, err := h.Q.UpdateBookingItemPickupStatus(r.Context(), db.UpdateBookingItemPickupStatusParams{
+	// The tick and the status change that follows from it are one change.
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
+		return
+	}
+	defer tx.Rollback(r.Context()) //nolint:errcheck
+	if !canCollect(booking.Status) {
+		WriteError(w, http.StatusBadRequest, "booking must be confirmed, approved or picked_up")
+		return
+	}
+
+	item, err := txh.Q.UpdateBookingItemPickupStatus(r.Context(), db.UpdateBookingItemPickupStatusParams{
 		ID: itemID, GroupID: claims.GroupID, BookingID: bookingID,
 		PickupStatus: pickupStatus,
 	})
@@ -1535,9 +1544,20 @@ func (h *BookingHandler) UpdateItemPickup(w http.ResponseWriter, r *http.Request
 	}
 
 	if req.PickupStatus == "picked_up" {
-		LogArticleEvent(r.Context(), h.Q, claims, item.ArticleID, "picked_up", "Picked up", map[string]string{
+		LogArticleEvent(r.Context(), txh.Q, claims, item.ArticleID, "picked_up", "Picked up", map[string]string{
 			"booking_id": formatUUID(bookingID),
 		})
+		err = txh.startPickup(r.Context(), claims, booking, "")
+	} else {
+		err = txh.revertEmptyPickup(r.Context(), claims, booking)
+	}
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
+	if err != nil {
+		slog.Error("failed to update pickup", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return
 	}
 
 	WriteJSON(w, http.StatusOK, item)
@@ -1566,8 +1586,8 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
-	if booking.Status != "picked_up" {
-		WriteError(w, http.StatusBadRequest, "booking must be in picked_up status")
+	if !canCollect(booking.Status) {
+		WriteError(w, http.StatusBadRequest, "booking must be confirmed, approved or picked_up")
 		return
 	}
 
@@ -1589,8 +1609,8 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context()) //nolint:errcheck
-	if booking.Status != "picked_up" {
-		WriteError(w, http.StatusBadRequest, "booking must be in picked_up status")
+	if !canCollect(booking.Status) {
+		WriteError(w, http.StatusBadRequest, "booking must be confirmed, approved or picked_up")
 		return
 	}
 
@@ -1648,6 +1668,12 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 	})
 	txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "swap",
 		"Bytte ut "+oldName+" mot "+newName+" vid utlämningen.", nil)
+	// A swapped-in item counts as collected.
+	if err := txh.startPickup(r.Context(), claims, booking, ""); err != nil {
+		slog.Error("failed to start pickup", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to swap article")
+		return
+	}
 	if err := tx.Commit(r.Context()); err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to swap article")
 		return

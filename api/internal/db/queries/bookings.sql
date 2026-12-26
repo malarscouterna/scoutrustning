@@ -302,7 +302,11 @@ WHERE group_id = @group_id
 ORDER BY type, name;
 
 -- name: UpdateBookingItemPickupStatus :one
-UPDATE booking_items SET pickup_status = @pickup_status
+-- Clearing the pickup also clears any return registered for the item, which
+-- would otherwise stop it from reserving the article.
+UPDATE booking_items SET pickup_status = sqlc.narg('pickup_status'),
+    return_status = CASE WHEN sqlc.narg('pickup_status')::text IS NULL THEN NULL ELSE return_status END,
+    expected_return_date = CASE WHEN sqlc.narg('pickup_status')::text IS NULL THEN NULL ELSE expected_return_date END
 WHERE id = @id AND group_id = @group_id AND booking_id = @booking_id
 RETURNING *;
 
@@ -313,6 +317,17 @@ RETURNING *;
 UPDATE booking_items
 SET pickup_status = 'not_picked_up', return_status = NULL, expected_return_date = NULL
 WHERE booking_id = @booking_id AND group_id = @group_id AND pickup_status IS NULL;
+
+-- name: RestoreReleasedBookingItem :exec
+UPDATE booking_items SET pickup_status = NULL
+WHERE id = @id AND group_id = @group_id AND booking_id = @booking_id
+    AND pickup_status = 'not_picked_up';
+
+-- name: GetLatestPickupStartedEvent :one
+SELECT * FROM booking_events
+WHERE booking_id = @booking_id AND group_id = @group_id AND event_type = 'pickup_started'
+ORDER BY created_at DESC
+LIMIT 1;
 
 -- name: SwapBookingItemArticle :one
 UPDATE booking_items SET article_id = @new_article_id, pickup_status = 'swapped'

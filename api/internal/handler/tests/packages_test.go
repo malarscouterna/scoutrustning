@@ -1262,8 +1262,7 @@ func TestPackageFlow_ApplyPickedUpSkipsApprovalItems(t *testing.T) {
 
 	t.Run("picked_up: only articles needing no approval, with requires_approval reported", func(t *testing.T) {
 		id := confirmed("2026-09-01", "2026-09-03")
-		status, body := doJSON(t, leader, "POST", "/api/v1/bookings/"+id+"/pickup", nil)
-		wantStatus(t, status, http.StatusOK, body)
+		tickFirstItem(t, leader, id)
 		resp := apply(id)
 		if resp["added"] != float64(3) {
 			t.Errorf("expected 3 added (2 spades + 1 hammer), got %v", resp)
