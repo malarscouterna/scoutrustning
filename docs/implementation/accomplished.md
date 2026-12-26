@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### Choose lines and quantities when adding from a kit
+
+The kit dialog lets each line be left out or given another quantity, capped by what is free for the booking's dates. `apply-package` takes the choice as `lines`. Kit covers are now shown in their own proportions instead of the blurred-fill square. See [packages.md](packages.md) and [API.md](../API.md).
+
 ### Reopened bookings get a new draft deadline
 
 A booking reopened to draft counted its auto-archive deadline from creation, so an older one could be cancelled within the hour. The deadline now starts over at each reopening, and the archive warning is sent again for the new deadline. See "Availability" notes in [SPEC.md](SPEC.md).

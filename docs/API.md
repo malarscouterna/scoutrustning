@@ -577,6 +577,14 @@ Lines that are stale or have fewer free articles than requested are added as far
 {"package_id": "uuid"}
 ```
 
+`lines` (optional) chooses what to add instead of every line in full: only the listed lines are added, each with the given quantity, which may be lower or higher than the package's. A line is identified by its product type and location and must be in the package.
+
+```json
+{"package_id": "uuid", "lines": [{"commercial_name": "Tält", "location_id": "uuid", "quantity": 3}]}
+```
+
+`requested` in the response is then the chosen quantity, and lines left out are not reported. Availability and approval rules are the same as without `lines`: more than is free is added as far as possible and reported. `400 invalid request body` for an empty list, a line given twice, a quantity outside 1-999, or `lines` together with `missing_only`, `commercial_name` or `location_id`. `409 package_line_gone` (nothing added) when a listed line is not in the package.
+
 Optional fields, used to add what a compared booking is short of: `"missing_only": true` adds each line's quantity minus what the booking already holds (nothing where it has enough), and `commercial_name` together with `location_id` limits the call to one line (`400 invalid request body` if only one is given). `requested` in the response is then the shortfall.
 
 **Response** `200`
@@ -592,7 +600,7 @@ Optional fields, used to add what a compared booking is short of: `"missing_only
 ```
 `added` at the top is the total number of articles added. `reason` is `""` (line added in full), `"stale"` (no non-archived article remains for the line), `"insufficient_availability"` (fewer free articles than requested for the booking's dates) or `"requires_approval"` (the booking is `picked_up` and the remaining free articles need approval). The response does not include the updated booking - refetch `GET /bookings/{id}`.
 
-**Errors** `400` (`booking is not editable`, `package_id required`) | `403` | `404` (booking, or package that does not exist, belongs to another group or is above the caller's access level) | `409` `package_archived`
+**Errors** `400` (`booking is not editable`, `package_id required`, `invalid request body`) | `403` | `404` (booking, or package that does not exist, belongs to another group or is above the caller's access level) | `409` `package_archived`, `package_line_gone`
 
 ### `DELETE /api/v1/bookings/{id}/items/{itemId}`
 Remove an item from an editable booking. Access: creator, primary-team member, a share with `edit` permission, or equipment manager. Removing the only collected item of a `picked_up` booking restores the status it had before the pickup.

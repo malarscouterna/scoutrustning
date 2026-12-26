@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { EquipmentPackage } from '#lib/api/client.ts';
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
@@ -8,9 +9,11 @@
 		pkg: EquipmentPackage;
 		/** Shows the access level the package is visible from (for people who manage packages). */
 		showVisibility?: boolean;
+		/** Replaces the plain list of lines (for example to choose among them). */
+		lines?: Snippet;
 	}
 
-	let { pkg, showVisibility = false }: Props = $props();
+	let { pkg, showVisibility = false, lines }: Props = $props();
 </script>
 
 {#if pkg.image}
@@ -43,6 +46,8 @@
 	<h4 class="text-sm font-medium mb-1">{m.package_lines_heading()}</h4>
 	{#if pkg.items.length === 0}
 		<p class="text-xs text-neutral-500">{m.package_picker_no_lines()}</p>
+	{:else if lines}
+		{@render lines()}
 	{:else}
 		<ul class="space-y-1">
 			{#each pkg.items as item (item.id)}

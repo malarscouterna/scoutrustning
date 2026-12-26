@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import {
+		ApiError,
 		createApiClient,
 		type ApplyPackageResult,
-		type EquipmentPackage
+		type EquipmentPackage,
+		type PackageItem
 	} from '#lib/api/client.ts';
+	import { productName } from '#lib/articles.ts';
 	import { translateError } from '#lib/errors.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import PackageBrowser from './PackageBrowser.svelte';
 	import PackageDetail from './PackageDetail.svelte';
+	import QuantityStepper from './QuantityStepper.svelte';
 
 	interface Props {
 		bookingId: string;
@@ -30,6 +34,34 @@
 
 	let selected = $derived(packages.find((p) => p.id === selectedId) ?? null);
 
+	// What can still be added for the booking's saved dates.
+	let available = $state<Awaited<ReturnType<typeof api.listAvailableArticles>>>([]);
+	let pickedUp = $state(false);
+	// The caller's changes to the open package, per line id.
+	let excluded = $state<Record<string, boolean>>({});
+	let quantities = $state<Record<string, number>>({});
+
+	// One entry per line of the open package. The server enforces the same rules.
+	let choices = $derived((selected?.items ?? []).map(toChoice));
+	let chosen = $derived(choices.filter((c) => c.checked));
+
+	function toChoice(item: PackageItem) {
+		const inLine = available.filter(
+			(a) => a.location_id === item.location_id && productName(a) === item.commercial_name
+		);
+		// A picked-up booking takes nothing that needs approval.
+		const free = pickedUp ? inLine.filter((a) => a.approval_level === 'none').length : inLine.length;
+		const max = Math.min(free, 999);
+		return {
+			item,
+			free,
+			max,
+			needsApproval: free < item.quantity && free < inLine.length,
+			checked: max > 0 && !excluded[item.id],
+			quantity: Math.max(1, Math.min(quantities[item.id] ?? item.quantity, max))
+		};
+	}
+
 	let dialogEl = $state<HTMLDivElement | null>(null);
 	let scrollEl = $state<HTMLDivElement | null>(null);
 	let browserEl = $state<HTMLDivElement | null>(null);
@@ -38,15 +70,23 @@
 	let listScrollTop = 0;
 	let restoreFocusEl: HTMLElement | null = null;
 
-	onMount(async () => {
-		restoreFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	async function load() {
 		try {
-			packages = await api.listPackages();
+			const [list, detail] = await Promise.all([api.listPackages(), api.getBooking(bookingId)]);
+			const { start_date, end_date, status } = detail.booking;
+			available = await api.listAvailableArticles(start_date, end_date, { exclude_booking_id: bookingId });
+			pickedUp = status === 'picked_up';
+			packages = list;
 		} catch (e) {
 			error = translateError(e);
 		} finally {
 			loading = false;
 		}
+	}
+
+	onMount(() => {
+		restoreFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		load();
 	});
 
 	$effect(() => {
@@ -61,6 +101,9 @@
 	async function selectPackage(pkg: EquipmentPackage) {
 		listScrollTop = scrollEl?.scrollTop ?? 0;
 		selectedId = pkg.id;
+		excluded = {};
+		quantities = {};
+		error = '';
 		await tick();
 		// The detail step starts at the top, with focus on its first control.
 		if (scrollEl) scrollEl.scrollTop = 0;
@@ -79,15 +122,28 @@
 	}
 
 	async function apply() {
-		if (!selected || applying) return;
+		if (!selected || applying || chosen.length === 0) return;
 		applying = true;
 		error = '';
 		const pkg = selected;
 		let result: ApplyPackageResult;
 		try {
-			result = await api.applyPackage(bookingId, pkg.id, duringPickup);
+			result = await api.applyPackage(
+				bookingId,
+				pkg.id,
+				chosen.map((c) => ({
+					commercial_name: c.item.commercial_name,
+					location_id: c.item.location_id,
+					quantity: c.quantity
+				})),
+				duringPickup
+			);
 		} catch (e) {
-			error = translateError(e);
+			const message = translateError(e);
+			// The package changed meanwhile: show it as it is now.
+			if (e instanceof ApiError && e.message === 'package_line_gone') await load();
+			error = message;
+			if (scrollEl) scrollEl.scrollTop = 0;
 			applying = false;
 			return;
 		}
@@ -142,16 +198,52 @@
 			{#if !loading && selected}
 				<!-- Step 2: what the package contains, before anything is added -->
 				<button type="button" bind:this={backButtonEl} onclick={backToList} disabled={applying} class="text-sm text-blue-700 underline disabled:opacity-50">{m.btn_back()}</button>
-				<PackageDetail pkg={selected} />
+				<PackageDetail pkg={selected}>
+					{#snippet lines()}
+						<ul class="space-y-2">
+							{#each choices as c (c.item.id)}
+								<li class="flex items-center gap-2 border rounded p-2">
+									<label class="flex flex-1 min-w-0 items-start gap-2">
+										<input
+											type="checkbox"
+											checked={c.checked}
+											disabled={applying || c.max === 0}
+											onchange={(e) => (excluded[c.item.id] = !e.currentTarget.checked)}
+											class="mt-0.5 h-4 w-4 shrink-0"
+										/>
+										<span class="block min-w-0 text-sm break-words" class:text-neutral-400={c.max === 0}>
+											<span class="block font-medium">{c.item.commercial_name}</span>
+											<span class="block text-xs text-neutral-500">{c.item.location_name}</span>
+											{#if c.item.stale}
+												<span class="block text-xs text-orange-600">{m.package_picker_line_stale()}</span>
+											{:else}
+												<span class="block text-xs {c.free < c.item.quantity ? 'text-orange-600' : 'text-neutral-500'}">{m.package_picker_line_counts({ planned: String(c.item.quantity), free: String(c.free) })}</span>
+												{#if c.needsApproval}
+													<span class="block text-xs text-orange-600">{m.package_reason_requires_approval()}</span>
+												{/if}
+											{/if}
+										</span>
+									</label>
+									{#if c.checked}
+										<QuantityStepper value={c.quantity} max={c.max} disabled={applying} onChange={(v) => (quantities[c.item.id] = v)} />
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/snippet}
+				</PackageDetail>
 			{/if}
 		</div>
 
 		{#if selected}
-			<div class="flex gap-3 px-4 py-3 border-t">
+			<div class="flex flex-wrap items-center gap-3 px-4 py-3 border-t">
+				{#if chosen.length === 0 && selected.items.length > 0}
+					<p class="basis-full text-xs text-neutral-500" role="status">{m.package_picker_none_selected()}</p>
+				{/if}
 				<button
 					type="button"
 					onclick={apply}
-					disabled={applying}
+					disabled={applying || chosen.length === 0}
 					class="bg-blue-700 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
 				>{applying ? m.btn_loading() : m.package_picker_confirm()}</button>
 				<button type="button" onclick={onClose} disabled={applying} class="border rounded px-4 py-2 text-sm text-neutral-700 disabled:opacity-50">{m.btn_cancel()}</button>

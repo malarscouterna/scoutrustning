@@ -167,16 +167,17 @@ Ett kit är en färdig uppsättning utrustning, till exempel allt som behövs f�
 
 1. Klicka **Lägg till ett kit**. Kiten visas som rutnät med omslagsbilder (eller som lista - byt med **Lista**/**Rutnät**, valet sparas). Sök på namn, beskrivning eller tagg, eller klicka på en eller flera taggar för att filtrera - då visas kit som har alla valda taggar. **Rensa filter** återställer.
 2. Klicka på ett kit för att se bild, beskrivning och exakt vad det innehåller. **← Tillbaka** tar dig till listan igen med dina sökord, taggval och scrollposition kvar.
-3. Klicka **Lägg till i bokningen**. Utrustningen läggs till utöver det som redan finns i bokningen.
-4. Överst på sidan visas en sammanfattning av vad som lades till. Den ligger kvar tills du stänger den.
+3. Alla rader med ledig utrustning är förvalda med kitets antal. Bocka ur det du inte vill ha och ändra antalet med **−** och **+** - fler eller färre än kitet föreslår, men aldrig fler än vad som är ledigt under bokningens datum. Varje rad visar hur många kitet har och hur många som är lediga. Rader utan lediga artiklar kan inte väljas.
+4. Klicka **Lägg till i bokningen**. Utrustningen läggs till utöver det som redan finns i bokningen.
+5. Överst på sidan visas en sammanfattning av vad som lades till. Den ligger kvar tills du stänger den.
 
 **Bra att veta:**
 
 - Kitet läggs till för bokningens sparade datum. Har du ändrat datum på redigeringssidan måste du spara dem först - tills dess är knappen avstängd.
 - Om bokningen redan var inskickad eller godkänd öppnas den som utkast när något läggs till, precis som vid andra ändringar, och måste skickas in igen.
-- Antalen i ett kit är förslag. Du kan ta bort eller lägga till artiklar i bokningen efteråt som vanligt.
-- Är utrustningen upptagen under bokningens datum, eller finns den inte kvar, läggs så många som möjligt till. Sammanfattningen visar varje rad som inte kunde läggas till fullt ut och varför.
-- När du bygger en bokning läggs artiklar som kräver godkännande till som vanligt och märks i listan, precis som när du lägger till dem en och en. Vid utlämning läggs de inte till - de raderna visas i sammanfattningen med orsaken att de kräver godkännande.
+- Antalen i ett kit är förslag. Dina val i dialogen ändrar inte kitet, och du kan ta bort eller lägga till artiklar i bokningen efteråt som vanligt.
+- Är utrustningen upptagen under bokningens datum, eller finns den inte kvar, syns det på raden. Hinner någon annan före medan dialogen är öppen läggs så många som möjligt till, och sammanfattningen visar varje rad som inte kunde läggas till fullt ut och varför.
+- När du bygger en bokning läggs artiklar som kräver godkännande till som vanligt och märks i listan, precis som när du lägger till dem en och en. När bokningen redan är uthämtad kan de inte läggas till - raden visar att de kräver godkännande.
 - Du ser bara kit som är synliga för din åtkomstnivå. Ser du inga kit har ingen skapat något som du får använda än.
 - På en artikels sida visas under **Ingår i kit** vilka kit utrustningstypen ingår i, med antal. Klicka på ett kit för att se vad det innehåller.
 

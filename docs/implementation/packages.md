@@ -25,7 +25,9 @@ The rest of this document is the full design.
   `GET /packages/catalog` for the line picker.
 - Free-text `tags` and an optional cover image (own `product_images` row; upload, reuse of a shared image, remove) - not in the original design.
 - Applying a package to a booking, additively, as one item change with a
-  per-line report.
+  per-line report. The dialog sends the chosen lines and quantities (`lines`);
+  the free counts it shows come from `GET /articles/availability/articles` for
+  the booking's dates, and the server applies the same rules again.
 
 **Differences from the design**
 - A line's `commercial_name` is the availability grouping key: the article's

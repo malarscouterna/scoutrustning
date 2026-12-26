@@ -345,6 +345,9 @@ export interface PackageInput {
 	from_booking_id?: string;
 }
 
+/** A line chosen when applying a package, with the wanted quantity. */
+export type ApplyPackageLine = PackageLineInput;
+
 export type ApplyPackageReason = '' | 'stale' | 'insufficient_availability' | 'requires_approval';
 
 export interface ApplyPackageResult {
@@ -738,8 +741,8 @@ export function createApiClient(opts: FetchOptions = {}) {
 		// must be resubmitted). No-op for drafts.
 		reopenBooking: (id: string) =>
 			requestMut<Booking>(`/bookings/${id}/reopen`, 'POST', {}, opts),
-		applyPackage: (bookingId: string, packageId: string, duringPickup = false) =>
-			requestMut<ApplyPackageResult>(`/bookings/${bookingId}/apply-package${pickupQuery(duringPickup)}`, 'POST', { package_id: packageId }, opts),
+		applyPackage: (bookingId: string, packageId: string, lines: ApplyPackageLine[], duringPickup = false) =>
+			requestMut<ApplyPackageResult>(`/bookings/${bookingId}/apply-package${pickupQuery(duringPickup)}`, 'POST', { package_id: packageId, lines }, opts),
 		comparePackage: (bookingId: string, packageId: string) =>
 			request<PackageComparison>(`/bookings/${bookingId}/compare-package?package_id=${packageId}`, opts),
 		/** Adds what the booking is short of, for one line or for the whole package. */
@@ -794,7 +797,7 @@ export function createApiClient(opts: FetchOptions = {}) {
 			if (params?.exclude_booking_id) query.set('exclude_booking_id', params.exclude_booking_id);
 			if (params?.commercial_name) query.set('commercial_name', params.commercial_name);
 			if (params?.exclude_own_items === false) query.set('exclude_own_items', 'false');
-			return request<{ id: string; commercial_name: string; common_name: string; location_name: string; place: string; status: string; expected_available_date: string | null }[]>(`/articles/availability/articles?${query}`, opts);
+			return request<{ id: string; commercial_name: string; common_name: string; location_id: string; location_name: string; place: string; status: string; approval_level: string; expected_available_date: string | null }[]>(`/articles/availability/articles?${query}`, opts);
 		},
 		returnBooking: (id: string) =>
 			requestMut<Booking>(`/bookings/${id}/return`, 'POST', {}, opts),
