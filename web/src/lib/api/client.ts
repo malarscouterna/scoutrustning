@@ -357,6 +357,8 @@ export interface ApplyPackageResult {
 		location_name: string;
 		requested: number;
 		added: number;
+		/** What the booking held of the line before the call. */
+		in_booking: number;
 		reason: ApplyPackageReason;
 	}[];
 }

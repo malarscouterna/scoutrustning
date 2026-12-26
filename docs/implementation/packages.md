@@ -28,6 +28,9 @@ The rest of this document is the full design.
   per-line report. The dialog sends the chosen lines and quantities (`lines`);
   the free counts it shows come from `GET /articles/availability/articles` for
   the booking's dates, and the server applies the same rules again.
+  Each line also shows how many the booking already holds (not counting
+  `not_picked_up` items); the proposed quantity is the shortfall, and a covered
+  line starts unticked.
 
 **Differences from the design**
 - A line's `commercial_name` is the availability grouping key: the article's

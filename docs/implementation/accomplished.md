@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2026-12-26
 
+### What the booking already holds is named while editing it
+
+Availability leaves out every reserved article, the booking's own included, so equipment already added looked taken. "Lägg till från kit" now shows per line how many are already in the booking, proposes only the shortfall and leaves a covered line unticked. The add-item sheet keeps groups whose free units are all in the booking and counts free units as the server picks them; `/browse` in booking mode and the article page say how many are booked. Items not picked up do not count. `apply-package` lines carry `in_booking` (see [API.md](../API.md)).
+
 ### Team notifications follow the team by default again
 
 On the profile, "Föredra gemensam" again means no own choice and is highlighted until the person picks "Alltid" or "Aldrig". The team/role rows are collapsed by default behind "Anpassa". See [notifications.md](notifications.md#dispatch-and-suppression).

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { createApiClient, type AvailabilityGroup, type ArchiveConflict } from '#lib/api/client.ts';
+	import { createApiClient, type AvailabilityGroup, type ArchiveConflict, type BookingItem } from '#lib/api/client.ts';
 	import ArchiveConflicts from '#lib/components/ArchiveConflicts.svelte';
 	import type { TeamMembership } from '#lib/user.ts';
 	import { msg } from '#lib/msg.ts';
@@ -8,6 +8,7 @@
 	import { translateError } from '#lib/errors.ts';
 	import { canBook, isManager as isManagerUser } from '#lib/user.ts';
 	import { articleRemovalPriority, productName } from '#lib/articles.ts';
+	import { groupKey, inBookingCounts } from '#lib/catalog.ts';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
 	import { afterNavigate, beforeNavigate, refreshAll } from '$app/navigation';
@@ -279,7 +280,7 @@
 			visible = visible.filter((group) =>
 				cart.active && cartAvailabilityReady
 					? (availabilityMap.get(group.key) ?? 0) > 0 ||
-						(cartCountMap.get(group.key) ?? 0) > 0
+						(cartCountMap.get(bookedKey(group)) ?? 0) > 0
 					: group.availableCount > 0
 			);
 		}
@@ -453,6 +454,15 @@
 	let cartBookingDates = $state<{ start: string; end: string; teamName: string | null } | null>(null);
 	let availabilityMap = $state<Map<string, number>>(new Map());
 	let cartCountMap = $state<Map<string, number>>(new Map());
+	let cartArticleIds = $state<Set<string>>(new Set());
+
+	function heldArticleIds(items: BookingItem[]): Set<string> {
+		return new Set(items.filter((i) => i.pickup_status !== 'not_picked_up').map((i) => i.article_id));
+	}
+
+	/** The key cartCountMap uses; availability and equipment groups go by name. */
+	const bookedKey = (group: EquipmentGroup) =>
+		groupKey({ commercial_name: group.commercialName, location_id: group.locationId });
 	/** The availability map above belongs to the active cart's dates. */
 	let cartAvailabilityReady = $state(false);
 	let addingToCart = $state<string | null>(null);
@@ -484,12 +494,8 @@
 		availabilityMap = availability;
 		cartAvailabilityReady = true;
 
-		const counts = new Map<string, number>();
-		for (const item of items) {
-			const key = `${productName(item)}||${item.location_name}`;
-			counts.set(key, (counts.get(key) ?? 0) + 1);
-		}
-		cartCountMap = counts;
+		cartCountMap = inBookingCounts(items);
+		cartArticleIds = heldArticleIds(items);
 	}
 
 	$effect(() => {
@@ -497,6 +503,7 @@
 			cartBookingDates = null;
 			availabilityMap = new Map();
 			cartCountMap = new Map();
+			cartArticleIds = new Set();
 			cartAvailabilityReady = false;
 			return;
 		}
@@ -507,6 +514,7 @@
 		cartBookingDates = null;
 		availabilityMap = new Map();
 		cartCountMap = new Map();
+		cartArticleIds = new Set();
 		cartAvailabilityReady = false;
 		api
 			.getBooking(id)
@@ -517,12 +525,8 @@
 					end: booking.end_date,
 					teamName: booking.team_name
 				};
-				const counts = new Map<string, number>();
-				for (const item of items) {
-					const key = `${productName(item)}||${item.location_name}`;
-					counts.set(key, (counts.get(key) ?? 0) + 1);
-				}
-				cartCountMap = counts;
+				cartCountMap = inBookingCounts(items);
+				cartArticleIds = heldArticleIds(items);
 				return api.checkAvailability(booking.start_date, booking.end_date);
 			})
 			.then((available: AvailabilityGroup[] | undefined) => {
@@ -542,6 +546,7 @@
 				cartBookingDates = null;
 				availabilityMap = new Map();
 				cartCountMap = new Map();
+				cartArticleIds = new Set();
 				cartAvailabilityReady = false;
 			});
 
@@ -881,7 +886,8 @@
 								{grouping}
 								cartActive={cart.active}
 								cartAvailable={availabilityMap.get(group.key) ?? 0}
-								inCart={cartCountMap.get(group.key) ?? 0}
+								inCart={cartCountMap.get(bookedKey(group)) ?? 0}
+								{cartArticleIds}
 								adding={addingToCart === group.key}
 								removing={removingFromCart === group.key}
 								{managerMode}
@@ -922,6 +928,8 @@
 											showMetadata={true}
 											cartActive={cart.active}
 											cartAvailable={availabilityMap.get(group.key) ?? 0}
+											inCart={cartCountMap.get(bookedKey(group)) ?? 0}
+											{cartArticleIds}
 											{access}
 											{managerMode}
 											{isManager}
@@ -943,7 +951,8 @@
 								{grouping}
 								cartActive={cart.active}
 								cartAvailable={availabilityMap.get(group.key) ?? 0}
-								inCart={cartCountMap.get(group.key) ?? 0}
+								inCart={cartCountMap.get(bookedKey(group)) ?? 0}
+								{cartArticleIds}
 								adding={addingToCart === group.key}
 								removing={removingFromCart === group.key}
 								{managerMode}

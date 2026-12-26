@@ -735,6 +735,7 @@
 		bookingId={booking.id}
 		startDate={booking.start_date}
 		endDate={booking.end_date}
+		{items}
 		onAdded={async () => { await reload(); showAddItemSheet = false; }}
 		onClose={() => showAddItemSheet = false}
 	/>
