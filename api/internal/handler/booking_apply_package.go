@@ -57,6 +57,8 @@ type applyPackageLineResult struct {
 	LocationName   string `json:"location_name"`
 	Requested      int    `json:"requested"`
 	Added          int    `json:"added"`
+	// InBooking is what the booking held of the line before this call.
+	InBooking int `json:"in_booking"`
 	// Reason is empty when the line was added in full.
 	Reason string `json:"reason"`
 }
@@ -169,20 +171,21 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 			lines[i].Quantity = wanted[packageLineKey{name: lines[i].CommercialName, location: lines[i].LocationID}]
 		}
 	}
+	// Counted under the lock, so a repeated request with missing_only adds
+	// nothing twice.
+	items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+		BookingID: bookingID, GroupID: claims.GroupID,
+	})
+	if err != nil {
+		slog.Error("failed to list booking items", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to apply package")
+		return
+	}
+	booked := map[packageLineKey]int{}
+	for _, line := range bookingLines(items) {
+		booked[line.key] = line.quantity
+	}
 	if req.MissingOnly {
-		// Counted under the lock, so a repeated request adds nothing twice.
-		items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
-			BookingID: bookingID, GroupID: claims.GroupID,
-		})
-		if err != nil {
-			slog.Error("failed to list booking items", "error", err)
-			WriteError(w, http.StatusInternalServerError, "failed to apply package")
-			return
-		}
-		booked := map[packageLineKey]int{}
-		for _, line := range bookingLines(items) {
-			booked[line.key] = line.quantity
-		}
 		for i := range lines {
 			have := booked[packageLineKey{name: lines[i].CommercialName, location: lines[i].LocationID}]
 			lines[i].Quantity = max(lines[i].Quantity-int32(have), 0)
@@ -218,6 +221,7 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 			LocationName:   line.LocationName,
 			Requested:      int(line.Quantity),
 			Added:          len(picked),
+			InBooking:      booked[packageLineKey{name: line.CommercialName, location: line.LocationID}],
 		}
 		switch {
 		case line.AvailableArticles == 0:

@@ -313,7 +313,7 @@ Check available article counts grouped by commercial_name for a date range.
 - `location_id` - filter by location UUID
 - `bookable_only` - `true` (default) hides items with `approval_level` != `none`, `false` shows all
 
-Results are grouped by commercial_name + location. Same product in different locations shows as separate groups.
+Results are grouped by commercial_name + location. Same product in different locations shows as separate groups. An article without a commercial name is grouped, and returned in `commercial_name`, under its common name, which is also what booking items are added by. Every reserved article is left out of the counts, including those on the caller's own booking.
 
 **Response** `200`
 
@@ -592,13 +592,13 @@ Optional fields, used to add what a compared booking is short of: `"missing_only
 {
   "added": 4,
   "items": [
-    {"commercial_name": "Tält", "location_name": "Kammaren", "requested": 2, "added": 2, "reason": ""},
-    {"commercial_name": "Stormkök", "location_name": "Kammaren", "requested": 2, "added": 1, "reason": "insufficient_availability"},
-    {"commercial_name": "Gammal", "location_name": "Kammaren", "requested": 1, "added": 0, "reason": "stale"}
+    {"commercial_name": "Tält", "location_name": "Kammaren", "requested": 2, "added": 2, "in_booking": 0, "reason": ""},
+    {"commercial_name": "Stormkök", "location_name": "Kammaren", "requested": 2, "added": 1, "in_booking": 0, "reason": "insufficient_availability"},
+    {"commercial_name": "Gammal", "location_name": "Kammaren", "requested": 1, "added": 0, "in_booking": 0, "reason": "stale"}
   ]
 }
 ```
-`added` at the top is the total number of articles added. `reason` is `""` (line added in full), `"stale"` (no non-archived article remains for the line), `"insufficient_availability"` (fewer free articles than requested for the booking's dates) or `"requires_approval"` (the booking is `picked_up` and the remaining free articles need approval). The response does not include the updated booking - refetch `GET /bookings/{id}`.
+`added` at the top is the total number of articles added. `reason` is `""` (line added in full), `"stale"` (no non-archived article remains for the line), `"insufficient_availability"` (fewer free articles than requested for the booking's dates) or `"requires_approval"` (the booking is `picked_up` and the remaining free articles need approval). `requested` is what was asked for on top of the booking (with `missing_only`, the shortfall), so what the booking already holds is never counted as unavailable; `in_booking` is what it held of the line before the call, not counting `not_picked_up` items. The response does not include the updated booking - refetch `GET /bookings/{id}`.
 
 **Errors** `400` (`booking is not editable`, `package_id required`, `invalid request body`) | `403` | `404` (booking, or package that does not exist, belongs to another group or is above the caller's access level) | `409` `package_archived`, `package_line_gone`
 
