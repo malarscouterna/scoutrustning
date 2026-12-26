@@ -541,6 +541,8 @@ A change to a `submitted`, `approved`, `confirmed` or `rejected` booking returns
 ```json
 {"commercial_name": "Sibley", "quantity": 2, "location_name": "Hajkförrådet"}
 ```
+A `picked_up` booking is never reopened for approval, so only articles with `approval_level` `none` can be added to it: `409 pickup_add_requires_approval` when the request could only be met with articles that need approval.
+
 `location_name` is optional - if omitted, assigns from any location. `commercial_name` is the product type name: for articles without a commercial name it is their `common_name`, as in availability grouping.
 
 **Response** `201` | `400` | `404` | `409` (not enough available)
@@ -834,7 +836,7 @@ To report an issue discovered at pickup, use `POST /api/v1/issues` separately af
 **Response** `200` | `400` | `403` | `404`
 
 ### `POST /api/v1/bookings/{id}/items/{itemId}/swap`
-Replace the article on a booking item during pickup. The new article must be available for the booking's date range. Sets pickup_status to `swapped`, which counts as collected. Booking must be `confirmed`, `approved` or `picked_up`; a swap on one of the first two starts the pickup. Access: creator, team members, or equipment manager. Logs a `picked_up` article event for the new article.
+Replace the article on a booking item during pickup. The new article must be available for the booking's date range. The new article must have `approval_level` `none`, or be the same product type with no stricter level than the article it replaces (`409 pickup_add_requires_approval`). Sets pickup_status to `swapped`, which counts as collected. Booking must be `confirmed`, `approved` or `picked_up`; a swap on one of the first two starts the pickup. Access: creator, team members, or equipment manager. Logs a `picked_up` article event for the new article.
 
 **Body**
 ```json

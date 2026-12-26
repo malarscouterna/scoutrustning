@@ -273,7 +273,7 @@ Ticking a `not_picked_up` item as picked up, or undoing a return, reclaims the a
 
 ## Swapped-in article with a higher approval level
 
-A swap (automatic or manual) can put an article on a booking that needs a higher approval level than the one it replaces, without re-evaluating approval.
+The automatic swaps (on a date change, on archive, and for delayed or broken items, including the nightly job) pick an equivalent unit without looking at its approval level. They can put an article on a booking that needs a higher approval level than the one it replaces, without re-evaluating approval. The manual swap at pickup does check it.
 
 ## Ended bookings first in the delayed-return swap queue
 
