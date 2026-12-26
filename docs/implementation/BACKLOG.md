@@ -278,3 +278,23 @@ The automatic swaps (on a date change, on archive, and for delayed or broken ite
 ## Guided tours
 
 Short driver.js tours with per-user status, alongside the user guide. Designed, not implemented - see [tours.md](tours.md).
+
+## Shared dialog shell for kit and merge dialogs
+
+`SheetDialog.svelte` is used by some dialogs, but `AddToPackageSheet`, `PackagePicker`, `PackageViewDialog`, the dialog in `PackagesTab` and `MergeBookingDialog` build the same overlay, focus and Escape handling themselves. Move them to `SheetDialog`. It traps Tab inside the dialog, which is a behaviour change for any that do not today.
+
+## Duplicated pre-lock permission and status checks
+
+Booking handlers that take the assignment lock (`lockBookingForAssignment`) check permission and status before the lock and then repeat the status check after it. Decide which checks belong on which side and share them.
+
+## Concurrent kit line edits can lose a change
+
+`updatePackageLines` (`web/src/lib/packageLines.ts`) reads the package and then PUTs all its lines. A change saved by someone else between the two is overwritten. Fixing it needs a per-line endpoint or a version check on `PUT /packages/{id}`.
+
+## Older dead code on main
+
+- `web/src/lib/components/AvailabilityPicker.svelte` is not imported anywhere.
+- 13 sqlc queries have no caller: `GetLocationByName`, `ListTeamClaimMappings`, `DeleteTeamClaimMapping`, `GetCategory`, `GetCategoryByName`, `ListBookingTeams`, `AllItemsPickedUp`, `CleanupStaleDrafts`, `GetGroupEnabledChannels`, `ArchiveOpenIssuesForArticle`, `UpdateGroupName`, `CountArticlesByLocation`, `CountArticlesByCategory`.
+- 34 message keys are unused, mostly `page_profile_*`, plus `article_link_*`, `page_article_*_individuals`, `page_issues_btn_*_closed`, `page_bookings_personal`, `page_booking_pending_approval` and `common_error`.
+- Uncalled API client methods: `getMe`, `updateArticleStatus`, `getProductImageMeta`, `replaceIssueAssignees`, `addIssueArticle`, `removeIssueArticle`. Check whether their endpoints are still needed.
+- Uncalled Go functions: `IsGruppkanalEnabled` and `ResolvePersonalEmailPolicy` (`notifications/prefs.go`), `CheckPermission` (`handler/permissions.go`). `HasRole` (`auth/auth.go`) is called only from tests.
