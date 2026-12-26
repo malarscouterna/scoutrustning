@@ -1227,5 +1227,9 @@
   "package_event_item_quantity_changed": "Ändrade antalet {name} ({location}) från {from} till {to}",
   "package_event_visibility_changed": "Ändrade synligheten från {from} till {to}",
   "package_event_archived": "Arkiverade kitet",
-  "package_event_unarchived": "Återställde kitet"
+  "package_event_unarchived": "Återställde kitet",
+  "package_save_from_booking": "Spara som kit",
+  "package_save_from_booking_note": "Kitet får bokningens utrustning, med ett antal per utrustningstyp och plats.",
+  "package_saved_from_booking": "Kitet \"{name}\" är sparat.",
+  "error_booking_has_no_items": "Bokningen har ingen utrustning att spara."
 }

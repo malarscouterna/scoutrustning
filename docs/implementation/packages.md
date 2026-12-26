@@ -53,8 +53,15 @@ survive). No `category_changed` (there are no categories). Description, tag and
 cover changes are not logged, nor are lines that move when their articles are
 renamed or relocated. Shown collapsibly in the edit form.
 
+**Save as package** ("Spara som kit" on the booking page): `POST /packages`
+with `from_booking_id`, for users meeting `package_manage_role` who may view
+the booking (a view share is enough; editing the booking is not required,
+unlike the design below). Lines are grouped by product type and location;
+`not_picked_up` items are left out. Name (prefilled from the booking title),
+description, tags and visibility are asked for.
+
 **Deferred** (see [BACKLOG.md](BACKLOG.md)): package categories and colours
-(tags are used instead), save-as-package from a booking, compare,
+(tags are used instead), compare,
 creating a package from the article page, a package indicator in browse rows.
 
 ## Purpose

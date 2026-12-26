@@ -9,14 +9,16 @@
 	} from '#lib/api/client.ts';
 	import { groupKey } from '#lib/catalog.ts';
 	import { msg } from '#lib/msg.ts';
+	import { mergeTags } from '#lib/packageTags.ts';
 	import { translateError } from '#lib/errors.ts';
-	import { accessAtLeast, type User } from '#lib/user.ts';
+	import type { User } from '#lib/user.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import CatalogSearchList from './CatalogSearchList.svelte';
 	import QuantityStepper from './QuantityStepper.svelte';
 	import PackageBrowser from './PackageBrowser.svelte';
 	import PackageCover from './PackageCover.svelte';
 	import PackageHistory from './PackageHistory.svelte';
+	import PackageMetaFields from './PackageMetaFields.svelte';
 	import PackageViewDialog from './PackageViewDialog.svelte';
 	import ImageUploadDialog from './ImageUploadDialog.svelte';
 	import SharedImageBrowser from './SharedImageBrowser.svelte';
@@ -37,10 +39,6 @@
 		available_articles: number;
 		stale: boolean;
 	}
-
-	const levels: PackageVisibility[] = ['view', 'book', 'trusted', 'manager'];
-	// A package may not be made visible above the editor's own access level.
-	let visibilityOptions = $derived(levels.filter((l) => accessAtLeast(user.max_access, l)));
 
 	let packages = $state<EquipmentPackage[]>([]);
 	let loading = $state(true);
@@ -90,18 +88,6 @@
 			.sort((a, b) => a.localeCompare(b))
 			.map((name) => ({ name }))
 	);
-	const MAX_TAGS = 10;
-	// Tags already used in the group, offered as suggestions (the server reuses their spelling).
-	let tagSuggestions = $derived.by(() => {
-		const taken = new Set(draftTags.map((t) => t.toLowerCase()));
-		const seen = new Map<string, string>();
-		for (const pkg of packages) {
-			for (const tag of pkg.tags) {
-				if (!taken.has(tag.toLowerCase()) && !seen.has(tag.toLowerCase())) seen.set(tag.toLowerCase(), tag);
-			}
-		}
-		return [...seen.values()].sort((a, b) => a.localeCompare(b, 'sv'));
-	});
 	let draftKeys = $derived(new Set(draftLines.map((l) => groupKey(l))));
 
 	async function load() {
@@ -158,28 +144,6 @@
 		showSharedBrowser = false;
 	}
 
-	function addTags(raw: string) {
-		for (const part of raw.split(',')) {
-			const tag = part.trim();
-			if (!tag || draftTags.length >= MAX_TAGS) continue;
-			if (draftTags.some((t) => t.toLowerCase() === tag.toLowerCase())) continue;
-			draftTags = [...draftTags, tag];
-		}
-		tagInput = '';
-	}
-
-	function onTagKeydown(e: KeyboardEvent) {
-		// Enter and comma add a tag; Enter must never submit the package form.
-		if (e.key === 'Enter' || e.key === ',') {
-			e.preventDefault();
-			addTags(tagInput);
-		}
-	}
-
-	function removeTag(tag: string) {
-		draftTags = draftTags.filter((t) => t !== tag);
-	}
-
 	// The cover is saved by its own requests (it needs an existing package), so a
 	// failed image never affects the package itself.
 	// The response is always stored on its own package; the editor only follows
@@ -220,16 +184,6 @@
 		draftLines = draftLines.filter((l) => l !== line);
 	}
 
-	// A tag typed but not yet confirmed with Enter still counts when saving.
-	function pendingTags(): string[] {
-		const tags = [...draftTags];
-		for (const part of tagInput.split(',')) {
-			const tag = part.trim();
-			if (tag && tags.length < MAX_TAGS && !tags.some((t) => t.toLowerCase() === tag.toLowerCase())) tags.push(tag);
-		}
-		return tags;
-	}
-
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
 		if (saving || editing === null) return;
@@ -239,7 +193,8 @@
 			name: draftName.trim(),
 			description: draftDescription.trim(),
 			visibility: draftVisibility,
-			tags: pendingTags(),
+			// A tag typed but not yet confirmed with Enter still counts when saving.
+			tags: mergeTags(draftTags, tagInput),
 			items: draftLines.map((l) => ({
 				commercial_name: l.commercial_name,
 				location_id: l.location_id,
@@ -385,53 +340,15 @@
 				<div class="bg-red-50 border border-red-200 rounded p-2 text-red-800 text-sm" role="alert">{editorError}</div>
 			{/if}
 
-			<div>
-				<label for="package-name" class="block text-sm font-medium mb-1">{m.package_name_label()}</label>
-				<input id="package-name" type="text" bind:value={draftName} maxlength="200" required class="w-full border rounded px-3 py-2 text-sm" />
-			</div>
-
-			<div>
-				<label for="package-description" class="block text-sm font-medium mb-1">{m.package_description_label()}</label>
-				<textarea id="package-description" bind:value={draftDescription} maxlength="2000" rows="3" class="w-full border rounded px-3 py-2 text-sm"></textarea>
-			</div>
-
-			<div>
-				<label for="package-visibility" class="block text-sm font-medium mb-1">{m.package_visibility_label()}</label>
-				<select id="package-visibility" bind:value={draftVisibility} class="border rounded px-2 py-1.5 text-sm">
-					{#each visibilityOptions as level}
-						<option value={level}>{msg(`team_access_${level}`) ?? level}</option>
-					{/each}
-				</select>
-				<p class="text-xs text-neutral-500 mt-1">{m.package_visibility_help()}</p>
-			</div>
-
-			<div>
-				<label for="package-tags" class="block text-sm font-medium mb-1">{m.package_tags_label()}</label>
-				{#if draftTags.length > 0}
-					<ul class="flex flex-wrap gap-1.5 mb-2">
-						{#each draftTags as tag (tag)}
-							<li class="inline-flex items-center gap-1 rounded-full bg-neutral-100 pl-3 pr-1 py-0.5 text-xs text-neutral-700">
-								{tag}
-								<button type="button" onclick={() => removeTag(tag)} aria-label={m.package_tag_remove_aria({ tag })} class="rounded-full w-5 h-5 leading-none text-neutral-500 hover:bg-neutral-200">×</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-				<input
-					id="package-tags"
-					type="text"
-					list="package-tag-suggestions"
-					bind:value={tagInput}
-					onkeydown={onTagKeydown}
-					maxlength="40"
-					disabled={draftTags.length >= MAX_TAGS}
-					class="w-full border rounded px-3 py-2 text-sm disabled:opacity-50"
-				/>
-				<datalist id="package-tag-suggestions">
-					{#each tagSuggestions as tag}<option value={tag}></option>{/each}
-				</datalist>
-				<p class="text-xs text-neutral-500 mt-1">{m.package_tags_hint()}</p>
-			</div>
+			<PackageMetaFields
+				{user}
+				{packages}
+				bind:name={draftName}
+				bind:description={draftDescription}
+				bind:visibility={draftVisibility}
+				bind:tags={draftTags}
+				bind:tagInput
+			/>
 
 			<div>
 				<h3 class="text-sm font-medium mb-1">{m.package_cover_heading()}</h3>

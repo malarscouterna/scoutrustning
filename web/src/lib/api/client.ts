@@ -309,6 +309,8 @@ export interface PackageInput {
 	archived?: boolean;
 	tags?: string[];
 	items?: PackageLineInput[];
+	/** Create only: take the lines from this booking instead of `items`. */
+	from_booking_id?: string;
 }
 
 export type ApplyPackageReason = '' | 'stale' | 'insufficient_availability' | 'requires_approval';
