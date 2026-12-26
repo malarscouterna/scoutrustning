@@ -28,7 +28,7 @@ type bookingItemType struct {
 func bookingItemCounts(items []db.ListBookingItemsRow) map[bookingItemType]int {
 	counts := make(map[bookingItemType]int)
 	for _, item := range items {
-		counts[bookingItemType{commercialName: item.CommercialName, locationName: item.LocationName}]++
+		counts[bookingItemType{commercialName: linkScopeKey(item.CommercialName, item.CommonName), locationName: item.LocationName}]++
 	}
 	return counts
 }
