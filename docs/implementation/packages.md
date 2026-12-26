@@ -7,7 +7,7 @@ Note: the UI calls packages "kit" (all user-visible text in `sv.json`/`en.json`)
 First version: backend (migration `00032`, `/api/v1/packages`,
 `POST /bookings/{id}/apply-package`) and frontend (`PackagesTab`,
 `PackagePicker`, `PackageApplyResult`, shared `CatalogSearchList`) implemented.
-"Lägg till från ett kit" (called "Fyll från paket" in the design below) is on the booking edit page (`BookPage`) and in pickup mode on the booking detail page.
+"Lägg till från kit" (called "Fyll från paket" in the design below) is on the booking edit page (`BookPage`) and in pickup mode on the booking detail page.
 The rest of this document is the full design.
 
 **Included**
