@@ -255,12 +255,13 @@ func TestApprovalFlow(t *testing.T) {
 		defer resp2.Body.Close()
 		var events []map[string]any
 		json.NewDecoder(resp2.Body).Decode(&events)
-		last := events[len(events)-1]
-		if last["event_type"] != "rejected" {
-			t.Errorf("expected last event to be rejected, got %v", last["event_type"])
+		// The title change is logged; reopening itself is not.
+		last, rejection := events[len(events)-1], events[len(events)-2]
+		if last["event_type"] != "details_changed" {
+			t.Errorf("expected last event to be details_changed, got %v", last["event_type"])
 		}
-		if last["message"] != "Boka färre, vi har inte tillräckligt" {
-			t.Errorf("expected rejection message, got %v", last["message"])
+		if rejection["event_type"] != "rejected" || rejection["message"] != "Boka färre, vi har inte tillräckligt" {
+			t.Errorf("expected the rejection before it, got %v: %v", rejection["event_type"], rejection["message"])
 		}
 	})
 

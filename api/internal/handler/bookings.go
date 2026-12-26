@@ -94,8 +94,8 @@ func (h *BookingHandler) reopenForEdit(ctx context.Context, groupID string, acto
 	h.Q.UpdateBookingStatus(ctx, db.UpdateBookingStatusParams{
 		ID: bookingID, GroupID: groupID, Status: "draft",
 	})
-	// Rejected bookings keep their original behavior: no extra event, so the
-	// manager's rejection reason stays as the last message in the history.
+	// Reopening a rejected booking is intentionally unlogged: the edit itself is
+	// what shows in the history.
 	if status != "rejected" {
 		metadata, _ := json.Marshal(map[string]string{"from": status})
 		h.Q.CreateBookingEvent(ctx, db.CreateBookingEventParams{
@@ -157,11 +157,12 @@ func (h *BookingHandler) logItemsChangedEvent(ctx context.Context, groupID strin
 	})
 	if err == nil &&
 		latest.EventType == "items_changed" &&
-		latest.ActorID == actorID &&
-		time.Since(latest.CreatedAt.Time) < itemsChangedMergeWindow {
+		latest.ActorID == actorID {
 		var counts itemsChangedCounts
 		json.Unmarshal(latest.Metadata, &counts)
-		if !counts.Archived {
+		// A pre-submission entry only says that the booking was started, so
+		// repeating it after the window would add nothing.
+		if !counts.Archived && (counts.PreSubmission || time.Since(latest.CreatedAt.Time) < itemsChangedMergeWindow) {
 			counts.Added += added
 			counts.Removed += removed
 			metadata, _ := json.Marshal(counts)
@@ -265,6 +266,8 @@ func (h *BookingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to create booking")
 		return
 	}
+	// Opens the thread; the items added next merge into this entry.
+	h.logItemsChangedEvent(r.Context(), claims.GroupID, booking.ID, claims.MemberID, 0, 0)
 	WriteJSON(w, http.StatusCreated, booking)
 }
 
@@ -617,6 +620,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// change for the same instant depending on how the value was constructed
 	// (parsed vs. scanned from the DB).
 	datesChanged := !params.StartDate.Time.Equal(booking.StartDate.Time) || !params.EndDate.Time.Equal(booking.EndDate.Time)
+	var swapMessages []string
 	if datesChanged {
 		items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
 			BookingID: bookingID, GroupID: claims.GroupID,
@@ -695,16 +699,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			excludeIDs = append(excludeIDs, replacementID)
 			replacement, err := txh.Q.GetArticle(r.Context(), db.GetArticleParams{ID: replacementID, GroupID: claims.GroupID})
 			if err == nil {
-				if _, err := txh.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
-					GroupID:   claims.GroupID,
-					BookingID: bookingID,
-					ActorID:   claims.MemberID,
-					EventType: "swap",
-					Message:   "Bytte automatiskt ut " + item.CommonName + " mot " + replacement.CommonName + " för de nya datumen.",
-					Metadata:  []byte("{}"),
-				}); err != nil {
-					slog.Error("swap: failed to log event", "booking_id", bookingID, "error", err)
-				}
+				swapMessages = append(swapMessages, "Bytte automatiskt ut "+item.CommonName+" mot "+replacement.CommonName+" för de nya datumen.")
 			}
 		}
 		if len(conflictNames) > 0 {
@@ -731,6 +726,11 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to update booking", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to update booking")
 		return
+	}
+
+	txh.logBookingEdits(r.Context(), claims.MemberID, booking, params)
+	for _, message := range swapMessages {
+		txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "swap", message, nil)
 	}
 
 	// If team changed on a confirmed booking, re-evaluate approval
@@ -1347,6 +1347,8 @@ func (h *BookingHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to cancel booking")
 		return
 	}
+	h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "cancelled", "",
+		map[string]string{"from": booking.Status})
 
 	if h.Notifier != nil {
 		b, n, gn, q, u := updated, h.Notifier, h.GChatNotifier, h.Q, h.BaseURL
@@ -1386,6 +1388,7 @@ func (h *BookingHandler) Pickup(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to update booking")
 		return
 	}
+	h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "pickup_started", "", nil)
 	WriteJSON(w, http.StatusOK, updated)
 }
 
@@ -1440,14 +1443,17 @@ func (h *BookingHandler) FinishPickup(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to finish pickup")
 		return
 	}
+	message := "Uthämtning avslutad"
 	if released > 0 {
-		metadata, _ := json.Marshal(map[string]int{"not_picked_up": int(released)})
-		h.Q.CreateBookingEvent(r.Context(), db.CreateBookingEventParams{
-			GroupID: claims.GroupID, BookingID: bookingID, ActorID: claims.MemberID,
-			EventType: "pickup_finished",
-			Message:   "Uthämtning avslutad - föremål som inte hämtades är fria igen",
-			Metadata:  metadata,
-		})
+		message = "Uthämtning avslutad - föremål som inte hämtades är fria igen"
+	}
+	// Finishing again without releasing anything is not a new action.
+	latest, err := h.Q.GetLatestBookingEvent(r.Context(), db.GetLatestBookingEventParams{
+		BookingID: bookingID, GroupID: claims.GroupID,
+	})
+	if released > 0 || err != nil || latest.EventType != "pickup_finished" {
+		h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "pickup_finished", message,
+			map[string]int{"not_picked_up": int(released)})
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]any{"released": released, "picked": picked})
@@ -1584,15 +1590,31 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	found := false
+	var newName string
 	for _, a := range available {
 		if a.ID == newArticleID {
 			found = true
+			newName = a.CommonName
 			break
 		}
 	}
 	if !found {
 		WriteError(w, http.StatusConflict, "article not available")
 		return
+	}
+
+	items, err := txh.Q.ListBookingItems(r.Context(), db.ListBookingItemsParams{
+		BookingID: bookingID, GroupID: claims.GroupID,
+	})
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to list booking items")
+		return
+	}
+	var oldName string
+	for _, existing := range items {
+		if existing.ID == itemID {
+			oldName = existing.CommonName
+		}
 	}
 
 	item, err := txh.Q.SwapBookingItemArticle(r.Context(), db.SwapBookingItemArticleParams{
@@ -1606,6 +1628,8 @@ func (h *BookingHandler) SwapItem(w http.ResponseWriter, r *http.Request) {
 	LogArticleEvent(r.Context(), txh.Q, claims, newArticleID, "picked_up", "Swapped in during pickup", map[string]string{
 		"booking_id": formatUUID(bookingID),
 	})
+	txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "swap",
+		"Bytte ut "+oldName+" mot "+newName+" vid utlämningen.", nil)
 	if err := tx.Commit(r.Context()); err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to swap article")
 		return
@@ -1655,6 +1679,7 @@ func (h *BookingHandler) Return(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to update booking")
 		return
 	}
+	h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "return_finished", "", nil)
 	WriteJSON(w, http.StatusOK, updated)
 }
 
@@ -1686,13 +1711,6 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 	if booking.Status != "picked_up" && booking.Status != "returned" {
 		WriteError(w, http.StatusBadRequest, "booking must be in picked_up or returned status")
 		return
-	}
-
-	// Reopen if already returned
-	if booking.Status == "returned" {
-		h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
-			ID: bookingID, GroupID: claims.GroupID, Status: "picked_up",
-		})
 	}
 
 	var req struct {
@@ -1743,6 +1761,32 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		WriteError(w, http.StatusNotFound, "item not found")
 		return
+	}
+
+	// Changing a return on a returned booking reopens it, once the change is made.
+	if booking.Status == "returned" {
+		if _, err := h.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
+			ID: bookingID, GroupID: claims.GroupID, Status: "picked_up",
+		}); err != nil {
+			WriteError(w, http.StatusInternalServerError, "failed to update booking")
+			return
+		}
+		h.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "reopened",
+			"Återlämningen ändrades - bokningen är aktiv igen", map[string]string{"from": "returned"})
+	}
+
+	switch req.ReturnStatus {
+	case "delayed", "reported_usable", "reported_unusable", "missing":
+		mark := returnMark{ItemID: formatUUID(item.ID), Status: req.ReturnStatus}
+		if article, err := h.Q.GetArticle(r.Context(), db.GetArticleParams{ID: item.ArticleID, GroupID: claims.GroupID}); err != nil {
+			slog.Error("failed to load returned article", "article_id", formatUUID(item.ArticleID), "error", err)
+		} else if mark.Name = article.CommonName; mark.Name == "" {
+			mark.Name = article.CommercialName
+		}
+		if expectedReturnDate.Valid {
+			mark.ExpectedReturnDate = expectedReturnDate.Time.Format("2006-01-02")
+		}
+		h.logReturnMarkedEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, mark)
 	}
 
 	// Log return events. reported_usable/reported_unusable/missing: caller creates issue via POST /issues.
@@ -1969,6 +2013,12 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	txh := h.bound(txQ)
+	txh.logBookingEvent(r.Context(), claims.GroupID, sourceID, claims.MemberID, "copied",
+		"Kopierades till en ny bokning.", map[string]string{"to": formatUUID(newBooking.ID)})
+	txh.logBookingEvent(r.Context(), claims.GroupID, newBooking.ID, claims.MemberID, "copied",
+		"Kopierad från bokningen \""+source.Title+"\" ("+source.StartDate.Time.Format("2006-01-02")+" - "+
+			source.EndDate.Time.Format("2006-01-02")+").", map[string]string{"from": formatUUID(sourceID)})
 	if err := tx.Commit(r.Context()); err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to create copy")
 		return

@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"html"
 	"strings"
@@ -708,6 +709,18 @@ func buildTitleBlock(lang, title string) string {
 	)
 }
 
+// eventActor names who is behind a booking event: the system for automatic
+// actions (metadata "system"), otherwise the acting user.
+func eventActor(lang string, ev db.ListBookingEventsRow) string {
+	var metadata struct {
+		System bool `json:"system"`
+	}
+	if json.Unmarshal(ev.Metadata, &metadata) == nil && metadata.System {
+		return i18n.T(lang, "page_booking_system_actor")
+	}
+	return ev.ActorName
+}
+
 // hasNotes reports whether events contains at least one user-written note.
 func hasNotes(events []db.ListBookingEventsRow) bool {
 	for _, ev := range events {
@@ -738,7 +751,7 @@ func buildBookingEventsHTML(lang string, events []db.ListBookingEventsRow) strin
 		header := fmt.Sprintf(
 			`<span style="color:#608199;font-size:12px">%s &mdash; %s</span>`,
 			html.EscapeString(ts),
-			html.EscapeString(ev.ActorName),
+			html.EscapeString(eventActor(lang, ev)),
 		)
 		b.WriteString(header)
 		b.WriteString("<br>")
@@ -831,7 +844,7 @@ func buildBookingText(d BookingEmailData, bannerLabel, start, end, teamLabel, bo
 				fmt.Fprintf(&b, "  %s — %s\n  %s\n\n", ts, ev.ActorName, ev.Message)
 			} else {
 				label := i18n.T(d.Lang, "page_booking_event_"+ev.EventType)
-				fmt.Fprintf(&b, "  %s — %s: %s\n", ts, ev.ActorName, label)
+				fmt.Fprintf(&b, "  %s — %s: %s\n", ts, eventActor(d.Lang, ev), label)
 				if ev.Message != "" {
 					fmt.Fprintf(&b, "  %s\n", ev.Message)
 				}

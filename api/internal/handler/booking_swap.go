@@ -117,7 +117,8 @@ func ResolveBlockedItemsForArticle(ctx context.Context, pool *pgxpool.Pool, q *d
 		ActorID:   earliest.CreatedBy,
 		EventType: "swap",
 		Message:   "Bytte automatiskt ut " + article.CommonName + " mot " + replacement.CommonName + " eftersom det ursprungliga föremålet inte längre var tillgängligt.",
-		Metadata:  []byte("{}"),
+		// Nobody did this: actor_id is required, the flag says it was the system.
+		Metadata: []byte(`{"system": true}`),
 	}); err != nil {
 		slog.Error("swap: failed to log event", "booking_id", earliest.BookingID, "error", err)
 	}
