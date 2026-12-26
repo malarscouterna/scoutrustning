@@ -4,6 +4,12 @@ A living log of completed work - what was built, when, and why. Major features a
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2026-12-26
+
+### Article assignment is serialised
+
+Adding items, date changes, pickup swaps, the automatic swaps and copying could give one article to two bookings when requests overlapped, and copying did not check availability at all. All of them now share the per-group advisory lock that package apply introduced (`booking_assignment.go`). A date change is atomic, and `POST /bookings/{id}/copy` takes the new dates, substitutes equivalent units and reports what it had to leave out, which the copy dialog shows.
+
 ## 2026-12-25
 
 ### Equipment packages: frontend

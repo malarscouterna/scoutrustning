@@ -134,7 +134,7 @@ Kommentarstråden finns alltid på bokningssidan, även innan bokningen skickats
 
 #### Kopiera en bokning
 
-Öppna bokningen och klicka **Kopiera bokning**, eller använd kopieringsikonen på bokningskortet i listan. I dialogen väljer du titel, vem bokningen gäller och nya datum innan kopian skapas - klicka **Skapa kopia**. Kopian blir ett nytt utkast med samma utrustning. Om något av föremålen inte är ledigt under de nya datumen visar dialogen ett fel och du kan välja andra datum; systemet försöker först byta till ett likvärdigt exemplar om det finns.
+Öppna bokningen och klicka **Kopiera bokning**, eller använd kopieringsikonen på bokningskortet i listan. I dialogen väljer du titel, vem bokningen gäller och nya datum innan kopian skapas - klicka **Skapa kopia**. Kopian blir ett nytt utkast med samma utrustning. Om något av föremålen inte är ledigt under de nya datumen byts det till ett likvärdigt exemplar. Finns inget ledigt utelämnas föremålet, och dialogen talar om hur många som inte kom med innan du öppnar kopian.
 
 #### Personliga bokningar
 

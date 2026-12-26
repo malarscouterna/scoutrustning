@@ -39,10 +39,9 @@ type applyPackageResponse struct {
 // ApplyPackage adds a package's lines to a booking. It is additive: quantities
 // sum with what the booking already holds. Lines that are stale or have fewer
 // free articles than requested are added as far as possible and reported, never
-// dropped silently. Everything runs in one transaction and counts as a single
-// item change (one reopen, one items_changed event). Applies are serialised per
-// group with a transaction-scoped advisory lock, so concurrent applies neither
-// collide on the same booking nor take the same articles.
+// dropped silently. Everything runs in one transaction holding the group's
+// assignment lock (see booking_assignment.go) and counts as a single item
+// change (one reopen, one items_changed event).
 func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	bookingID, err := parseUUID(chi.URLParam(r, "id"))
@@ -88,32 +87,11 @@ func (h *BookingHandler) ApplyPackage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tx, err := h.Pool.Begin(r.Context())
-	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "failed to apply package")
+	txh, tx, booking, ok := h.lockBookingForAssignment(w, r, claims, bookingID)
+	if !ok {
 		return
 	}
 	defer tx.Rollback(r.Context()) //nolint:errcheck
-	// A copy of the handler whose queries run inside the transaction, so the
-	// shared add-items path is atomic without changing its signatures.
-	txh := *h
-	txh.Q = h.Q.WithTx(tx)
-
-	if err := txh.Q.LockGroupForPackageApply(r.Context(), claims.GroupID); err != nil {
-		slog.Error("failed to lock for package apply", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to apply package")
-		return
-	}
-	// The booking may have changed while waiting for the lock.
-	booking, err = txh.Q.GetBooking(r.Context(), db.GetBookingParams{ID: bookingID, GroupID: claims.GroupID})
-	if err != nil {
-		WriteError(w, http.StatusNotFound, "booking not found")
-		return
-	}
-	if !txh.canEditBooking(r.Context(), claims, accessFromGetBookingRow(booking)) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
 	if !isEditable(booking.Status) {
 		WriteError(w, http.StatusBadRequest, "booking is not editable")
 		return

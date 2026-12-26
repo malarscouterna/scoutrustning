@@ -508,7 +508,7 @@ Get booking with its items (including article details) and shares. Access: creat
 ### `PUT /api/v1/bookings/{id}`
 Update a booking. Allowed on draft, submitted, approved, confirmed, and rejected bookings. Blocked once the booking is in `picked_up` status - use item-level endpoints instead. Access: creator, primary-team member, a share with `edit` permission, or equipment manager.
 
-All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409.
+All fields are optional - only provided fields are updated. `title`, if provided, must be non-empty. If dates change, all existing items are re-validated against availability - conflicting items are first silently swapped to an equivalent free unit if one exists (docs/implementation/delayed-return-swap.md decision 7); only items with no equivalent still 409. The edit is atomic: a rejected one keeps the articles, dates and status it had.
 
 Changing ownership - `used_by_team_id`, `used_by_external`, or `used_by_external_contact` - needs the manage set (creator, primary-team member, or equipment manager); an `edit` share cannot move the booking to another team or person. An `edit` share may still send these fields unchanged (the edit form always submits the unit on save), and the new owner must also satisfy the create rules.
 
@@ -537,8 +537,10 @@ Add articles to a booking by commercial_name and quantity. Eagerly assigns speci
 
 **Response** `201` | `400` | `404` | `409` (not enough available)
 
+Every path that assigns articles to a booking (adding items, applying a package, copying, swapping at pickup, a date change, and the automatic swaps) is serialised per group with a transaction-scoped advisory lock, so two of them never hand out the same article.
+
 ### `POST /api/v1/bookings/{id}/apply-package`
-Add an equipment package's lines to a booking. Additive: quantities sum with what the booking already holds. One transaction and one ordinary item change: the booking is reopened to `draft` as for any item edit (only when at least one article was added), and the thread gets one merged `items_changed` event. Items that need approval are added as normal, except on a `picked_up` booking: it is never reopened for approval, so only articles with `approval_level` `none` are added to it (the rule the add-item sheet applies) and the shortfall is reported as `requires_approval`. Applies are serialised per group (transaction-scoped advisory lock), so concurrent applies never take the same article. Access: same as adding items (creator, primary-team member, a share with `edit` permission, or equipment manager) and the package must be visible to the caller.
+Add an equipment package's lines to a booking. Additive: quantities sum with what the booking already holds. One transaction and one ordinary item change: the booking is reopened to `draft` as for any item edit (only when at least one article was added), and the thread gets one merged `items_changed` event. Items that need approval are added as normal, except on a `picked_up` booking: it is never reopened for approval, so only articles with `approval_level` `none` are added to it (the rule the add-item sheet applies) and the shortfall is reported as `requires_approval`. It takes the same per-group assignment lock as adding items, so it never takes an article another request is assigning. Access: same as adding items (creator, primary-team member, a share with `edit` permission, or equipment manager) and the package must be visible to the caller.
 
 Lines that are stale or have fewer free articles than requested are added as far as possible and reported, never dropped silently.
 
@@ -656,7 +658,7 @@ Cancel a booking. Drafts are deleted entirely (returns 204). Other bookings tran
 **Response** `200` | `204` | `400` | `403` | `404`
 
 ### `POST /api/v1/bookings/{id}/copy`
-Create a new draft booking with the same team, title, and items as the source. Dates are set to today + 7 days as placeholders. Items that no longer exist are silently skipped. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team, or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.
+Create a new draft booking with the same team, title, and items as the source. The body is optional: `{"start_date": "2026-06-01", "end_date": "2026-06-05"}` sets the copy's dates, otherwise today + 7 days is used as a placeholder. Availability is checked for those dates: an item whose article is taken or no longer bookable gets an equivalent free unit (same product type and location), and is left out when there is none, so `items_copied` can be lower than `items_total`. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team, or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.
 
 **Response** `201` | `400` | `403` | `404`
 ```json

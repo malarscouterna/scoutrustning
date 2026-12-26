@@ -103,11 +103,6 @@ WHERE a.group_id = @group_id AND a.status <> 'archived'
 GROUP BY COALESCE(NULLIF(a.commercial_name, ''), a.common_name), a.location_id, l.name
 ORDER BY 1, l.name;
 
--- name: LockGroupForPackageApply :exec
--- Serialises package applications within a group until the transaction ends,
--- so concurrent applies cannot assign the same article twice.
-SELECT pg_advisory_xact_lock(hashtextextended('apply-package:' || @group_id::text, 0));
-
 -- name: ArticleGroupInUse :one
 -- Whether a non-archived article still belongs to the product type at the
 -- location. Used when articles are renamed or moved, so package lines only

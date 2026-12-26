@@ -343,6 +343,8 @@
   "copy_booking_modal_heading": "Copy booking",
   "copy_booking_modal_btn_confirm": "Create copy",
   "copy_booking_success": "Booking copied",
+  "copy_booking_btn_open": "Open the copy",
+  "copy_booking_items_skipped": "{count} of {total} items could not be copied because no equivalent unit is free on those dates.",
   "page_booking_event_submitted": "submitted for approval",
   "page_booking_event_approved": "approved",
   "page_booking_event_rejected": "rejected",

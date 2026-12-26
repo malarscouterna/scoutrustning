@@ -400,8 +400,8 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 }
 
 const createBookingEvent = `-- name: CreateBookingEvent :one
-INSERT INTO booking_events (group_id, booking_id, actor_id, event_type, message, metadata)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO booking_events (group_id, booking_id, actor_id, event_type, message, metadata, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
 RETURNING id, group_id, booking_id, actor_id, event_type, message, metadata, created_at
 `
 
@@ -414,6 +414,8 @@ type CreateBookingEventParams struct {
 	Metadata  json.RawMessage `json:"metadata"`
 }
 
+// clock_timestamp, not now(): events written in one transaction must keep their
+// order, and a transaction may have waited for the assignment lock.
 func (q *Queries) CreateBookingEvent(ctx context.Context, arg CreateBookingEventParams) (BookingEvent, error) {
 	row := q.db.QueryRow(ctx, createBookingEvent,
 		arg.GroupID,
@@ -1467,6 +1469,17 @@ func (q *Queries) ListBookingsByUser(ctx context.Context, arg ListBookingsByUser
 	return items, nil
 }
 
+const lockGroupForAssignment = `-- name: LockGroupForAssignment :exec
+SELECT pg_advisory_xact_lock(hashtextextended('assign-articles:' || $1::text, 0))
+`
+
+// Serialises article assignment within a group until the transaction ends, so
+// concurrent requests and jobs cannot give the same article to two bookings.
+func (q *Queries) LockGroupForAssignment(ctx context.Context, groupID string) error {
+	_, err := q.db.Exec(ctx, lockGroupForAssignment, groupID)
+	return err
+}
+
 const rejectBooking = `-- name: RejectBooking :one
 UPDATE bookings SET status = 'rejected', updated_at = now()
 WHERE id = $1 AND group_id = $2 AND status = 'submitted'
@@ -1603,7 +1616,7 @@ func (q *Queries) UpdateBooking(ctx context.Context, arg UpdateBookingParams) (B
 }
 
 const updateBookingEventMessage = `-- name: UpdateBookingEventMessage :one
-UPDATE booking_events SET message = $1, metadata = $2, created_at = now()
+UPDATE booking_events SET message = $1, metadata = $2, created_at = clock_timestamp()
 WHERE id = $3 AND group_id = $4
 RETURNING id, group_id, booking_id, actor_id, event_type, message, metadata, created_at
 `

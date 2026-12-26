@@ -143,6 +143,11 @@ WHERE a.group_id = @group_id
     )
 ORDER BY CASE a.status WHEN 'ok' THEN 0 WHEN 'incoming' THEN 1 WHEN 'under_repair' THEN 2 WHEN 'reported_usable' THEN 3 ELSE 4 END, a.commercial_name, a.common_name;
 
+-- name: LockGroupForAssignment :exec
+-- Serialises article assignment within a group until the transaction ends, so
+-- concurrent requests and jobs cannot give the same article to two bookings.
+SELECT pg_advisory_xact_lock(hashtextextended('assign-articles:' || @group_id::text, 0));
+
 -- name: AddBookingItem :one
 INSERT INTO booking_items (group_id, booking_id, article_id)
 VALUES (@group_id, @booking_id, @article_id)
@@ -228,8 +233,10 @@ WHERE id = @id AND group_id = @group_id AND status = 'submitted'
 RETURNING *;
 
 -- name: CreateBookingEvent :one
-INSERT INTO booking_events (group_id, booking_id, actor_id, event_type, message, metadata)
-VALUES (@group_id, @booking_id, @actor_id, @event_type, @message, @metadata)
+-- clock_timestamp, not now(): events written in one transaction must keep their
+-- order, and a transaction may have waited for the assignment lock.
+INSERT INTO booking_events (group_id, booking_id, actor_id, event_type, message, metadata, created_at)
+VALUES (@group_id, @booking_id, @actor_id, @event_type, @message, @metadata, clock_timestamp())
 RETURNING *;
 
 -- name: ListBookingEvents :many
@@ -264,7 +271,7 @@ LIMIT 1;
 
 -- name: UpdateBookingEventMessage :one
 -- Bumps created_at so the merged entry still sorts as the most recent activity.
-UPDATE booking_events SET message = @message, metadata = @metadata, created_at = now()
+UPDATE booking_events SET message = @message, metadata = @metadata, created_at = clock_timestamp()
 WHERE id = @id AND group_id = @group_id
 RETURNING *;
 

@@ -2,9 +2,11 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
@@ -31,7 +33,16 @@ import (
 // only when upgradeOnly is false, per decision 6) it fires the "no swap
 // available" notification (decision 4) at the waiting booking instead.
 func ResolveBlockedItemsForArticle(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, n, gn notifications.Notifier, baseURL, groupID string, articleID pgtype.UUID, checkDate time.Time, upgradeOnly bool) (bool, error) {
-	waiting, err := q.FindWaitingBookingItemsForArticle(ctx, db.FindWaitingBookingItemsForArticleParams{
+	// Everything from finding the waiting booking to swapping its item holds the
+	// assignment lock (see booking_assignment.go), so the replacement cannot be
+	// taken by a concurrent request or job run.
+	tx, txQ, err := beginAssignment(ctx, pool, q, groupID)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	waiting, err := txQ.FindWaitingBookingItemsForArticle(ctx, db.FindWaitingBookingItemsForArticleParams{
 		ArticleID: articleID,
 		GroupID:   groupID,
 		CheckDate: pgtype.Date{Time: checkDate, Valid: true},
@@ -44,7 +55,7 @@ func ResolveBlockedItemsForArticle(ctx context.Context, pool *pgxpool.Pool, q *d
 	}
 	earliest := waiting[0]
 
-	article, err := q.GetArticle(ctx, db.GetArticleParams{ID: articleID, GroupID: groupID})
+	article, err := txQ.GetArticle(ctx, db.GetArticleParams{ID: articleID, GroupID: groupID})
 	if err != nil {
 		return false, err
 	}
@@ -53,18 +64,6 @@ func ResolveBlockedItemsForArticle(ctx context.Context, pool *pgxpool.Pool, q *d
 	if upgradeOnly {
 		statuses = []string{"ok"}
 	}
-
-	// The find-and-swap must run in one transaction: FindReplacementArticle
-	// takes FOR UPDATE SKIP LOCKED on the candidate row, and that lock is only
-	// meaningful until the swap that consumes it commits. Without this, the
-	// nightly job and a request-time swap can both SELECT the same free unit
-	// before either commits its UPDATE, double-booking it.
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-	txQ := q.WithTx(tx)
 
 	replacementID, err := txQ.FindReplacementArticle(ctx, db.FindReplacementArticleParams{
 		GroupID:        groupID,
@@ -75,13 +74,15 @@ func ResolveBlockedItemsForArticle(ctx context.Context, pool *pgxpool.Pool, q *d
 		StartDate:      earliest.StartDate,
 		EndDate:        earliest.EndDate,
 	})
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		// No equivalent unit available. The reported_usable upgrade-only case never
 		// notifies (decision 6) - nothing is actually blocked, since the current unit
 		// remains bookable.
 		if !upgradeOnly {
-			waitingBooking, err := q.GetBooking(ctx, db.GetBookingParams{ID: earliest.BookingID, GroupID: groupID})
+			waitingBooking, err := txQ.GetBooking(ctx, db.GetBookingParams{ID: earliest.BookingID, GroupID: groupID})
 			if err == nil {
+				// Release the lock before the notification goes through the pool.
+				tx.Rollback(ctx) //nolint:errcheck
 				b := db.Booking{
 					ID: waitingBooking.ID, GroupID: waitingBooking.GroupID, CreatedBy: waitingBooking.CreatedBy,
 					UsedByTeamID: waitingBooking.UsedByTeamID, StartDate: waitingBooking.StartDate,
@@ -91,6 +92,9 @@ func ResolveBlockedItemsForArticle(ctx context.Context, pool *pgxpool.Pool, q *d
 			}
 		}
 		return false, nil
+	}
+	if err != nil {
+		return false, err
 	}
 
 	replacement, err := txQ.GetArticle(ctx, db.GetArticleParams{ID: replacementID, GroupID: groupID})

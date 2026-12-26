@@ -1240,7 +1240,8 @@ func TestBookingFlow_Copy(t *testing.T) {
 	})
 
 	t.Run("copy then set dates overlapping the source's items conflicts", func(t *testing.T) {
-		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/copy", nil)
+		// Dates of its own, so that earlier copies hold none of the items.
+		resp, _ := leader.Post("/api/v1/bookings/"+bookingID+"/copy", strings.NewReader(`{"start_date": "2027-01-10", "end_date": "2027-01-12"}`))
 		var result map[string]any
 		json.NewDecoder(resp.Body).Decode(&result)
 		resp.Body.Close()

@@ -686,8 +686,8 @@ export function createApiClient(opts: FetchOptions = {}) {
 			requestMut<void>(`/bookings/${bookingId}/items/${itemId}`, 'DELETE', undefined, opts),
 		cancelBooking: (id: string) =>
 			requestMut<Booking | void>(`/bookings/${id}/cancel`, 'POST', {}, opts),
-		copyBooking: (id: string) =>
-			requestMut<{ booking: Booking; items_copied: number; items_total: number }>(`/bookings/${id}/copy`, 'POST', {}, opts),
+		copyBooking: (id: string, dates?: { start_date: string; end_date: string }) =>
+			requestMut<{ booking: Booking; items_copied: number; items_total: number }>(`/bookings/${id}/copy`, 'POST', dates ?? {}, opts),
 		pickupBooking: (id: string) =>
 			requestMut<Booking>(`/bookings/${id}/pickup`, 'POST', {}, opts),
 		finishPickup: (id: string) =>

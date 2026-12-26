@@ -519,17 +519,6 @@ func (q *Queries) ListPackagesUsingImage(ctx context.Context, arg ListPackagesUs
 	return items, nil
 }
 
-const lockGroupForPackageApply = `-- name: LockGroupForPackageApply :exec
-SELECT pg_advisory_xact_lock(hashtextextended('apply-package:' || $1::text, 0))
-`
-
-// Serialises package applications within a group until the transaction ends,
-// so concurrent applies cannot assign the same article twice.
-func (q *Queries) LockGroupForPackageApply(ctx context.Context, groupID string) error {
-	_, err := q.db.Exec(ctx, lockGroupForPackageApply, groupID)
-	return err
-}
-
 const mergePackageItemsIntoExisting = `-- name: MergePackageItemsIntoExisting :exec
 UPDATE package_items t SET quantity = LEAST(t.quantity + s.quantity, $1::int)
 FROM package_items s
