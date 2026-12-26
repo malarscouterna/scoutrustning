@@ -674,3 +674,7 @@ Who changed a kit and when, stored in `package_events` (migration 00036) and sho
 ### Compare a booking with a kit
 
 "Jämför med kit" shows missing, extra and differing lines and can add what is missing. See [packages.md](packages.md).
+
+### Kits from the article page
+
+"Add to kit" can create a new kit, and a kit's quantity for the product can be changed or removed from the article page. See [packages.md](packages.md).

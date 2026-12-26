@@ -1230,7 +1230,7 @@
   "package_event_unarchived": "Återställde kitet",
   "package_save_from_booking": "Spara som kit",
   "package_save_from_booking_note": "Kitet får bokningens utrustning, med ett antal per utrustningstyp och plats.",
-  "package_saved_from_booking": "Kitet \"{name}\" är sparat.",
+  "package_saved_named": "Kitet \"{name}\" är sparat.",
   "error_booking_has_no_items": "Bokningen har ingen utrustning att spara.",
   "package_compare_btn": "Jämför med kit",
   "package_compare_missing": "Saknas i bokningen",
@@ -1241,5 +1241,11 @@
   "package_compare_identical": "Bokningen stämmer med kitet.",
   "package_compare_add": "Lägg till {count}",
   "package_compare_add_all": "Lägg till allt som saknas",
-  "package_compare_reopen_note": "Om du lägger till något öppnas bokningen som utkast och måste skickas in igen."
+  "package_compare_reopen_note": "Om du lägger till något öppnas bokningen som utkast och måste skickas in igen.",
+  "package_line_quantity_label": "Antal i kitet",
+  "package_line_remove_from_kit": "Ta bort från kitet",
+  "package_line_remove_confirm": "Ta bort {name} ({location}) från kitet \"{kit}\"?",
+  "package_line_gone": "Raden finns inte längre i kitet.",
+  "package_line_quantity_saved": "Antalet i \"{kit}\" är sparat.",
+  "package_line_removed": "Borttagen från \"{kit}\"."
 }

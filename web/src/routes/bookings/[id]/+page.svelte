@@ -662,7 +662,7 @@
 		initialName={booking.title ?? ''}
 		onSaved={(pkg) => {
 			showSaveAsPackage = false;
-			message = m.package_saved_from_booking({ name: pkg.name });
+			message = m.package_saved_named({ name: pkg.name });
 			setTimeout(() => (message = ''), 4000);
 			window.scrollTo({ top: 0, behavior: 'smooth' });
 		}}

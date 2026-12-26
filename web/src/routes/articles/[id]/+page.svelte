@@ -15,6 +15,7 @@
 	import ImageAttachInput from '#lib/components/ImageAttachInput.svelte';
 	import ArticleLinks from '#lib/components/ArticleLinks.svelte';
 	import AddToPackageSheet from '#lib/components/AddToPackageSheet.svelte';
+	import PackageLineEditor from '#lib/components/PackageLineEditor.svelte';
 	import PackageViewDialog from '#lib/components/PackageViewDialog.svelte';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageData } from './$types';
@@ -54,6 +55,18 @@
 	let addingToPackage = $state(false);
 	let viewingPackageId = $state<string | null>(null);
 	let viewingPackage = $derived(data.packages.find((p) => p.id === viewingPackageId) ?? null);
+	// Changing an existing line is allowed for archived products too.
+	let viewingLine = $derived(containingPackages.find((e) => e.pkg.id === viewingPackageId)?.line ?? null);
+	let packageMessage = $state('');
+
+	async function packageLineSaved(pkg: EquipmentPackage, removed: boolean) {
+		await refreshAll();
+		if (removed) viewingPackageId = null;
+		packageMessage = removed
+			? m.package_line_removed({ kit: pkg.name })
+			: m.package_line_quantity_saved({ kit: pkg.name });
+		setTimeout(() => (packageMessage = ''), 4000);
+	}
 
 	let reporting = $state(false);
 	let message = $state('');
@@ -297,6 +310,10 @@
 			</section>
 		{/if}
 
+		{#if packageMessage}
+			<p class="bg-green-50 border border-green-200 rounded p-2 mb-4 text-green-800 text-sm" role="status">{packageMessage}</p>
+		{/if}
+
 		{#if containingPackages.length > 0}
 			<section class="mb-4">
 				<h2 class="text-sm font-medium text-neutral-600 mb-1">{m.page_article_in_packages()}</h2>
@@ -359,8 +376,9 @@
 			{/if}
 		</div>
 
-		{#if addingToPackage}
+		{#if addingToPackage && user}
 			<AddToPackageSheet
+				{user}
 				commercialName={product}
 				locationId={article.location_id}
 				locationName={article.location_name}
@@ -370,7 +388,21 @@
 		{/if}
 
 		{#if viewingPackage}
-			<PackageViewDialog pkg={viewingPackage} onClose={() => (viewingPackageId = null)} />
+			<PackageViewDialog pkg={viewingPackage} onClose={() => (viewingPackageId = null)}>
+				{#snippet actions()}
+					{#if viewingPackage && viewingLine && canManagePackages(page.data.user)}
+						<PackageLineEditor
+							packageId={viewingPackage.id}
+							packageName={viewingPackage.name}
+							commercialName={product}
+							locationId={article.location_id}
+							locationName={article.location_name}
+							quantity={viewingLine.quantity}
+							onSaved={packageLineSaved}
+						/>
+					{/if}
+				{/snippet}
+			</PackageViewDialog>
 		{/if}
 
 		<ReportIssueSheet

@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { createApiClient, type EquipmentPackage } from '#lib/api/client.ts';
+	import { createApiClient, type EquipmentPackage, type PackageVisibility } from '#lib/api/client.ts';
 	import { translateError } from '#lib/errors.ts';
+	import { mergeTags } from '#lib/packageTags.ts';
+	import type { User } from '#lib/user.ts';
 	import * as m from '#lib/paraglide/messages.js';
+	import PackageMetaFields from './PackageMetaFields.svelte';
 	import QuantityStepper from './QuantityStepper.svelte';
 
 	interface Props {
+		user: User;
 		/** Product type name (`productName(article)`): the line is for the product, not one copy. */
 		commercialName: string;
 		locationId: string;
@@ -15,7 +19,7 @@
 		onClose: () => void;
 	}
 
-	let { commercialName, locationId, locationName, onSaved, onClose }: Props = $props();
+	let { user, commercialName, locationId, locationName, onSaved, onClose }: Props = $props();
 
 	type RowStatus = { status: 'saving' | 'saved' | 'already' | 'failed'; error?: string };
 
@@ -44,6 +48,55 @@
 		);
 	});
 	let selectedCount = $derived(Object.keys(selected).length);
+
+	// The "new kit" form, which replaces the list while open.
+	let creating = $state(false);
+	let newName = $state('');
+	let newDescription = $state('');
+	let newVisibility = $state<PackageVisibility>('book');
+	let newTags = $state<string[]>([]);
+	let newTagInput = $state('');
+	let newQuantity = $state(1);
+	let createError = $state('');
+	let createdName = $state('');
+
+	function startCreating() {
+		newName = '';
+		newDescription = '';
+		newVisibility = 'book';
+		newTags = [];
+		newTagInput = '';
+		newQuantity = 1;
+		createError = '';
+		createdName = '';
+		summary = null;
+		creating = true;
+	}
+
+	async function create(e: SubmitEvent) {
+		e.preventDefault();
+		if (saving) return;
+		saving = true;
+		createError = '';
+		try {
+			const created = await api.createPackage({
+				name: newName.trim(),
+				description: newDescription.trim(),
+				visibility: newVisibility,
+				tags: mergeTags(newTags, newTagInput),
+				items: [{ commercial_name: commercialName, location_id: locationId, quantity: newQuantity }]
+			});
+			packages = [...packages, created];
+			createdName = created.name;
+			query = '';
+			creating = false;
+			onSaved();
+		} catch (err) {
+			createError = translateError(err);
+		} finally {
+			saving = false;
+		}
+	}
 
 	function lineOf(pkg: EquipmentPackage) {
 		return pkg.items.find((i) => i.commercial_name === commercialName && i.location_id === locationId);
@@ -128,7 +181,9 @@
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && !saving) onClose();
+		if (e.key !== 'Escape' || saving) return;
+		if (creating) creating = false;
+		else onClose();
 	}
 </script>
 
@@ -145,13 +200,19 @@
 		bind:this={dialogEl}
 	>
 		<div class="flex items-center justify-between px-4 pt-4 pb-2 border-b">
-			<h2 id="add-to-package-title" class="font-semibold text-base">{m.package_add_btn()}</h2>
+			<h2 id="add-to-package-title" class="font-semibold text-base">{creating ? m.package_new_title() : m.package_add_btn()}</h2>
 			<button type="button" onclick={onClose} disabled={saving} aria-label={m.btn_close()} class="text-neutral-400 hover:text-neutral-600 text-xl leading-none disabled:opacity-50">×</button>
 		</div>
 
 		<div class="px-4 pt-3 space-y-2">
 			<p class="text-xs text-neutral-600">{m.package_add_line_note({ name: commercialName, location: locationName })}</p>
-			{#if !loading && packages.length > 0}
+			{#if createdName}
+				<p class="text-sm rounded border p-2 bg-green-50 border-green-200 text-green-800" role="status">{m.package_saved_named({ name: createdName })}</p>
+			{/if}
+			{#if !creating && !loading && !loadError}
+				<button type="button" onclick={startCreating} disabled={saving} class="text-sm text-blue-700 border border-blue-200 bg-blue-50 rounded px-3 py-1.5 disabled:opacity-50">+ {m.package_btn_new()}</button>
+			{/if}
+			{#if !creating && !loading && packages.length > 0}
 				<input
 					type="search"
 					bind:value={query}
@@ -169,7 +230,26 @@
 		</div>
 
 		<div class="overflow-y-auto flex-1 px-4 py-3">
-			{#if loading}
+			{#if creating}
+				<form id="new-package-from-article" onsubmit={create} class="space-y-3">
+					{#if createError}
+						<div class="bg-red-50 border border-red-200 rounded p-2 text-red-800 text-sm" role="alert">{createError}</div>
+					{/if}
+					<div class="flex flex-wrap items-center gap-3">
+						<span class="text-sm font-medium">{m.package_line_quantity_label()}</span>
+						<QuantityStepper value={newQuantity} onChange={(v) => (newQuantity = v)} />
+					</div>
+					<PackageMetaFields
+						{user}
+						{packages}
+						bind:name={newName}
+						bind:description={newDescription}
+						bind:visibility={newVisibility}
+						bind:tags={newTags}
+						bind:tagInput={newTagInput}
+					/>
+				</form>
+			{:else if loading}
 				<p class="text-sm text-neutral-400 py-4 text-center">{m.btn_loading()}</p>
 			{:else if loadError}
 				<div class="bg-red-50 border border-red-200 rounded p-2 text-red-800 text-sm" role="alert">{loadError}</div>
@@ -210,14 +290,19 @@
 			{/if}
 		</div>
 
-		<div class="flex gap-3 px-4 py-3 border-t">
-			<button
-				type="button"
-				onclick={save}
-				disabled={saving || selectedCount === 0}
-				class="bg-blue-700 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
-			>{saving ? m.btn_saving() : m.btn_save()}</button>
-			<button type="button" onclick={onClose} disabled={saving} class="border rounded px-4 py-2 text-sm text-neutral-700 disabled:opacity-50">{m.btn_close()}</button>
+		<div class="flex flex-wrap gap-3 px-4 py-3 border-t">
+			{#if creating}
+				<button type="submit" form="new-package-from-article" disabled={saving} class="bg-blue-700 text-white rounded px-4 py-2 text-sm disabled:opacity-50">{saving ? m.btn_saving() : m.btn_save()}</button>
+				<button type="button" onclick={() => (creating = false)} disabled={saving} class="border rounded px-4 py-2 text-sm text-neutral-700 disabled:opacity-50">{m.btn_back()}</button>
+			{:else}
+				<button
+					type="button"
+					onclick={save}
+					disabled={saving || selectedCount === 0}
+					class="bg-blue-700 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
+				>{saving ? m.btn_saving() : m.btn_save()}</button>
+				<button type="button" onclick={onClose} disabled={saving} class="border rounded px-4 py-2 text-sm text-neutral-700 disabled:opacity-50">{m.btn_close()}</button>
+			{/if}
 		</div>
 	</div>
 </div>
