@@ -125,6 +125,29 @@ func (h *PackageHandler) canManage(r *http.Request, claims auth.Claims) bool {
 	return auth.AccessAtLeast(claims.MaxAccess, h.Perms.Get(r, claims.GroupID).PackageManage)
 }
 
+// managedPackageID checks that the caller may manage packages and reads the
+// package id from the URL. It writes the error response on failure.
+func (h *PackageHandler) managedPackageID(w http.ResponseWriter, r *http.Request) (auth.Claims, pgtype.UUID, bool) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+	if !h.canManage(r, claims) {
+		WriteError(w, http.StatusForbidden, "forbidden")
+		return claims, pgtype.UUID{}, false
+	}
+	id, err := parseUUID(chi.URLParam(r, "id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "invalid id")
+		return claims, pgtype.UUID{}, false
+	}
+	return claims, id, true
+}
+
+// visiblePackage loads a package the caller's access level may see.
+func visiblePackage(ctx context.Context, q *db.Queries, claims auth.Claims, id pgtype.UUID) (db.Package, error) {
+	return q.GetPackage(ctx, db.GetPackageParams{
+		ID: id, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
+	})
+}
+
 func packageItemResponses(rows []db.ListPackageItemsRow) []packageItemResponse {
 	items := make([]packageItemResponse, 0, len(rows))
 	for _, row := range rows {
@@ -227,9 +250,7 @@ func (h *PackageHandler) Get(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	pkg, err := h.Q.GetPackage(r.Context(), db.GetPackageParams{
-		ID: id, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
-	})
+	pkg, err := visiblePackage(r.Context(), h.Q, claims, id)
 	if err != nil || (pkg.Archived && !h.canManage(r, claims)) {
 		WriteError(w, http.StatusNotFound, "package not found")
 		return
@@ -533,14 +554,8 @@ func (h *PackageHandler) saveLines(r *http.Request, q *db.Queries, groupID strin
 }
 
 func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
-	claims, _ := auth.ClaimsFromContext(r.Context())
-	if !h.canManage(r, claims) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
-	id, err := parseUUID(chi.URLParam(r, "id"))
-	if err != nil {
-		WriteError(w, http.StatusBadRequest, "invalid id")
+	claims, id, ok := h.managedPackageID(w, r)
+	if !ok {
 		return
 	}
 	var req packageRequest
@@ -662,14 +677,8 @@ func (h *PackageHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 // Delete permanently removes an archived package, its lines and its cover.
 func (h *PackageHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	claims, _ := auth.ClaimsFromContext(r.Context())
-	if !h.canManage(r, claims) {
-		WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
-	id, err := parseUUID(chi.URLParam(r, "id"))
-	if err != nil {
-		WriteError(w, http.StatusBadRequest, "invalid id")
+	claims, id, ok := h.managedPackageID(w, r)
+	if !ok {
 		return
 	}
 

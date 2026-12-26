@@ -98,16 +98,6 @@ func bookingRecipients(ctx context.Context, q *db.Queries, groupID, createdBy st
 	return dedup(out)
 }
 
-// containsChannel reports whether ch appears in the channels slice.
-func containsChannel(channels []string, ch string) bool {
-	for _, c := range channels {
-		if c == ch {
-			return true
-		}
-	}
-	return false
-}
-
 // dedup removes duplicate user IDs from a recipient list.
 func dedup(recipients []recipient) []recipient {
 	seen := make(map[string]bool, len(recipients))

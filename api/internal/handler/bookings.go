@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -787,9 +786,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := tx.Commit(r.Context()); err != nil {
-		slog.Error("failed to update booking", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, updated)
@@ -1049,8 +1046,7 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := tx.Commit(r.Context()); err != nil {
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 
@@ -1092,9 +1088,7 @@ func (h *BookingHandler) Reopen(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "failed to update booking")
 		return
 	}
-	if err := tx.Commit(r.Context()); err != nil {
-		slog.Error("failed to update booking", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, updated)
@@ -1181,9 +1175,7 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		Message:  message,
 	})
 
-	if err := tx.Commit(r.Context()); err != nil {
-		slog.Error("failed to update booking", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 	if h.Notifier != nil {
@@ -1239,9 +1231,7 @@ func (h *BookingHandler) Approve(w http.ResponseWriter, r *http.Request) {
 		Message:  req.Message,
 	})
 
-	if err := tx.Commit(r.Context()); err != nil {
-		slog.Error("failed to update booking", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 	if h.Notifier != nil {
@@ -1289,9 +1279,7 @@ func (h *BookingHandler) Reject(w http.ResponseWriter, r *http.Request) {
 		Message:  req.Message,
 	})
 
-	if err := tx.Commit(r.Context()); err != nil {
-		slog.Error("failed to update booking", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 	if h.Notifier != nil {
@@ -1675,6 +1663,25 @@ func holdsArticle(pickup, returned pgtype.Text) bool {
 		(!returned.Valid || returned.String == "pending" || returned.String == "delayed")
 }
 
+// articlesReservedByOthers returns the articles that other bookings hold during
+// the booking's dates.
+func (h *BookingHandler) articlesReservedByOthers(ctx context.Context, booking db.GetBookingRow) (map[pgtype.UUID]bool, error) {
+	reserved, err := h.Q.ReservedArticleIDs(ctx, db.ReservedArticleIDsParams{
+		GroupID:          booking.GroupID,
+		ExcludeBookingID: booking.ID,
+		StartDate:        booking.StartDate,
+		EndDate:          booking.EndDate,
+	})
+	if err != nil {
+		return nil, err
+	}
+	taken := make(map[pgtype.UUID]bool, len(reserved))
+	for _, id := range reserved {
+		taken[id] = true
+	}
+	return taken, nil
+}
+
 // mayHold checks a change of an item's statuses that would make a released or
 // returned item reserve its article again: no other booking may hold it. It
 // must run under the assignment lock. On refusal or failure the response has
@@ -1683,22 +1690,14 @@ func (h *BookingHandler) mayHold(w http.ResponseWriter, r *http.Request, booking
 	if holdsArticle(item.PickupStatus, item.ReturnStatus) || !holdsArticle(pickup, returned) {
 		return true
 	}
-	reserved, err := h.Q.ReservedArticleIDs(r.Context(), db.ReservedArticleIDsParams{
-		GroupID:          booking.GroupID,
-		ExcludeBookingID: booking.ID,
-		StartDate:        booking.StartDate,
-		EndDate:          booking.EndDate,
-	})
+	taken, err := h.articlesReservedByOthers(r.Context(), booking)
 	if err != nil {
 		slog.Error("failed to check availability", "error", err)
 		WriteError(w, http.StatusInternalServerError, "failed to check availability")
 		return false
 	}
-	if slices.Contains(reserved, item.ArticleID) {
-		name := item.CommonName
-		if name == "" {
-			name = item.CommercialName
-		}
+	if taken[item.ArticleID] {
+		name := itemDisplayName(item.CommonName, item.CommercialName)
 		WriteErrorWithParams(w, http.StatusConflict, "item_held_by_other_booking", map[string]string{"name": name})
 		return false
 	}
@@ -1868,12 +1867,30 @@ func (h *BookingHandler) Return(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	txh.logBookingEvent(r.Context(), claims.GroupID, bookingID, claims.MemberID, "return_finished", "", nil)
-	if err := tx.Commit(r.Context()); err != nil {
-		slog.Error("failed to update booking", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, updated)
+}
+
+// commitBookingUpdate commits a booking change. On failure the response has
+// been written and it returns false.
+func commitBookingUpdate(w http.ResponseWriter, r *http.Request, tx pgx.Tx) bool {
+	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to update booking", "error", err)
+		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+		return false
+	}
+	return true
+}
+
+// itemDisplayName names one article: its own name, or the product name when it
+// has none.
+func itemDisplayName(commonName, commercialName string) string {
+	if commonName != "" {
+		return commonName
+	}
+	return commercialName
 }
 
 // UpdateItemReturn sets the return status for a single booking item.
@@ -1995,11 +2012,9 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 
 	switch req.ReturnStatus {
 	case "delayed", "reported_usable", "reported_unusable", "missing":
-		mark := returnMark{ItemID: formatUUID(item.ID), Status: req.ReturnStatus}
-		if article, err := txh.Q.GetArticle(r.Context(), db.GetArticleParams{ID: item.ArticleID, GroupID: claims.GroupID}); err != nil {
-			slog.Error("failed to load returned article", "article_id", formatUUID(item.ArticleID), "error", err)
-		} else if mark.Name = article.CommonName; mark.Name == "" {
-			mark.Name = article.CommercialName
+		mark := returnMark{
+			ItemID: formatUUID(item.ID), Status: req.ReturnStatus,
+			Name: itemDisplayName(current.CommonName, current.CommercialName),
 		}
 		if expectedReturnDate.Valid {
 			mark.ExpectedReturnDate = expectedReturnDate.Time.Format("2006-01-02")
@@ -2019,9 +2034,7 @@ func (h *BookingHandler) UpdateItemReturn(w http.ResponseWriter, r *http.Request
 			"return_status": "delayed", "booking_id": formatUUID(bookingID),
 		})
 	}
-	if err := tx.Commit(r.Context()); err != nil {
-		slog.Error("failed to update return", "error", err)
-		WriteError(w, http.StatusInternalServerError, "failed to update booking")
+	if !commitBookingUpdate(w, r, tx) {
 		return
 	}
 

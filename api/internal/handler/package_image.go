@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -27,19 +26,11 @@ var errPackageGone = errors.New("package not found")
 // managedPackage checks the caller may manage packages and that the package
 // exists and is visible to them. It writes the error response on failure.
 func (h *PackageHandler) managedPackage(w http.ResponseWriter, r *http.Request) (auth.Claims, db.Package, bool) {
-	claims, _ := auth.ClaimsFromContext(r.Context())
-	if !h.canManage(r, claims) {
-		WriteError(w, http.StatusForbidden, "forbidden")
+	claims, id, ok := h.managedPackageID(w, r)
+	if !ok {
 		return claims, db.Package{}, false
 	}
-	id, err := parseUUID(chi.URLParam(r, "id"))
-	if err != nil {
-		WriteError(w, http.StatusBadRequest, "invalid id")
-		return claims, db.Package{}, false
-	}
-	pkg, err := h.Q.GetPackage(r.Context(), db.GetPackageParams{
-		ID: id, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
-	})
+	pkg, err := visiblePackage(r.Context(), h.Q, claims, id)
 	if err != nil {
 		WriteError(w, http.StatusNotFound, "package not found")
 		return claims, db.Package{}, false
@@ -119,9 +110,7 @@ func (h *PackageHandler) setCover(ctx context.Context, claims auth.Claims, packa
 }
 
 func (h *PackageHandler) writePackage(w http.ResponseWriter, r *http.Request, claims auth.Claims, id pgtype.UUID) {
-	pkg, err := h.Q.GetPackage(r.Context(), db.GetPackageParams{
-		ID: id, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
-	})
+	pkg, err := visiblePackage(r.Context(), h.Q, claims, id)
 	if err != nil {
 		WriteError(w, http.StatusNotFound, "package not found")
 		return

@@ -110,18 +110,9 @@ func (h *BookingHandler) revertEmptyPickup(ctx context.Context, claims auth.Clai
 }
 
 func (h *BookingHandler) reclaimReleasedItems(ctx context.Context, claims auth.Claims, booking db.GetBookingRow, items []db.ListBookingItemsRow) error {
-	reserved, err := h.Q.ReservedArticleIDs(ctx, db.ReservedArticleIDsParams{
-		GroupID:          claims.GroupID,
-		ExcludeBookingID: booking.ID,
-		StartDate:        booking.StartDate,
-		EndDate:          booking.EndDate,
-	})
+	taken, err := h.articlesReservedByOthers(ctx, booking)
 	if err != nil {
 		return err
-	}
-	taken := make(map[pgtype.UUID]bool, len(reserved))
-	for _, id := range reserved {
-		taken[id] = true
 	}
 
 	removed := 0

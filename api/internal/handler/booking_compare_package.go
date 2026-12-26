@@ -140,9 +140,7 @@ func (h *BookingHandler) usablePackage(w http.ResponseWriter, r *http.Request, c
 		WriteError(w, http.StatusBadRequest, "package_id required")
 		return db.Package{}, false
 	}
-	pkg, err := h.Q.GetPackage(r.Context(), db.GetPackageParams{
-		ID: id, GroupID: claims.GroupID, Visibilities: visibleLevels(claims.MaxAccess),
-	})
+	pkg, err := visiblePackage(r.Context(), h.Q, claims, id)
 	if err != nil {
 		WriteError(w, http.StatusNotFound, "package not found")
 		return db.Package{}, false
