@@ -28,7 +28,15 @@ The booking comment thread redesign (`docs/implementation/pre-release.md`, item 
 
 ## TypeScript 7 upgrade
 
-Withheld from the dependency freshness audit (`docs/implementation/pre-release.md`, item 21). TypeScript 7 is the native Go-ported compiler ("tsgo") and is still in preview - the Language Service/Compiler API surface that `svelte-check`, editor tooling, and ESLint plugins depend on isn't yet at parity with the classic 5.x/6.x compiler. Revisit once third-party ecosystem support (`svelte-check` in particular) confirms full compatibility. `@types/node` and `marked` were bumped separately (2026-07-09) since they don't share this risk.
+Withheld from the dependency freshness audit (`docs/implementation/pre-release.md`, item 21) and again from the 2026-12-26 update (latest 7.1.2). TypeScript 7 is the native Go-ported compiler ("tsgo"), and `svelte-check`, editor tooling and ESLint plugins depend on the compiler API of the 5.x/6.x line. Revisit once `svelte-check` confirms full compatibility.
+
+## Dependencies held back (2026-12-26)
+
+- **Svelte 5.62+** - held at `~5.61` in `web/package.json`. 5.62 deprecates `{@const}` and `class:` directives, which gives 130 `svelte-check` warnings in 26 files. Migrate (`npx sv migrate const` covers most of them) once no large frontend branch is open, then restore the `^` range. About half a day including a visual check.
+- **pnpm 11+** (on 10.34.10) - settings move from the `pnpm` key in `package.json` to `web/pnpm-workspace.yaml` (which now holds unfilled `allowBuilds` placeholders), and the Dockerfile has to copy that file. A few hours.
+- **sqlc 1.32.0** (on 1.31.1) - install on each development machine, then regenerate. Under an hour.
+- **`web/patches/@auth__sveltekit`** - still needed: 1.11.3 is the latest release and supports SvelteKit 1 and 2 only. Drop it when upstream supports SvelteKit 3.
+- **Open npm advisories** in `parse5`, `domutils`, `css-what`, `minimatch` and `glob`, all transitive through `mjml` (email compile) or the build tooling that `@scouterna/ui-webc` and `@scouterna/design-tokens` declare as dependencies. The running app does not feed them input. The fixes are new majors, so wait for those packages to move instead of forcing overrides.
 
 ## English user guide
 

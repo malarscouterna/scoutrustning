@@ -63,8 +63,8 @@ The data model and multi-tenancy architecture are not tied to Sweden - multiple 
 
 ## Stack
 
-- **API**: Go 1.26 (Chi v5, pgx v5, sqlc, govips)
-- **Frontend**: SvelteKit 2 + Svelte 5 + @scouterna/ui-webc 4
+- **API**: Go 1.27 (Chi v5, pgx v5, sqlc, govips)
+- **Frontend**: SvelteKit 3 + Svelte 5 + @scouterna/ui-webc 4
 - **Styling**: Tailwind CSS 4 + @scouterna/tailwind-theme
 - **Database**: PostgreSQL 17
 - **Auth**: Auth.js (@auth/sveltekit) with Keycloak OIDC, JWT validation in Go
