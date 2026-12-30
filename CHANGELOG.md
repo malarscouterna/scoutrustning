@@ -1,5 +1,76 @@
 # Changelog
 
+## [1.1.0](https://github.com/malarscouterna/scoutrustning/compare/v1.0.0...v1.1.0) (2026-12-30)
+
+
+### Features
+
+* add kit change history ([357b100](https://github.com/malarscouterna/scoutrustning/commit/357b10044ddecf589a1883fd3ece32357a270ad0))
+* **api:** add cover image and tags to packages ([2040b91](https://github.com/malarscouterna/scoutrustning/commit/2040b91623f318a0f8ca3bd666521b925f5ef5b6))
+* **api:** add equipment packages ([cdbfa2b](https://github.com/malarscouterna/scoutrustning/commit/cdbfa2b29ff3c84b7760bf7b2b2c1c1f8fb6a1d8))
+* **api:** refuse past and distant booking dates ([b655d35](https://github.com/malarscouterna/scoutrustning/commit/b655d35f5dfe7fe5568f2ec7da5e8714e6ba2f30))
+* **api:** report what a booking already holds when applying a kit ([6d8ae68](https://github.com/malarscouterna/scoutrustning/commit/6d8ae689c6012436e8a55d248eac311c250f423c))
+* choose lines and quantities when adding a kit to a booking ([d583eab](https://github.com/malarscouterna/scoutrustning/commit/d583eabb519c6828070d74d6fe4431af2511815f))
+* close bookings whose pickup was never recorded ([c20aa61](https://github.com/malarscouterna/scoutrustning/commit/c20aa61a9b287194bbb39b8f5abf1bfdc683b102))
+* compare a booking with a kit ([a275caf](https://github.com/malarscouterna/scoutrustning/commit/a275caf41b251918a830b9fe646cecd67b0f1665))
+* log all booking actions ([5150c53](https://github.com/malarscouterna/scoutrustning/commit/5150c5311d549ad5584db1d5b9eff99b3dac0c42))
+* merge bookings ([119f797](https://github.com/malarscouterna/scoutrustning/commit/119f79794dc153c2fa8c6eb5df5b48473971d475))
+* save a booking as a kit ([5e8937a](https://github.com/malarscouterna/scoutrustning/commit/5e8937ae50431b4361129c9107b72eaea689e0c4))
+* **web:** add equipment to kits from the article page ([732a438](https://github.com/malarscouterna/scoutrustning/commit/732a438ef707ec04b3819a1efb955c6c404e9c33))
+* **web:** add kits to bookings ([2038ff8](https://github.com/malarscouterna/scoutrustning/commit/2038ff8492c45cd71ee896bc85f391b3ed64a8f1))
+* **web:** collapse long booking logs ([1263f01](https://github.com/malarscouterna/scoutrustning/commit/1263f0152a0bfa19a80d2f80c9f7ff04d6e2dee2))
+* **web:** create and edit kits from the article page ([286e49a](https://github.com/malarscouterna/scoutrustning/commit/286e49a05bf4549ad2dde5a961fa5492fd60dc65))
+* **web:** filter equipment by kit ([7fe7849](https://github.com/malarscouterna/scoutrustning/commit/7fe7849681a2369d7c949e3b2316b863f04ed502))
+* **web:** manage equipment kits in settings ([aa09cd4](https://github.com/malarscouterna/scoutrustning/commit/aa09cd4622b54a26852e3a257327a87e659621df))
+
+
+### Bug Fixes
+
+* align notification settings with what is sent ([b0be336](https://github.com/malarscouterna/scoutrustning/commit/b0be336d755a96a56cc6e4a83c5441ef4d0a91e5))
+* **api,web:** apply the archive rule to every reserving booking and path ([3f141bf](https://github.com/malarscouterna/scoutrustning/commit/3f141bf32f6b4d0331673e347136c45bf77c0a02))
+* **api,web:** clearer booking notifications ([2256cf9](https://github.com/malarscouterna/scoutrustning/commit/2256cf9ff82035464c2a43b5c5cb727da40b3a25))
+* **api,web:** send notifications to the right people ([95257d0](https://github.com/malarscouterna/scoutrustning/commit/95257d0fa968a0f2703c45efde88ae451065f9fa))
+* **api:** block approval-required items on picked-up bookings ([d53b75a](https://github.com/malarscouterna/scoutrustning/commit/d53b75ad596599c0646dc252fc5265a461d684f7))
+* **api:** change booking status and reclaim articles under the assignment lock ([02f7a3c](https://github.com/malarscouterna/scoutrustning/commit/02f7a3c80d30bca4805051ad5177d06aa3d837cb))
+* **api:** include rejected bookings in delayed-return swap ([5482301](https://github.com/malarscouterna/scoutrustning/commit/54823010fee12d4808ce0384c9269fa75ea3d020))
+* **api:** log removed booking items ([9d91172](https://github.com/malarscouterna/scoutrustning/commit/9d911724911f5eb7d9fbb3ccb24d2a2d143a1cac))
+* **api:** name unnamed articles in notification item lists ([cecf09d](https://github.com/malarscouterna/scoutrustning/commit/cecf09def7ae0cf589f7bd52a75fb82d7e3df78f))
+* **api:** name unnamed articles in the resubmit diff ([a4e1465](https://github.com/malarscouterna/scoutrustning/commit/a4e1465a302ba7d163ea29e685fb6dc20de83681))
+* **api:** restart the draft deadline when a booking is reopened ([1b60d23](https://github.com/malarscouterna/scoutrustning/commit/1b60d232938e73a52d0c1c046ba95515dd3652f4))
+* **api:** serialise article assignment ([783e509](https://github.com/malarscouterna/scoutrustning/commit/783e509a262367c3edcc73efb130ab75223b5e29))
+* **api:** stop swapping overdue items back and forth ([ecd438a](https://github.com/malarscouterna/scoutrustning/commit/ecd438a1355eb7b6b8f78303f35bcd31be75bc62))
+* **deps:** update Go modules, toolchain and API base images ([f88fb8a](https://github.com/malarscouterna/scoutrustning/commit/f88fb8ac1a0f6e0df10d4858e3e6da448a95e4d8))
+* start a pickup with the first ticked item ([a68f6d1](https://github.com/malarscouterna/scoutrustning/commit/a68f6d197d5982b62b3e6bba13341c32b1563998))
+* **web:** keep booking edits and show form errors where they happen ([29e8c62](https://github.com/malarscouterna/scoutrustning/commit/29e8c62aa6011ae29bb6287d4d4c64cbf9b79908))
+* **web:** rename "add a kit" to "add from a kit" ([eee81d8](https://github.com/malarscouterna/scoutrustning/commit/eee81d880dc927d1fd721e375d6c8a6f31e9cfc2))
+* **web:** rename "add from a kit" to "add from kit" ([547d068](https://github.com/malarscouterna/scoutrustning/commit/547d068e661454d36af3ba5efb27c987d5a65893))
+* **web:** restore following the team as the default notification choice ([9fb7e03](https://github.com/malarscouterna/scoutrustning/commit/9fb7e03c732ef7b9d200263f7a3be7f4e9162095))
+* **web:** show articles without a product name under their own name ([180858e](https://github.com/malarscouterna/scoutrustning/commit/180858ee2edbf690cf5985bd99e60f6aedfeaa91))
+* **web:** show kit covers in their own proportions ([9153ad8](https://github.com/malarscouterna/scoutrustning/commit/9153ad8e7e45418d66615faef977df8be76e625e))
+* **web:** show what the booking already holds while editing it ([1b9a19c](https://github.com/malarscouterna/scoutrustning/commit/1b9a19ca2167b4296befd2f90ff4c330aa4f4081))
+* **web:** use the same confirm button for every item at pickup ([fa0425d](https://github.com/malarscouterna/scoutrustning/commit/fa0425d582eb72c4f0665bfad839cfbf88ed6394))
+
+
+### Refactoring
+
+* **api:** share repeated booking and package handler code ([85eb019](https://github.com/malarscouterna/scoutrustning/commit/85eb019b2fb5b22c0ce56d3df204e57e133e7d21))
+* **web:** share kit tag chips and line updates ([f69aa54](https://github.com/malarscouterna/scoutrustning/commit/f69aa5477403f3615bf98912c4b2332c701f9e4f))
+
+
+### Miscellaneous
+
+* add example packages to the dev seed ([879b520](https://github.com/malarscouterna/scoutrustning/commit/879b5200551c10704cbdc62e4f559c2251bdfe3d))
+* **docs:** note the @auth/sveltekit deprecation warnings ([238b41a](https://github.com/malarscouterna/scoutrustning/commit/238b41a805ebf50e21d504b5f3b21b3612891d00))
+* **docs:** record the dependency update and what was held back ([ee6fedf](https://github.com/malarscouterna/scoutrustning/commit/ee6fedf6e37ef68e47eed1dd10d29ea9b775c3c9))
+* **web:** update npm dependencies, pnpm and the node image ([9ff443a](https://github.com/malarscouterna/scoutrustning/commit/9ff443a47c670306c88816cdc987940f08ffdb24))
+
+
+### Documentation
+
+* **backlog:** record follow-ups from the equipment kit cleanup ([65514db](https://github.com/malarscouterna/scoutrustning/commit/65514db790b1c21d31943e2b1bc2aa23cc8cc5e3))
+* describe equipment kits ([ddba88a](https://github.com/malarscouterna/scoutrustning/commit/ddba88a1e65889f1a796c45d7bababa5fc13d488))
+* design guided tours ([9a5fcda](https://github.com/malarscouterna/scoutrustning/commit/9a5fcdabb6f6d8d0a41255173cacc217dd87ea85))
+
 ## [1.0.0](https://github.com/malarscouterna/scoutrustning/compare/v0.18.0...v1.0.0) (2026-12-04)
 
 
