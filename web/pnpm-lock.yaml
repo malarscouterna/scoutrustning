@@ -15,10 +15,10 @@ importers:
     dependencies:
       '@auth/sveltekit':
         specifier: ^1.11.3
-        version: 1.11.3(patch_hash=3650a1296f1591bf1454c3ca20e1516d2336f9c044036baf04e24a1c7bfaf9e8)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))
+        version: 1.11.3(patch_hash=3650a1296f1591bf1454c3ca20e1516d2336f9c044036baf04e24a1c7bfaf9e8)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))
       '@inlang/paraglide-js':
         specifier: ^3.5.1
-        version: 3.5.1(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+        version: 3.5.1(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
       '@scouterna/design-tokens':
         specifier: ^0.0.7
         version: 0.0.7
@@ -29,8 +29,8 @@ importers:
         specifier: ^4.5.2
         version: 4.5.2(@stencil/core@4.43.3)(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       isomorphic-dompurify:
-        specifier: ^4.10.0
-        version: 4.10.0
+        specifier: ^4.11.0
+        version: 4.11.0
       marked:
         specifier: ^18.4.4
         version: 18.4.4
@@ -39,17 +39,17 @@ importers:
         version: 5.4.4
       svelte-easy-crop:
         specifier: ^5.0.1
-        version: 5.0.1(svelte@5.61.1(@typescript-eslint/types@8.58.0))
+        version: 5.0.1(svelte@5.63.0(@typescript-eslint/types@8.58.0))
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: ^6.0.8
-        version: 6.0.8(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+        version: 6.0.8(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
       '@sveltejs/kit':
         specifier: ^3.7.0
-        version: 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+        version: 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.4.0
-        version: 7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+        version: 7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
@@ -61,13 +61,13 @@ importers:
         version: 26.6.12
       mjml:
         specifier: ^5.4.1
-        version: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+        version: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
       svelte:
-        specifier: ~5.61.1
-        version: 5.61.1(@typescript-eslint/types@8.58.0)
+        specifier: ~5.63.0
+        version: 5.63.0(@typescript-eslint/types@8.58.0)
       svelte-check:
         specifier: ^4.8.2
-        version: 4.8.2(picomatch@4.0.7)(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)
+        version: 4.8.2(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -75,8 +75,8 @@ importers:
         specifier: ^4.23.16
         version: 4.23.16
       typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
+        specifier: ^7.1.2
+        version: 7.1.2
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
@@ -909,6 +909,132 @@ packages:
     resolution: {integrity: sha512-O9CjxypDT89fbHxRfETNoAnHj/i6IpRK0CvbVN3qibxlLdo5p5hcLmUuCCrHMpxiWSwKyI8mCP7qRNYuOJ0Uww==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [aix]
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [freebsd]
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm]
+    os: [linux]
+
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [loong64]
+    os: [linux]
+
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [mips64el]
+    os: [linux]
+
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [linux]
+
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [riscv64]
+    os: [linux]
+
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [s390x]
+    os: [linux]
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [netbsd]
+
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [openbsd]
+
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [openbsd]
+
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [sunos]
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
+
   abbrev@5.0.0:
     resolution: {integrity: sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
@@ -1382,8 +1508,8 @@ packages:
   is-reference@3.0.3:
     resolution: {integrity: sha512-ixkJoqQvAP88E6wLydLGGqCJsrFUnqoH6HnaczB8XmDH1oaWU+xxdptvikTgaEhtZ53Ky6YXiBuUI2WXLMCwjw==}
 
-  isomorphic-dompurify@4.10.0:
-    resolution: {integrity: sha512-MBjPsm6nXPjhsKevHmS4f4QewSrplcjJbBEXG96rb//NSMSGoBqKcFAaC3E66BL86qMIppLwA9evMCE3Dw+CCA==}
+  isomorphic-dompurify@4.11.0:
+    resolution: {integrity: sha512-XFncjvRkzCsbnb7I0bPbvjgRTrnmI9BqX/nFkhHHYe1o82YY2ILI4dcbeYhcdvduc9quiDf2GpEckiGR8AwM5w==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
   jiti@2.7.0:
@@ -2049,8 +2175,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  svelte@5.61.1:
-    resolution: {integrity: sha512-2YU/U7NOZETqZwyug2CM/tGF361yMEq6XwRvs1pArKGUixpLTbPKUN8oFuDi26Vtzj0QDuullT3NEAuRW4j0FQ==}
+  svelte@5.63.0:
+    resolution: {integrity: sha512-tCXMsu5zRW6DY8VEoHUhC+FQrrq9zNWW0/TijEaP4RJVYildSl2M5MwWtYyE+NPBS45/sI571jeT6OGDH5Ts5Q==}
     engines: {node: '>=18'}
 
   svgo@4.1.0:
@@ -2099,9 +2225,9 @@ packages:
     engines: {node: '>=18.0.0'}
     hasBin: true
 
-  typescript@6.0.3:
-    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
-    engines: {node: '>=14.17'}
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
+    engines: {node: '>=16.20.0'}
     hasBin: true
 
   undici-types@8.9.0:
@@ -2270,12 +2396,12 @@ snapshots:
       preact: 10.24.3
       preact-render-to-string: 6.5.11(preact@10.24.3)
 
-  '@auth/sveltekit@1.11.3(patch_hash=3650a1296f1591bf1454c3ca20e1516d2336f9c044036baf04e24a1c7bfaf9e8)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))':
+  '@auth/sveltekit@1.11.3(patch_hash=3650a1296f1591bf1454c3ca20e1516d2336f9c044036baf04e24a1c7bfaf9e8)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))':
     dependencies:
       '@auth/core': 0.41.3
-      '@sveltejs/kit': 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+      '@sveltejs/kit': 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
       set-cookie-parser: 2.7.3
-      svelte: 5.61.1(@typescript-eslint/types@8.58.0)
+      svelte: 5.63.0(@typescript-eslint/types@8.58.0)
 
   '@babel/code-frame@7.29.20':
     dependencies:
@@ -2440,7 +2566,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@inlang/paraglide-js@3.5.1(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
+  '@inlang/paraglide-js@3.5.1(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
     dependencies:
       '@inlang/recommend-sherlock': 0.2.2
       '@inlang/sdk': 4.3.2
@@ -2453,7 +2579,7 @@ snapshots:
       semver: 7.8.6
       unplugin: 2.3.11
       urlpattern-polyfill: 10.1.0
-      valibot: 1.6.0(typescript@6.0.3)
+      valibot: 1.6.0(typescript@7.1.2)
     optionalDependencies:
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
     transitivePeerDependencies:
@@ -2712,10 +2838,10 @@ snapshots:
     dependencies:
       acorn: 8.19.2
 
-  '@sveltejs/adapter-node@6.0.8(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
+  '@sveltejs/adapter-node@6.0.8(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
     dependencies:
       '@sveltejs/adapter-server': 0.2.1(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
-      '@sveltejs/kit': 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+      '@sveltejs/kit': 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
     transitivePeerDependencies:
       - vite
 
@@ -2723,29 +2849,29 @@ snapshots:
     dependencies:
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
 
-  '@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
+  '@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@rolldown/pluginutils': 1.1.2
       '@standard-schema/spec': 1.1.0
-      '@sveltejs/vite-plugin-svelte': 7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+      '@sveltejs/vite-plugin-svelte': 7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
       cookie: 2.0.2
       devalue: 6.0.4
       esm-env: 1.2.2
       magic-string: 1.5.3
       mrmime: 2.0.1
       sirv: 3.0.2
-      svelte: 5.61.1(@typescript-eslint/types@8.58.0)
+      svelte: 5.63.0(@typescript-eslint/types@8.58.0)
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
     optionalDependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
 
   '@sveltejs/load-config@0.2.4': {}
 
-  '@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.61.1(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
+  '@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.58.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))':
     dependencies:
       obug: 3.0.0
-      svelte: 5.61.1(@typescript-eslint/types@8.58.0)
+      svelte: 5.63.0(@typescript-eslint/types@8.58.0)
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
       vitefu: 1.1.4(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
@@ -2850,6 +2976,69 @@ snapshots:
     optional: true
 
   '@typescript-eslint/types@8.58.0':
+    optional: true
+
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-arm@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-loong64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-s390x@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-sunos-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
   abbrev@5.0.0: {}
@@ -2994,14 +3183,14 @@ snapshots:
 
   cookie@2.0.2: {}
 
-  cosmiconfig@9.0.2(typescript@6.0.3):
+  cosmiconfig@9.0.2(typescript@7.1.2):
     dependencies:
       env-paths: 2.2.1
       import-fresh: 3.3.1
       js-yaml: 4.3.3
       parse-json: 5.2.0
     optionalDependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
 
   css-declaration-sorter@7.4.0(postcss@8.5.35):
     dependencies:
@@ -3282,11 +3471,11 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.14
 
-  htmlnano@3.3.1(cssnano@7.1.9(postcss@8.5.35))(postcss@8.5.35)(svgo@4.1.0)(typescript@6.0.3):
+  htmlnano@3.3.1(cssnano@7.1.9(postcss@8.5.35))(postcss@8.5.35)(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@types/relateurl': 0.2.33
       commander: 14.0.3
-      cosmiconfig: 9.0.2(typescript@6.0.3)
+      cosmiconfig: 9.0.2(typescript@7.1.2)
       posthtml: 0.16.7
     optionalDependencies:
       cssnano: 7.1.9(postcss@8.5.35)
@@ -3352,7 +3541,7 @@ snapshots:
     dependencies:
       '@types/estree': 1.0.11
 
-  isomorphic-dompurify@4.10.0:
+  isomorphic-dompurify@4.11.0:
     dependencies:
       dompurify: 3.5.2
       jsdom: 31.3.0
@@ -3511,11 +3700,11 @@ snapshots:
 
   minipass@7.1.3: {}
 
-  mjml-accordion@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-accordion@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3525,11 +3714,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-body@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-body@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3539,11 +3728,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-button@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-button@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3553,11 +3742,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-carousel@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-carousel@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3567,16 +3756,16 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-cli@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-cli@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       chokidar: 4.0.3
       glob: 13.0.7
       lodash: 4.18.1
       minimatch: 10.2.6
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
       mjml-parser-xml: 5.4.1
-      mjml-preset-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-preset-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
       mjml-validator: 5.4.1
       yargs: 17.7.3
     transitivePeerDependencies:
@@ -3588,11 +3777,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-column@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-column@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3602,14 +3791,14 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-core@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-core@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       cheerio: 1.2.0
       cssnano: 7.1.9(postcss@8.5.35)
       cssnano-preset-lite: 4.0.6(postcss@8.5.35)
       detect-node: 2.1.0
-      htmlnano: 3.3.1(cssnano@7.1.9(postcss@8.5.35))(postcss@8.5.35)(svgo@4.1.0)(typescript@6.0.3)
+      htmlnano: 3.3.1(cssnano@7.1.9(postcss@8.5.35))(postcss@8.5.35)(svgo@4.1.0)(typescript@7.1.2)
       js-beautify: 2.0.3
       juice: 11.1.1
       lodash: 4.18.1
@@ -3625,11 +3814,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-divider@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-divider@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3639,11 +3828,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-group@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-group@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3653,11 +3842,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head-attributes@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head-attributes@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3667,11 +3856,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head-breakpoint@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head-breakpoint@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3681,11 +3870,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head-font@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head-font@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3695,11 +3884,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head-html-attributes@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head-html-attributes@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3709,11 +3898,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head-preview@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head-preview@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3723,11 +3912,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head-style@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head-style@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3737,11 +3926,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head-title@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head-title@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3751,11 +3940,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-head@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-head@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3765,11 +3954,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-hero@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-hero@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3779,11 +3968,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-image@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-image@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3793,11 +3982,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-navbar@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-navbar@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3814,34 +4003,34 @@ snapshots:
       htmlparser2: 9.1.0
       lodash: 4.18.1
 
-  mjml-preset-core@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-preset-core@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
-      mjml-accordion: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-body: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-button: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-carousel: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-column: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-divider: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-group: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head-attributes: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head-breakpoint: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head-font: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head-html-attributes: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head-preview: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head-style: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-head-title: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-hero: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-image: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-navbar: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-raw: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-section: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-social: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-spacer: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-table: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-text: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-wrapper: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-accordion: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-body: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-button: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-carousel: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-column: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-divider: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-group: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head-attributes: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head-breakpoint: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head-font: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head-html-attributes: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head-preview: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head-style: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-head-title: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-hero: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-image: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-navbar: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-raw: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-section: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-social: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-spacer: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-table: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-text: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-wrapper: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3851,11 +4040,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-raw@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-raw@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3865,11 +4054,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-section@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-section@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3879,11 +4068,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-social@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-social@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3893,11 +4082,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-spacer@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-spacer@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3907,11 +4096,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-table@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-table@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3921,11 +4110,11 @@ snapshots:
       - typescript
       - uncss
 
-  mjml-text@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-text@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3939,12 +4128,12 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.20
 
-  mjml-wrapper@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml-wrapper@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
       lodash: 4.18.1
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-section: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-section: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
     transitivePeerDependencies:
       - purgecss
       - relateurl
@@ -3954,12 +4143,12 @@ snapshots:
       - typescript
       - uncss
 
-  mjml@5.4.1(svgo@4.1.0)(typescript@6.0.3):
+  mjml@5.4.1(svgo@4.1.0)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.20
-      mjml-cli: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
-      mjml-preset-core: 5.4.1(svgo@4.1.0)(typescript@6.0.3)
+      mjml-cli: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
+      mjml-preset-core: 5.4.1(svgo@4.1.0)(typescript@7.1.2)
       mjml-validator: 5.4.1
     transitivePeerDependencies:
       - purgecss
@@ -4338,7 +4527,7 @@ snapshots:
       postcss: 8.5.35
       postcss-selector-parser: 7.2.1
 
-  svelte-check@4.8.2(picomatch@4.0.7)(svelte@5.61.1(@typescript-eslint/types@8.58.0))(typescript@6.0.3):
+  svelte-check@4.8.2(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.58.0))(typescript@7.1.2):
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@sveltejs/load-config': 0.2.4
@@ -4346,16 +4535,16 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picocolors: 1.1.1
       sade: 1.8.1
-      svelte: 5.61.1(@typescript-eslint/types@8.58.0)
-      typescript: 6.0.3
+      svelte: 5.63.0(@typescript-eslint/types@8.58.0)
+      typescript: 7.1.2
     transitivePeerDependencies:
       - picomatch
 
-  svelte-easy-crop@5.0.1(svelte@5.61.1(@typescript-eslint/types@8.58.0)):
+  svelte-easy-crop@5.0.1(svelte@5.63.0(@typescript-eslint/types@8.58.0)):
     dependencies:
-      svelte: 5.61.1(@typescript-eslint/types@8.58.0)
+      svelte: 5.63.0(@typescript-eslint/types@8.58.0)
 
-  svelte@5.61.1(@typescript-eslint/types@8.58.0):
+  svelte@5.63.0(@typescript-eslint/types@8.58.0):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -4364,7 +4553,6 @@ snapshots:
       acorn: 8.19.2
       aria-query: 5.3.1
       axobject-query: 4.1.0
-      clsx: 2.1.1
       devalue: 6.0.4
       esm-env: 1.2.2
       esrap: 2.4.2(@typescript-eslint/types@8.58.0)
@@ -4423,7 +4611,29 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
 
-  typescript@6.0.3: {}
+  typescript@7.1.2:
+    optionalDependencies:
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   undici-types@8.9.0: {}
 
@@ -4452,9 +4662,9 @@ snapshots:
 
   uuid@14.0.3: {}
 
-  valibot@1.6.0(typescript@6.0.3):
+  valibot@1.6.0(typescript@7.1.2):
     optionalDependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
 
   valid-data-url@3.0.1: {}
 
