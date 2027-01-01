@@ -4,6 +4,12 @@ A living log of completed work - what was built, when, and why. Major features a
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2027-01-01
+
+### Ready for Kubernetes
+
+App changes for the move to the Scouterna cluster (phase 1 in [cluster-migration.md](cluster-migration.md)): the guides are part of the web image, the API shuts down cleanly on `SIGTERM`, serves `/metrics` and has a `migrate` command, and web has `/healthz`. `dev-seed.sh` can seed a deployment outside Docker Compose, and refuses to delete anything unless the API runs in dev or demo mode and uses the same database.
+
 ## 2026-12-26
 
 ### Booking form: date limits, visible errors, no lost edits

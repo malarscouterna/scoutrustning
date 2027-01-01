@@ -21,6 +21,25 @@ No auth required.
 `instance_id` identifies this deployment and is the marker custom-domain
 verification checks. It is omitted when `INSTANCE_ID` is not configured.
 
+### `GET /metrics`
+Prometheus metrics in text format. No auth required, but only reachable on the
+API port: the web proxy forwards nothing outside `/api/*`.
+
+Besides the standard Go and process metrics:
+
+| Metric | Labels |
+|---|---|
+| `http_requests_total` | `method`, `route`, `status` |
+| `http_request_duration_seconds` (histogram) | `method`, `route` |
+| `db_pool_acquired_connections`, `db_pool_idle_connections`, `db_pool_max_connections` | - |
+
+`route` is the route pattern (e.g. `/api/v1/bookings/{id}`), never the actual
+path, so the metrics hold no IDs.
+
+### `GET /healthz` (web server)
+Answered by the SvelteKit server itself with `200` and the body `ok`, without
+login. It does not check the API.
+
 ---
 
 ## Articles

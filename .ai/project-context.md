@@ -35,6 +35,7 @@ ms-utrustning/
 │   │   ├── domains/        # Custom notification domains: verification + alerts
 │   │   ├── images/         # Image upload, processing (govips), serving
 │   │   ├── linkcheck/      # Daily article link checker
+│   │   ├── metrics/        # Prometheus metrics, served at /metrics
 │   │   └── notifications/  # Email + Google Chat notifications
 │   ├── migrations/         # goose SQL migration files
 │   ├── sqlc.yaml
@@ -144,7 +145,7 @@ The frontend has a clean separation between "who is the user" and "where does th
 
 - `$lib/user.ts` defines the `User` type and helpers like `hasRole()`. This is the stable interface all pages and components consume.
 - `+layout.server.ts` provides `data.user` (the current user) to all pages. In production this comes from the OIDC session; in dev mode from the persona cookie. Pages never care about the source.
-- `hooks.server.ts` proxies all `/api/*` requests to the Go API and injects the auth header. In dev mode: reads the `dev-persona` cookie and sets `X-Dev-Role-Override`. In production: forwards the real Bearer token. Public `/api/health` and `/api/v1/public/*` are proxied without requiring a session; everything else still redirects to login.
+- `hooks.server.ts` proxies all `/api/*` requests to the Go API and injects the auth header. In dev mode: reads the `dev-persona` cookie and sets `X-Dev-Role-Override`. In production: forwards the real Bearer token. Public `/api/health` and `/api/v1/public/*` are proxied without requiring a session; everything else still redirects to login. `/healthz` is answered by web itself, before any auth handling.
 - **No page or component should ever reference personas, cookies, or auth headers directly.** They consume `data.user` from the layout and call `createApiClient()` without auth options - the hooks layer handles identity injection.
 - OIDC token carries a structured `memberships` claim keyed by entity type: `groups` (with `name`, `is_primary`, `roles`), `districts`/`regions`/`organisations`/`corps`/`networks`/`projects` (roles only, no name), and `troops` (optional `groupId`). The auth middleware flattens all entity types, resolves each against a registered tenant via `TenantKey(type, id)`, picks the active organisation, then builds `OIDCClaim` entries for that organisation's roles and all troop memberships (group roles use claim scope `group`, meaning "role in the active tenant"). Higher-level entities have no name in the token, so their display name comes from `groups.name`. These are mapped to teams via `team_claim_mappings` in the database. Troops are only auto-created when their `groupId` matches the active group; troops with null `groupId` still resolve if already mapped. Teams are auto-created on first login or pre-created by managers in the settings UI. The `init-group` CLI bootstraps the first group and manager team.
 
@@ -174,7 +175,7 @@ Demo mode requires `DEV_MODE=true` (for persona switcher) but gates access behin
 
 ## Security practices
 
-- All API endpoints require a valid JWT except health checks.
+- All API endpoints require a valid JWT except health checks, public logos and `/metrics`. `/metrics` is not reachable through the web proxy; its labels use route patterns so no IDs leak.
 - Role checks in Go middleware: equipment manager endpoints reject non-managers.
 - `group_id` is derived from the JWT, never from request parameters.
 - File uploads (images) are validated for type and size, stored outside the web root.
