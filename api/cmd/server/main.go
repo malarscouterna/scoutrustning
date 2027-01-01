@@ -20,12 +20,13 @@ import (
 	"github.com/malarscouterna/scoutrustning/api/internal/handler"
 	"github.com/malarscouterna/scoutrustning/api/internal/images"
 	"github.com/malarscouterna/scoutrustning/api/internal/linkcheck"
+	"github.com/malarscouterna/scoutrustning/api/internal/logging"
 	"github.com/malarscouterna/scoutrustning/api/internal/metrics"
 	"github.com/malarscouterna/scoutrustning/api/internal/notifications"
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	slog.SetDefault(logging.New(os.Stdout))
 
 	// Subcommand dispatch
 	if len(os.Args) > 1 && (os.Args[1] == "init-group" || os.Args[1] == "init-org") {

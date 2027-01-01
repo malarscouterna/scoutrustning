@@ -204,7 +204,7 @@ func (h *MeHandler) PutNotificationEmail(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		if sendErr := h.Notifier.Send(r.Context(), msg); sendErr != nil {
-			slog.Error("notification email test failed", "to", msg.To, "group", claims.GroupID, "err", sendErr)
+			slog.Error("notification email test failed", "member_id", claims.MemberID, "to", msg.To, "group", claims.GroupID, "err", sendErr)
 			WriteError(w, http.StatusServiceUnavailable, sendErr.Error())
 			return
 		}

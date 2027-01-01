@@ -221,7 +221,7 @@ func (d *delivery) personalEmail(ctx context.Context, event string, r recipient,
 	}
 	sendErr := d.n.Send(ctx, m)
 	if sendErr != nil {
-		slog.Error("notification send failed", "event", event, "to", r.deliveryEmail(), "error", sendErr)
+		slog.Error("notification send failed", "event", event, "member_id", r.id, "to", r.deliveryEmail(), "error", sendErr)
 	}
 	d.log(ctx, event, r.id, "email", sendErr, m.MessageID)
 }
@@ -245,7 +245,7 @@ func (d *delivery) broadcastEmail(ctx context.Context, event string, teamID pgty
 	}
 	sendErr := d.n.Send(ctx, m)
 	if sendErr != nil {
-		slog.Error("broadcast notification failed", "event", event, "to", addr, "error", sendErr)
+		slog.Error("broadcast notification failed", "event", event, "team_id", formatUUID(teamID), "to", addr, "error", sendErr)
 	}
 	d.log(ctx, event, sentinel, "email", sendErr, m.MessageID)
 	return sendErr == nil

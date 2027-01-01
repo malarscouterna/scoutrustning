@@ -35,6 +35,7 @@ ms-utrustning/
 │   │   ├── domains/        # Custom notification domains: verification + alerts
 │   │   ├── images/         # Image upload, processing (govips), serving
 │   │   ├── linkcheck/      # Daily article link checker
+│   │   ├── logging/        # JSON logger that masks email addresses
 │   │   ├── metrics/        # Prometheus metrics, served at /metrics
 │   │   └── notifications/  # Email + Google Chat notifications
 │   ├── migrations/         # goose SQL migration files
