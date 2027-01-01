@@ -3,12 +3,26 @@
 # Usage: ./dev-seed.sh [path-to-csv]
 #
 # Requires the API to be running (docker compose up).
+#
+# Seeds the local Docker Compose stack by default. To seed another dev/demo
+# deployment, set all three of these:
+#   API       URL of the Go API, e.g. through a port-forward
+#   API_EXEC  command prefix that runs a command in the API container
+#   DB_PSQL   psql command connected to the same database as that API
+# The commands are split on spaces, so they cannot contain quoted arguments.
 
 set -e
 
+if [ -n "$API_EXEC$DB_PSQL" ]; then
+  if [ -z "$API" ] || [ -z "$API_EXEC" ] || [ -z "$DB_PSQL" ]; then
+    echo "ERROR: set all of API, API_EXEC and DB_PSQL, or neither of the last two."
+    exit 1
+  fi
+  # .env describes the local stack. Its DEV_GCHAT_* would link the other
+  # deployment to a developer's Google Chat space.
+  echo "Seeding $API (not loading .env)"
 # Load .env so DEV_GCHAT_* and other vars are available when running from a plain shell.
-# Values already exported in the environment take precedence.
-if [ -f .env ]; then
+elif [ -f .env ]; then
   set -a
   # shellcheck disable=SC1091
   source .env
@@ -19,6 +33,8 @@ fi
 export TZ=Europe/Stockholm
 
 API="${API:-http://localhost:8080}"
+API_EXEC="${API_EXEC:-docker compose exec -T api}"
+DB_PSQL="${DB_PSQL:-docker compose exec -T db psql -U utrustning -d utrustning}"
 HEADER="X-Dev-Role-Override: manager-equipment"
 LEADER="X-Dev-Role-Override: leader-yggdrasil"
 CSV="${1:-docs/import-example.csv}"
@@ -32,7 +48,7 @@ TEST_GROUP_NAME="Testkåren"
 # Leaders cannot book backwards in time, so bookings that should lie in the past
 # are created from today and moved afterwards.
 backdate_booking() {
-  docker compose exec -T db psql -U utrustning -d utrustning -q -c \
+  $DB_PSQL -q -c \
     "UPDATE bookings SET start_date = '$2', end_date = '$3' WHERE id = '$1';"
 }
 
@@ -42,8 +58,22 @@ until curl -sf "$API/api/health" > /dev/null 2>&1; do
 done
 echo "API ready."
 
+# Everything below deletes data, so first make sure this is a dev or demo
+# deployment and that both commands point at the same one.
+MODES=$($API_EXEC sh -c 'echo "$DEV_MODE/$DEMO_MODE"') || { echo "ERROR: cannot run commands in the API container."; exit 1; }
+case "$MODES" in
+  true/*|*/true) ;;
+  *) echo "ERROR: the API runs in neither DEV_MODE nor DEMO_MODE. Refusing to delete its data."; exit 1 ;;
+esac
+API_DB=$($API_EXEC sh -c 'u="${DATABASE_URL%%\?*}"; echo "${u##*/}"')
+PSQL_DB=$($DB_PSQL -tA -c "SELECT current_database()") || { echo "ERROR: cannot connect to the database."; exit 1; }
+if [ "$API_DB" != "$PSQL_DB" ]; then
+  echo "ERROR: the API uses database '$API_DB' but DB_PSQL connects to '$PSQL_DB'. Refusing to delete data."
+  exit 1
+fi
+
 echo "Clearing existing seed data..."
-docker compose exec -T db psql -U utrustning -d utrustning -c "
+$DB_PSQL -c "
   DELETE FROM notification_log;
   DELETE FROM issue_events;
   DELETE FROM issue_assignees;
@@ -66,26 +96,25 @@ docker compose exec -T db psql -U utrustning -d utrustning -c "
   DELETE FROM users;
   DELETE FROM groups;
 " || echo "Warning: cleanup had errors, continuing..."
-# Clear image files (dev mode uses local mount)
-rm -rf data/images/*/articles/*.webp data/images/*/issues/*.webp 2>/dev/null || true
-# Legacy flat files
-rm -rf data/images/*.webp 2>/dev/null || true
+# Clear image files, including legacy ones directly in the image folder.
+$API_EXEC sh -c 'cd "${IMAGE_DIR:-/data/images}" && rm -f -- */articles/*.webp */issues/*.webp *.webp' \
+  || echo "Warning: could not clear image files, continuing..."
 echo "Cleared."
 
 echo "Bootstrapping groups..."
 # In dev mode (air), binary is at ./tmp/server; in production, /bin/server
-SERVER_BIN=$(docker compose exec -T api sh -c 'test -f ./tmp/server && echo ./tmp/server || echo /bin/server')
-docker compose exec -T api $SERVER_BIN init-group \
+SERVER_BIN=$($API_EXEC sh -c 'test -f ./tmp/server && echo ./tmp/server || echo /bin/server')
+$API_EXEC $SERVER_BIN init-group \
   --group-id $GROUP_ID --group-name "$GROUP_NAME" \
   --role-key "material_responsible" --team-name "Utrustningsgruppen" \
   --seed-locations
 
-docker compose exec -T api $SERVER_BIN init-group \
+$API_EXEC $SERVER_BIN init-group \
   --group-id $TEST_GROUP_ID --group-name "$TEST_GROUP_NAME" \
   --role-key "admin" --team-name "Admin"
 
 # A district tenant, to exercise non-group organisations in dev.
-docker compose exec -T api $SERVER_BIN init-group \
+$API_EXEC $SERVER_BIN init-group \
   --org-type district --org-id "111" --group-name "Mälardalens distrikt" \
   --role-key "distriktsstyrelsen" --team-name "Distriktsstyrelsen"
 
@@ -845,7 +874,7 @@ curl -sf -X POST "$API/api/v1/bookings/$BOOKING9_ID/items" \
   -H "$LEADER" -H "Content-Type: application/json" \
   -d '{"commercial_name":"Stormkök","quantity":1}' > /dev/null
 
-docker compose exec -T db psql -U utrustning -d utrustning -c "
+$DB_PSQL -c "
   UPDATE bookings SET created_at = (now() - interval '3 days') + interval '23 hours 30 minutes'
   WHERE id = '$BOOKING9_ID';
 " > /dev/null
@@ -871,7 +900,7 @@ curl -sf -X POST "$API/api/v1/bookings/$BOOKING10_ID/reject" \
   -H "$HEADER" -H "Content-Type: application/json" \
   -d '{"message":"Kolla lagerstatus för Vindskydd innan ni skickar in igen."}' > /dev/null
 
-docker compose exec -T db psql -U utrustning -d utrustning -c "
+$DB_PSQL -c "
   UPDATE bookings SET updated_at = (now() - interval '7 days') + interval '23 hours 30 minutes'
   WHERE id = '$BOOKING10_ID';
 " > /dev/null

@@ -85,6 +85,19 @@ docker compose up
 
 In dev mode, no login is required. Use the persona switcher (floating panel) to switch between preconfigured roles. See `dev-personas.json` for available personas.
 
+### Seeding a deployment outside Docker Compose
+
+`dev-seed.sh` **deletes all data** before seeding. It refuses to run unless the API is in dev or demo mode. To seed something other than the local stack, set all three variables:
+
+```bash
+API=http://localhost:8080 \
+API_EXEC="kubectl -n <namespace> exec deploy/api --" \
+DB_PSQL="kubectl -n <namespace> exec <pod with psql> -- psql" \
+./dev-seed.sh
+```
+
+`API` is the Go API, here through a port-forward. The pod for `DB_PSQL` needs its connection in `PGHOST`, `PGUSER`, `PGPASSWORD` and `PGDATABASE`, since the API image has no `psql`. The local `.env` is not loaded.
+
 ### Testing email notifications in dev
 
 [Mailpit](https://mailpit.axllent.org/) is included in the dev Compose stack - it starts automatically with `docker compose up`. It catches all outgoing email and shows it in a web UI at `http://localhost:8025`. No configuration needed; the generated `.env` already points at it (`SMTP_DEFAULT_HOST=mailpit`).
@@ -147,7 +160,7 @@ Requires Docker, Docker Compose, a reverse proxy (nginx, Caddy, Traefik) for TLS
 docker compose pull && docker compose up -d
 ```
 
-Migrations run automatically on startup.
+Migrations run automatically on startup. To only run them, without starting the API: `docker compose run --rm api migrate`.
 
 Upgrading an existing installation: pull the new images, re-run
 `./gen-env.sh <mode>` so new variables such as `INSTANCE_ID` are added, then
