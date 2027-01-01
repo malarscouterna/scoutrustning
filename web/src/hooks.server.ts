@@ -267,6 +267,12 @@ const innerHandle: Handle = hasOIDC
 // If a redirect to /welcome happens while the browser still holds a stale
 // Auth.js session cookie, we append deletion headers to break the loop.
 export const handle: Handle = async ({ event, resolve }) => {
+	// Health check for the web server alone. It answers before auth and language
+	// handling and does not ask the API, so an API outage never restarts web.
+	if (event.url.pathname === '/healthz') {
+		return new Response('ok', { headers: { 'cache-control': 'no-store' } });
+	}
+
 	let response: Response;
 	try {
 		response = await innerHandle({ event, resolve });

@@ -101,7 +101,9 @@ echo "Using booking_id=${BOOKING_ID:-<none>}, article_id=${ARTICLE_ID:-<none>}, 
 echo ""
 
 # Public API paths must reach the Go API without a session in every mode.
-echo "Testing public API through the web origin..."
+echo "Testing health and public API through the web origin..."
+check_contains "Web health (public)" "$WEB/healthz" '^ok$'
+check "Metrics not public" "$WEB/metrics" "$LEADER_COOKIE" "$([ "$DEMO_MODE" = "true" ] && echo 302 || echo 404)"
 check "Health (public)" "$WEB/api/health" "" 200
 check_contains "Health status" "$WEB/api/health" '"status":"ok"'
 check_contains "Health instance marker" "$WEB/api/health" '"instance_id"'

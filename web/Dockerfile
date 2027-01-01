@@ -32,6 +32,8 @@ COPY --from=build /app/build ./build
 COPY --from=build /app/package.json /app/pnpm-lock.yaml ./
 COPY --from=build /app/patches ./patches
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+# Shown at /guide, /gdpr and /docs/gchat, read from the working directory.
+COPY docs/guide.md docs/gdpr.md docs/gchat-manager-guide.md ./
 EXPOSE 3000
 ENV NODE_ENV=production
 # adapter-node's default request body cap is 512K, far below the API's 25MB
