@@ -18,8 +18,8 @@
     "@scouterna/design-tokens": "^0.0.7",
     "@scouterna/tailwind-theme": "^0.0.6",
     "@scouterna/ui-webc": "^4.5.2",
-    "isomorphic-dompurify": "^4.10.0",
-    "marked": "^18.4.4",
+    "isomorphic-dompurify": "^4.11.0",
+    "marked": "^18.4.5",
     "photoswipe": "^5.4.4",
     "svelte-easy-crop": "^5.0.1"
   },
@@ -31,11 +31,11 @@
     "@types/mjml": "^5.4.2",
     "@types/node": "^26.6.12",
     "mjml": "^5.4.1",
-    "svelte": "~5.61.1",
+    "svelte": "~5.63.0",
     "svelte-check": "^4.8.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
   "pnpm": {
