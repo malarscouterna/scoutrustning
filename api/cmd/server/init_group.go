@@ -2,19 +2,14 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"flag"
 	"fmt"
 	"log/slog"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pressly/goose/v3"
-
-	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
@@ -57,10 +52,10 @@ func runInitGroup(args []string) {
 	scope := "group"
 	claimID := *roleKey
 
-	dbURL := getenv("DATABASE_URL", "postgres://utrustning:utrustning@localhost:5432/utrustning?sslmode=disable")
+	dbURL := getenv("DATABASE_URL", defaultDatabaseURL)
 
 	// Run migrations first
-	if err := runMigrationsForInit(dbURL); err != nil {
+	if err := runMigrations(dbURL); err != nil {
 		slog.Error("failed to run migrations", "error", err)
 		os.Exit(1)
 	}
@@ -185,27 +180,4 @@ func runInitGroup(args []string) {
 	}
 
 	fmt.Println("Done.")
-}
-
-func runMigrationsForInit(dbURL string) error {
-	migrationsDir := getenv("MIGRATIONS_DIR", "migrations")
-	goose.SetBaseFS(os.DirFS(migrationsDir))
-
-	sqlDB, err := sql.Open("pgx", dbURL)
-	if err != nil {
-		return err
-	}
-	defer sqlDB.Close()
-
-	for i := range 30 {
-		if err := sqlDB.Ping(); err == nil {
-			break
-		}
-		if i == 29 {
-			return fmt.Errorf("database not ready after 30 attempts")
-		}
-		time.Sleep(time.Second)
-	}
-
-	return goose.Up(sqlDB, ".")
 }

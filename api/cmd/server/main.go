@@ -2,20 +2,17 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pressly/goose/v3"
-
-	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/malarscouterna/scoutrustning/api/internal/auth"
 	"github.com/malarscouterna/scoutrustning/api/internal/db"
@@ -23,6 +20,7 @@ import (
 	"github.com/malarscouterna/scoutrustning/api/internal/handler"
 	"github.com/malarscouterna/scoutrustning/api/internal/images"
 	"github.com/malarscouterna/scoutrustning/api/internal/linkcheck"
+	"github.com/malarscouterna/scoutrustning/api/internal/metrics"
 	"github.com/malarscouterna/scoutrustning/api/internal/notifications"
 )
 
@@ -39,10 +37,16 @@ func main() {
 		return
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		runMigrate()
+		return
+	}
+
+	// Containers are stopped with SIGTERM, a terminal sends an interrupt.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	dbURL := getenv("DATABASE_URL", "postgres://utrustning:utrustning@localhost:5432/utrustning?sslmode=disable")
+	dbURL := getenv("DATABASE_URL", defaultDatabaseURL)
 	devMode := getenv("DEV_MODE", "false") == "true"
 	demoMode := getenv("DEMO_MODE", "false") == "true"
 	// The persona-switcher mechanism (X-Dev-Role-Override auth bypass, GChat message
@@ -56,7 +60,6 @@ func main() {
 	images.InitVips()
 	defer images.ShutdownVips()
 
-	// Run migrations with database/sql (goose requirement)
 	if err := runMigrations(dbURL); err != nil {
 		slog.Error("failed to run migrations", "error", err)
 		os.Exit(1)
@@ -73,10 +76,16 @@ func main() {
 	queries := db.New(pool)
 	linkChecker := linkcheck.New()
 
+	apiMetrics := metrics.New(pool)
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
+	r.Use(apiMetrics.Middleware)
 	r.Use(middleware.Recoverer)
+
+	// Unauthenticated, but not public: the web proxy only forwards /api/*.
+	r.Handle("/metrics", apiMetrics.Handler())
 
 	// Public reachability marker. instance_id lets a custom-domain verifier
 	// confirm that a hostname actually serves this deployment rather than a
@@ -321,35 +330,6 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	srv.Shutdown(shutdownCtx)
-}
-
-func runMigrations(dbURL string) error {
-	migrationsDir := getenv("MIGRATIONS_DIR", "migrations")
-	goose.SetBaseFS(os.DirFS(migrationsDir))
-
-	sqlDB, err := sql.Open("pgx", dbURL)
-	if err != nil {
-		return err
-	}
-	defer sqlDB.Close()
-
-	for i := range 30 {
-		if err := sqlDB.Ping(); err == nil {
-			break
-		}
-		if i == 29 {
-			slog.Error("database not ready after 30 attempts")
-			os.Exit(1)
-		}
-		time.Sleep(time.Second)
-	}
-	slog.Info("database connected")
-
-	if err := goose.Up(sqlDB, "."); err != nil {
-		return err
-	}
-	slog.Info("migrations applied")
-	return nil
 }
 
 func buildPersonaIDs(demoMode bool, personasPath string) map[string]bool {

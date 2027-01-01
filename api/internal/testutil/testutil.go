@@ -35,11 +35,9 @@ var shared struct {
 	container testcontainers.Container
 }
 
-// SetupShared starts a single Postgres container and runs migrations.
-// Call from TestMain before m.Run().
-func SetupShared() {
-	ctx := context.Background()
-
+// StartPostgres starts an empty Postgres container and returns its URL.
+// The caller terminates the container.
+func StartPostgres(ctx context.Context) (testcontainers.Container, string, error) {
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
 			Image:        "postgres:17-alpine",
@@ -59,13 +57,24 @@ func SetupShared() {
 		Started: true,
 	})
 	if err != nil {
-		log.Fatalf("failed to start postgres container: %v", err)
+		return nil, "", err
 	}
-	shared.container = container
 
 	host, _ := container.Host(ctx)
 	port, _ := container.MappedPort(ctx, "5432")
-	dbURL := fmt.Sprintf("postgres://test:test@%s:%s/test?sslmode=disable", host, port.Port())
+	return container, fmt.Sprintf("postgres://test:test@%s:%s/test?sslmode=disable", host, port.Port()), nil
+}
+
+// SetupShared starts a single Postgres container and runs migrations.
+// Call from TestMain before m.Run().
+func SetupShared() {
+	ctx := context.Background()
+
+	container, dbURL, err := StartPostgres(ctx)
+	if err != nil {
+		log.Fatalf("failed to start postgres container: %v", err)
+	}
+	shared.container = container
 
 	migrationsDir := findMigrationsDir()
 	goose.SetBaseFS(os.DirFS(migrationsDir))

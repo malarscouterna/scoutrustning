@@ -43,8 +43,8 @@ func runSetGroupBaseURL(args []string) {
 	}
 	tenantID := auth.TenantKey(*orgType, scoutnetID)
 
-	dbURL := getenv("DATABASE_URL", "postgres://utrustning:utrustning@localhost:5432/utrustning?sslmode=disable")
-	if err := runMigrationsForInit(dbURL); err != nil {
+	dbURL := getenv("DATABASE_URL", defaultDatabaseURL)
+	if err := runMigrations(dbURL); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to run migrations: %v\n", err)
 		os.Exit(1)
 	}
