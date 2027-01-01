@@ -55,8 +55,8 @@ func (h *GroupSettingsHandler) Routes() chi.Router {
 		r.Use(auth.RequireRole("equipment_manager"))
 		r.Get("/", h.Get)
 		r.Put("/", h.Update)
-		r.Post("/gchat-key", h.UploadGChatKey)
-		r.Delete("/gchat-key", h.DeleteGChatKey)
+		r.With(refuseInDemo(h.DemoMode)).Post("/gchat-key", h.UploadGChatKey)
+		r.With(refuseInDemo(h.DemoMode)).Delete("/gchat-key", h.DeleteGChatKey)
 		r.Get("/broken-links", h.BrokenLinks)
 		r.Post("/broken-links/{id}/ack", h.AcknowledgeBrokenLink)
 		r.Delete("/broken-links/{id}/ack", h.UnacknowledgeBrokenLink)
@@ -621,10 +621,6 @@ func (h *GroupSettingsHandler) sendTestSMTP(ctx context.Context, cfg notificatio
 // UploadGChatKey accepts the service account JSON as the request body, validates it by
 // listing spaces, stores it encrypted, and appends "gchat" to enabled_channels.
 func (h *GroupSettingsHandler) UploadGChatKey(w http.ResponseWriter, r *http.Request) {
-	if h.DemoMode {
-		WriteError(w, http.StatusForbidden, "gchat_not_allowed_in_demo")
-		return
-	}
 	claims, _ := auth.ClaimsFromContext(r.Context())
 
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
@@ -698,10 +694,6 @@ func (h *GroupSettingsHandler) UploadGChatKey(w http.ResponseWriter, r *http.Req
 // DeleteGChatKey removes GChat credentials, removes "gchat" from enabled_channels,
 // and clears all team space mappings for the group.
 func (h *GroupSettingsHandler) DeleteGChatKey(w http.ResponseWriter, r *http.Request) {
-	if h.DemoMode {
-		WriteError(w, http.StatusForbidden, "gchat_not_allowed_in_demo")
-		return
-	}
 	claims, _ := auth.ClaimsFromContext(r.Context())
 
 	_ = h.Q.ClearAllGchatSpacesForGroup(r.Context(), claims.GroupID)

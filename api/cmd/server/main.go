@@ -149,7 +149,7 @@ func main() {
 		issueHandler := &handler.IssueHandler{Q: queries, Perms: permCache, Notifier: eventNotifier, GChatNotifier: eventGChatNotifier, BaseURL: appBaseURL}
 		imageHandler := &images.Handler{Q: queries, ImageDir: imageDir}
 		userHandler := &handler.UserHandler{Q: queries, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs}
-		logoHandler := &handler.LogoHandler{Q: queries, ImageDir: imageDir}
+		logoHandler := &handler.LogoHandler{Q: queries, ImageDir: imageDir, DemoMode: demoMode}
 
 		r.Mount("/me", meHandler.Routes())
 		r.Mount("/articles", articles.Routes())

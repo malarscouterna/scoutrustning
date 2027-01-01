@@ -6,6 +6,11 @@ All endpoints under `/api/v1` require authentication, except `/api/health` and `
 
 Endpoints marked 🔒 require `manager` access level.
 
+In demo mode these return `403` `not_allowed_in_demo`, since all visitors share
+one group: Google Chat key and spaces, team notification settings, group logos
+and `DELETE /me`. `POST /group-settings/smtp-test` returns
+`smtp_not_allowed_in_demo`, and `PUT /me/notification-email` is ignored.
+
 ---
 
 ## Health

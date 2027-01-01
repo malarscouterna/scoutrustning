@@ -780,6 +780,7 @@
   "error_system_smtp_not_configured": "No system-wide SMTP is configured.",
   "error_smtp_password_required": "Enter a password or API key, or leave the username empty.",
   "error_failed_to_decrypt_smtp_key": "Could not read the stored password. Enter it again.",
+  "error_not_allowed_in_demo": "This cannot be changed in the demo environment.",
   "error_smtp_not_allowed_in_demo": "SMTP settings cannot be changed in demo mode.",
   "error_forbidden": "You do not have permission to do this.",
   "error_file_too_large": "The file is too large to upload.",

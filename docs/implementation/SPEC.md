@@ -802,6 +802,8 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
 
 ### Running in containers
 
+- The API logs through `internal/logging`, which masks email addresses everywhere (`a***@example.com`). Log a member or team ID to identify someone.
+- `DEMO_MODE` must be set on **both** web and the API. The API uses it to suppress notifications and lock credentials, contact details, logos and account removal; the settings page shows the same fields as locked (`DemoLock.svelte`).
 - `GET /healthz` on web and `GET /api/health` on the API are the health checks. Neither depends on another service.
 - `GET /metrics` on the API serves Prometheus metrics. It is not reachable through web.
 - Both servers shut down cleanly on `SIGTERM`.

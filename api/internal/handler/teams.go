@@ -32,10 +32,10 @@ func (h *TeamHandler) Routes() chi.Router {
 	r.With(auth.RequireRole("equipment_manager")).Put("/{id}", h.Update)
 	r.With(auth.RequireRole("equipment_manager")).Delete("/{id}", h.Delete)
 	r.Get("/{id}/notification-settings", h.GetNotificationSettings)
-	r.Put("/{id}/notification-settings", h.UpdateNotificationSettings)
+	r.With(refuseInDemo(h.DemoMode)).Put("/{id}/notification-settings", h.UpdateNotificationSettings)
 	r.Put("/{id}/name", h.UpdateName)
-	r.Put("/{id}/gchat-space", h.SetGChatSpace)
-	r.Delete("/{id}/gchat-space", h.ClearGChatSpace)
+	r.With(refuseInDemo(h.DemoMode)).Put("/{id}/gchat-space", h.SetGChatSpace)
+	r.With(refuseInDemo(h.DemoMode)).Delete("/{id}/gchat-space", h.ClearGChatSpace)
 	return r
 }
 
@@ -279,10 +279,6 @@ func (h *TeamHandler) GetNotificationSettings(w http.ResponseWriter, r *http.Req
 
 // PUT /teams/{id}/notification-settings — accessible to team members and managers.
 func (h *TeamHandler) UpdateNotificationSettings(w http.ResponseWriter, r *http.Request) {
-	if h.DemoMode {
-		WriteError(w, http.StatusForbidden, "not_allowed_in_demo")
-		return
-	}
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	id, err := parseUUID(chi.URLParam(r, "id"))
 	if err != nil {
@@ -371,10 +367,6 @@ func (h *TeamHandler) UpdateNotificationSettings(w http.ResponseWriter, r *http.
 // Accessible to team members and managers. Auto-add requires the stored admin account to be
 // a member of the space; if not, the caller gets a clear error with manual-add instructions.
 func (h *TeamHandler) SetGChatSpace(w http.ResponseWriter, r *http.Request) {
-	if h.DemoMode {
-		WriteError(w, http.StatusForbidden, "not_allowed_in_demo")
-		return
-	}
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	id, err := parseUUID(chi.URLParam(r, "id"))
 	if err != nil {

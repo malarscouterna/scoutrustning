@@ -770,6 +770,7 @@
   "error_system_smtp_not_configured": "Ingen systemstandard för SMTP är konfigurerad.",
   "error_smtp_password_required": "Ange ett lösenord eller API-nyckel, eller lämna användarnamnet tomt.",
   "error_failed_to_decrypt_smtp_key": "Kunde inte läsa det sparade lösenordet. Ange det igen.",
+  "error_not_allowed_in_demo": "Det här kan inte ändras i demomiljön.",
   "error_smtp_not_allowed_in_demo": "SMTP-inställningar kan inte ändras i demoläget.",
   "error_forbidden": "Du har inte behörighet att göra detta.",
   "error_file_too_large": "Filen är för stor för att laddas upp.",

@@ -167,46 +167,13 @@ curl -sf -X POST "$API/api/v1/teams" \
   -d '{"name":"Avdelning 1","type":"troop","access_level":"book","claim_scope":"troop","claim_id":"99901"}' > /dev/null && echo "  Created: Avdelning 1 (book, test group)" || echo "  Exists: Avdelning 1"
 
 echo "Configuring team notification emails..."
-# Fetch all team IDs by name in one call
-TEAMS_JSON=$(curl -s "$API/api/v1/teams" -H "$HEADER")
-get_team_id() { echo "$TEAMS_JSON" | python3 -c "import json,sys; ts=[t for t in json.load(sys.stdin) if t['name']=='$1']; print(ts[0]['id'] if ts else '')" ; }
-
-YGGDRASIL_ID=$(get_team_id "Yggdrasil")
-FLASKPOST_ID=$(get_team_id "Flaskpostorné")
-VALBORG_ID_SEED=$(get_team_id "Valborgskommittén")
-
-# Yggdrasil: broadcast email, opts email into Gruppkanal
-if [ -n "$YGGDRASIL_ID" ]; then
-  curl -sf -X PUT "$API/api/v1/teams/$YGGDRASIL_ID/notification-settings" \
-    -H "$HEADER" -H "Content-Type: application/json" \
-    -d '{"notification_email":"yggdrasil@malarscouterna.example.com","gruppkanal_channels":["email"]}' > /dev/null \
-    && echo "  Yggdrasil: notification_email + gruppkanal set" || echo "  Yggdrasil: FAILED"
-fi
-
-# Flaskpostorné: broadcast email, opts email into Gruppkanal
-if [ -n "$FLASKPOST_ID" ]; then
-  curl -sf -X PUT "$API/api/v1/teams/$FLASKPOST_ID/notification-settings" \
-    -H "$HEADER" -H "Content-Type: application/json" \
-    -d '{"notification_email":"flaskpost@malarscouterna.example.com","gruppkanal_channels":["email"]}' > /dev/null \
-    && echo "  Flaskpostorné: notification_email + gruppkanal set" || echo "  Flaskpostorné: FAILED"
-fi
-
-# Valborgskommittén: broadcast email, opts email into Gruppkanal
-if [ -n "$VALBORG_ID_SEED" ]; then
-  curl -sf -X PUT "$API/api/v1/teams/$VALBORG_ID_SEED/notification-settings" \
-    -H "$HEADER" -H "Content-Type: application/json" \
-    -d '{"notification_email":"valborg@malarscouterna.example.com","gruppkanal_channels":["email"]}' > /dev/null \
-    && echo "  Valborgskommittén: notification_email + gruppkanal set" || echo "  Valborgskommittén: FAILED"
-fi
-
-# Utrustningsgruppen (manager team): always set broadcast email so issue/booking-approval events reach Mailpit
-UTRUSTNING_ID=$(get_team_id "Utrustningsgruppen")
-if [ -n "$UTRUSTNING_ID" ]; then
-  curl -sf -X PUT "$API/api/v1/teams/$UTRUSTNING_ID/notification-settings" \
-    -H "$HEADER" -H "Content-Type: application/json" \
-    -d '{"notification_email":"utrustning@malarscouterna.example.com","gruppkanal_channels":["email"]}' > /dev/null \
-    && echo "  Utrustningsgruppen: notification_email + gruppkanal set" || echo "  Utrustningsgruppen: FAILED"
-fi
+# Shared addresses, with email opted into each team's Gruppkanal. Set in the
+# database because the API refuses these changes in demo mode.
+for entry in "Yggdrasil:yggdrasil" "Flaskpostorné:flaskpost" "Valborgskommittén:valborg" "Utrustningsgruppen:utrustning"; do
+  IFS=: read NAME MAILBOX <<< "$entry"
+  $DB_PSQL -q -c "UPDATE teams SET notification_email = '$MAILBOX@malarscouterna.example.com', gruppkanal_channels = '{email}'
+    WHERE group_id = '$GROUP_ID' AND name = '$NAME';" && echo "  $NAME: notification_email + gruppkanal set"
+done
 
 # Group default: email is in the default Gruppkanal for teams that have it configured
 curl -sf -X PUT "$API/api/v1/group-settings/notification-defaults" \

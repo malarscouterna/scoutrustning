@@ -75,7 +75,7 @@ The GitHub team must be in the **Scouterna** organisation, and so must its membe
 - [ ] Network policy: only web and monitoring may reach the API. Demo accepts a persona header in place of a login, so this matters most there.
 - [ ] Ingress with a separate certificate per host, so one host's DNS cannot block the other.
 - [ ] `ServiceMonitor` labelled `release: kps`, and a Grafana dashboard whose `grafana_folder` equals the namespace.
-- [ ] Demo: mount `dev-personas.json` in both containers.
+- [ ] Demo: mount `dev-personas.json` and set `DEMO_MODE` in both containers. Without it the API sends real notifications.
 - [ ] Prod: the migration check (phase 5).
 
 ## Phase 4 - Secrets and login
@@ -138,7 +138,7 @@ On the day. Expect downtime from step 1 until DNS and certificates are in place:
 
 ## Phase 7 - Monitoring and backups
 
-- [ ] Check that metrics, logs and the dashboard show up in Grafana. All Scouterna organisation members can read the logs, so they must not contain personal data.
+- [ ] Check that metrics, logs and the dashboard show up in Grafana. All Scouterna organisation members can read the logs, so they must not contain personal data. The API masks email addresses, but member numbers are logged.
 - [ ] Join `#webservices-project-alerts`. The infra team does not act on project alerts.
 - [ ] Confirm that the nightly backup includes the image volume. It is only backed up while the API is running.
 - [ ] Ask infra for a test restore of the image volume.

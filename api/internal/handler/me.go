@@ -31,7 +31,7 @@ func (h *MeHandler) Routes() chi.Router {
 	r.Get("/", h.Get)
 	r.Put("/language", h.PutLanguage)
 	r.Put("/notification-email", h.PutNotificationEmail)
-	r.Delete("/", h.Remove)
+	r.With(refuseInDemo(h.DemoMode)).Delete("/", h.Remove)
 	r.Mount("/notification-prefs", h.NotifPrefs.MeRoutes())
 	return r
 }

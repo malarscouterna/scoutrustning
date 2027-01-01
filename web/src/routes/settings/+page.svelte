@@ -16,6 +16,7 @@
 	} from '#lib/api/client.ts';
 
 	import { browser } from '$app/env';
+	import DemoLock from '#lib/components/DemoLock.svelte';
 	import CrudList from '#lib/components/CrudList.svelte';
 	import PackagesTab from '#lib/components/PackagesTab.svelte';
 	import type { PageData } from './$types';
@@ -1336,6 +1337,7 @@
 					<h2 class="font-medium mb-4">{m.page_profile_notifs_heading()}</h2>
 
 					<!-- Notification email override -->
+					<DemoLock demo={data.demo}>
 					<div class="mb-5 pb-5 border-b border-neutral-100">
 						<p class="text-sm text-neutral-600 mb-1">
 							<span class="font-medium">{m.page_profile_notifs_email_label()}:</span>
@@ -1373,7 +1375,7 @@
 							<p class="text-sm text-red-600 mt-1">{m.page_profile_notifs_email_error()}</p>
 						{/if}
 					</div>
-
+					</DemoLock>
 					<!-- Personal events: simple on/off -->
 			<h3 class="text-sm font-semibold text-neutral-600 mb-2">{m.page_profile_notifs_personal_heading()}</h3>
 					<p class="text-xs text-neutral-500 mb-3">{m.page_profile_notifs_personal_help()}</p>
@@ -1584,6 +1586,7 @@
 			<p class="text-sm text-neutral-600 mb-3">
 				{m.page_profile_danger_zone_description()}
 			</p>
+			<DemoLock demo={data.demo}>
 			{#if removeError}<p class="text-sm text-red-600 mb-2">{removeError}</p>{/if}
 				{#if !removeConfirming}
 					<button
@@ -1606,6 +1609,7 @@
 						>{m.btn_cancel()}</button>
 					</div>
 				{/if}
+			</DemoLock>
 			</section>
 
 			<!-- Teams tab -->
@@ -1655,6 +1659,7 @@
 
 						<!-- Notification settings -->
 						<div class="p-4">
+							<DemoLock demo={data.demo}>
 							<div class="flex items-center justify-between mb-3">
 								<h3 class="text-sm font-semibold text-neutral-700">{m.page_profile_teams_notif_heading()}</h3>
 								<button
@@ -1784,6 +1789,7 @@
 									</tbody>
 								</table>
 							{/if}
+							</DemoLock>
 						</div>
 
 						<!-- Integrations -->
@@ -2005,6 +2011,7 @@
 							{#if editingTeamId !== team.id}
 								<div class="border-t pt-3 mt-1">
 									<h4 class="text-sm font-medium mb-2">{m.page_profile_team_notif_heading()}</h4>
+									<DemoLock demo={data.demo}>
 									{#if teamNotifSettings}
 										{#if teamNotifMessage}
 										<p class="text-sm mb-2 {teamNotifError ? 'text-red-600' : 'text-green-600'}">{teamNotifMessage}</p>
@@ -2086,6 +2093,7 @@
 									{:else}
 										<p class="text-xs text-neutral-400">{m.btn_loading()}</p>
 									{/if}
+									</DemoLock>
 								</div>
 							{/if}
 						</div>
@@ -2405,6 +2413,7 @@
 			<!-- Logo -->
 			<section class="mb-6 border rounded-lg p-4">
 				<h3 class="font-medium mb-1">{m.page_profile_logo_heading()}</h3>
+				<DemoLock demo={data.demo}>
 				<p class="text-xs text-neutral-500 mb-3">{m.page_profile_logo_help()}</p>
 				<div class="flex items-center gap-4">
 					{#if groupSettings?.logo_url}
@@ -2457,6 +2466,7 @@
 						<p class="text-xs text-red-600 mt-2">{logoSquareError}</p>
 					{/if}
 				</div>
+				</DemoLock>
 			</section>
 
 			<!-- Group language -->
@@ -2476,6 +2486,7 @@
 			<!-- SMTP settings -->
 			<section class="mb-6 border rounded-lg p-4">
 				<h3 class="font-medium mb-2">{m.page_profile_notifications_heading()}</h3>
+				<DemoLock demo={data.demo}>
 				{#if settingsMessage}
 				<div class="bg-green-50 border border-green-200 rounded p-2 mb-2 text-green-800 text-sm">{settingsMessage}</div>
 				{/if}
@@ -2571,6 +2582,7 @@
 						<span class="text-xs text-neutral-400">{user.email}</span>
 					</div>
 				</div>
+				</DemoLock>
 			</section>
 
 			<!-- Custom notification domain -->
@@ -2619,6 +2631,7 @@
 			<!-- Google Chat integration -->
 			<section class="mb-6 border rounded-lg p-4">
 				<h3 class="font-medium mb-3">{m.page_profile_gchat_heading()}</h3>
+				<DemoLock demo={data.demo}>
 				{#if groupSettings?.gchat_configured}
 					<div class="flex items-center gap-3 mb-4">
 						<span class="text-sm text-green-700 font-medium">{m.page_profile_gchat_connected_status()}</span>
@@ -2741,6 +2754,7 @@
 						class="text-sm bg-blue-700 text-white px-4 py-2 rounded disabled:opacity-50"
 					>{gchatConnecting ? m.page_profile_gchat_connecting() : m.page_profile_gchat_connect()}</button>
 				{/if}
+				</DemoLock>
 			</section>
 
 			<!-- Group notification defaults -->

@@ -6,6 +6,12 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2027-01-01
 
+### Demo mode reaches the API, and logs mask email addresses
+
+`docker-compose.yml` set `DEMO_MODE` only on web, so the API neither suppressed notifications nor refused the changes it is meant to refuse in demo. It is now set on both. Logos, unlinking a chat space and removing the account are refused too, and the settings page shows all locked fields as locked. `dev-seed.sh` sets the teams' shared addresses in the database, since the API refuses it in demo.
+
+Email addresses are masked in all API logs, and failed notifications are logged with the member or team ID.
+
 ### Ready for Kubernetes
 
 App changes for the move to the Scouterna cluster (phase 1 in [cluster-migration.md](cluster-migration.md)): the guides are part of the web image, the API shuts down cleanly on `SIGTERM`, serves `/metrics` and has a `migrate` command, and web has `/healthz`. `dev-seed.sh` can seed a deployment outside Docker Compose, and refuses to delete anything unless the API runs in dev or demo mode and uses the same database.

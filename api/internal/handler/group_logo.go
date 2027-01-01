@@ -20,12 +20,13 @@ import (
 type LogoHandler struct {
 	Q        *db.Queries
 	ImageDir string
+	DemoMode bool
 }
 
 func (h *LogoHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	r.With(auth.RequireRole("equipment_manager")).Post("/", h.Upload)
-	r.With(auth.RequireRole("equipment_manager")).Delete("/", h.Delete)
+	r.With(auth.RequireRole("equipment_manager"), refuseInDemo(h.DemoMode)).Post("/", h.Upload)
+	r.With(auth.RequireRole("equipment_manager"), refuseInDemo(h.DemoMode)).Delete("/", h.Delete)
 	return r
 }
 
@@ -33,8 +34,8 @@ func (h *LogoHandler) Routes() chi.Router {
 // (e.g. at /group-settings/logo-square) from the wide logo above.
 func (h *LogoHandler) SquareRoutes() chi.Router {
 	r := chi.NewRouter()
-	r.With(auth.RequireRole("equipment_manager")).Post("/", h.UploadSquare)
-	r.With(auth.RequireRole("equipment_manager")).Delete("/", h.DeleteSquare)
+	r.With(auth.RequireRole("equipment_manager"), refuseInDemo(h.DemoMode)).Post("/", h.UploadSquare)
+	r.With(auth.RequireRole("equipment_manager"), refuseInDemo(h.DemoMode)).Delete("/", h.DeleteSquare)
 	return r
 }
 
