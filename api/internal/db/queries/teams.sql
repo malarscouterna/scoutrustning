@@ -4,7 +4,8 @@ VALUES (@group_id, @name, @type, @access_level, @members_can_book)
 RETURNING *;
 
 -- name: ListTeams :many
-SELECT t.*,
+-- Every member can read this, so it leaves out the team's settings.
+SELECT t.id, t.group_id, t.name, t.type, t.access_level, t.members_can_book, t.created_at,
     COALESCE(
         (SELECT jsonb_agg(jsonb_build_object('claim_scope', tcm.claim_scope, 'claim_id', tcm.claim_id))
          FROM team_claim_mappings tcm WHERE tcm.team_id = t.id),
@@ -71,6 +72,11 @@ WHERE id = @id AND group_id = @group_id;
 SELECT notification_email, notification_prefs, gchat_space_id, gruppkanal_channels
 FROM teams
 WHERE id = @id AND group_id = @group_id;
+
+-- name: SetTeamMembersCanBook :one
+UPDATE teams SET members_can_book = @members_can_book
+WHERE id = @id AND group_id = @group_id AND type = 'troop'
+RETURNING *;
 
 -- name: UpdateTeamName :one
 UPDATE teams SET name = @name

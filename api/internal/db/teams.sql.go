@@ -306,7 +306,7 @@ func (q *Queries) ListManagerTeamsWithMembers(ctx context.Context, groupID strin
 }
 
 const listTeams = `-- name: ListTeams :many
-SELECT t.id, t.group_id, t.name, t.type, t.access_level, t.created_at, t.notification_email, t.notification_prefs, t.gchat_space_id, t.gruppkanal_channels, t.members_can_book,
+SELECT t.id, t.group_id, t.name, t.type, t.access_level, t.members_can_book, t.created_at,
     COALESCE(
         (SELECT jsonb_agg(jsonb_build_object('claim_scope', tcm.claim_scope, 'claim_id', tcm.claim_id))
          FROM team_claim_mappings tcm WHERE tcm.team_id = t.id),
@@ -318,20 +318,17 @@ ORDER BY t.name
 `
 
 type ListTeamsRow struct {
-	ID                 pgtype.UUID        `json:"id"`
-	GroupID            string             `json:"group_id"`
-	Name               string             `json:"name"`
-	Type               string             `json:"type"`
-	AccessLevel        string             `json:"access_level"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	NotificationEmail  pgtype.Text        `json:"notification_email"`
-	NotificationPrefs  json.RawMessage    `json:"notification_prefs"`
-	GchatSpaceID       pgtype.Text        `json:"gchat_space_id"`
-	GruppkanalChannels []string           `json:"gruppkanal_channels"`
-	MembersCanBook     bool               `json:"members_can_book"`
-	ClaimMappings      interface{}        `json:"claim_mappings"`
+	ID             pgtype.UUID        `json:"id"`
+	GroupID        string             `json:"group_id"`
+	Name           string             `json:"name"`
+	Type           string             `json:"type"`
+	AccessLevel    string             `json:"access_level"`
+	MembersCanBook bool               `json:"members_can_book"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	ClaimMappings  interface{}        `json:"claim_mappings"`
 }
 
+// Every member can read this, so it leaves out the team's settings.
 func (q *Queries) ListTeams(ctx context.Context, groupID string) ([]ListTeamsRow, error) {
 	rows, err := q.db.Query(ctx, listTeams, groupID)
 	if err != nil {
@@ -347,12 +344,8 @@ func (q *Queries) ListTeams(ctx context.Context, groupID string) ([]ListTeamsRow
 			&i.Name,
 			&i.Type,
 			&i.AccessLevel,
-			&i.CreatedAt,
-			&i.NotificationEmail,
-			&i.NotificationPrefs,
-			&i.GchatSpaceID,
-			&i.GruppkanalChannels,
 			&i.MembersCanBook,
+			&i.CreatedAt,
 			&i.ClaimMappings,
 		); err != nil {
 			return nil, err
@@ -485,6 +478,37 @@ type SetTeamGruppkanalChannelsParams struct {
 func (q *Queries) SetTeamGruppkanalChannels(ctx context.Context, arg SetTeamGruppkanalChannelsParams) error {
 	_, err := q.db.Exec(ctx, setTeamGruppkanalChannels, arg.GruppkanalChannels, arg.ID, arg.GroupID)
 	return err
+}
+
+const setTeamMembersCanBook = `-- name: SetTeamMembersCanBook :one
+UPDATE teams SET members_can_book = $1
+WHERE id = $2 AND group_id = $3 AND type = 'troop'
+RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book
+`
+
+type SetTeamMembersCanBookParams struct {
+	MembersCanBook bool        `json:"members_can_book"`
+	ID             pgtype.UUID `json:"id"`
+	GroupID        string      `json:"group_id"`
+}
+
+func (q *Queries) SetTeamMembersCanBook(ctx context.Context, arg SetTeamMembersCanBookParams) (Team, error) {
+	row := q.db.QueryRow(ctx, setTeamMembersCanBook, arg.MembersCanBook, arg.ID, arg.GroupID)
+	var i Team
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Name,
+		&i.Type,
+		&i.AccessLevel,
+		&i.CreatedAt,
+		&i.NotificationEmail,
+		&i.NotificationPrefs,
+		&i.GchatSpaceID,
+		&i.GruppkanalChannels,
+		&i.MembersCanBook,
+	)
+	return i, err
 }
 
 const setTeamNotificationEmail = `-- name: SetTeamNotificationEmail :exec

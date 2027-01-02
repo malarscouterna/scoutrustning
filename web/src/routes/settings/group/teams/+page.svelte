@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
-	import { createApiClient, type Team, type TeamNotifSettings } from '#lib/api/client.ts';
-	import DemoLock from '#lib/components/DemoLock.svelte';
+	import { createApiClient, type Team } from '#lib/api/client.ts';
+	import TeamSettings from '#lib/components/settings/TeamSettings.svelte';
 	import type { PageData } from './$types';
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
 	import { accessAtLeast } from '#lib/user.ts';
-	import { allBookingEvents, allIssueEvents, flash } from '#lib/settings.ts';
 
 	let { data }: { data: PageData } = $props();
 	const api = createApiClient();
@@ -88,40 +87,6 @@
 			teamError = translateError(e);
 		}
 	}
-
-	// --- Team notification settings ---
-	let teamNotifSettings = $state<TeamNotifSettings | null>(null);
-	let teamNotifSaving = $state(false);
-	let teamNotifMessage = $state('');
-	let teamNotifError = $state(false);
-
-	$effect(() => {
-		if (selectedTeamId) {
-			teamNotifSettings = null;
-
-			api.getTeamNotificationSettings(selectedTeamId).then((s) => {
-				teamNotifSettings = s;
-			}).catch(() => {});
-		} else {
-			teamNotifSettings = null;
-		}
-	});
-
-	async function saveTeamNotifSettings(patch: Partial<Pick<TeamNotifSettings, 'notification_email' | 'notification_prefs' | 'gruppkanal_channels'>>) {
-		if (!selectedTeamId) return;
-		teamNotifSaving = true;
-		try {
-			await api.updateTeamNotificationSettings(selectedTeamId, patch);
-			teamNotifSettings = { ...teamNotifSettings!, ...patch };
-			teamNotifError = false;
-			flash((v) => teamNotifMessage = v, m.common_saved());
-		} catch(e: any) {
-			teamNotifError = true;
-			teamNotifMessage = m.page_profile_error_prefix() + translateError(e);
-		} finally {
-			teamNotifSaving = false;
-		}
-	}
 </script>
 
 <!-- Teams -->
@@ -188,12 +153,12 @@
 				</div>
 				{#if editingTeamId !== team.id}
 					<div class="flex flex-wrap items-center gap-2">
-						<label class="flex items-center gap-1.5 text-sm">
+						<label class="flex items-center gap-1.5 text-sm min-w-0 max-w-full">
 							<span class="text-neutral-600">{m.page_profile_access_level_label()}</span>
 							<select
 								value={team.access_level}
 								onchange={(e) => changeTeamLevel(team.id, e.currentTarget.value)}
-								class="border rounded px-2 py-1 text-sm"
+								class="border rounded px-2 py-1 text-sm min-w-0"
 								aria-label={m.page_profile_change_access_aria()}
 							>
 								{#each accessLevels as l}
@@ -202,12 +167,12 @@
 							</select>
 						</label>
 						{#if team.type === 'troop' && accessAtLeast(team.access_level, 'book')}
-							<label class="flex items-center gap-1.5 text-sm">
+							<label class="flex items-center gap-1.5 text-sm min-w-0 max-w-full">
 								<span class="text-neutral-600">{m.page_profile_who_can_book_label()}</span>
 								<select
 									value={team.members_can_book ? 'members' : 'leaders'}
 									onchange={(e) => changeMembersCanBook(team.id, e.currentTarget.value === 'members')}
-									class="border rounded px-2 py-1 text-sm"
+									class="border rounded px-2 py-1 text-sm min-w-0"
 								>
 									<option value="leaders">{m.page_profile_who_can_book_leaders()}</option>
 									<option value="members">{m.page_profile_who_can_book_members()}</option>
@@ -222,95 +187,9 @@
 					{/if}
 				{/if}
 
-				<!-- Team notification settings -->
-				{#if editingTeamId !== team.id}
-					<div class="border-t pt-3 mt-1">
-						<h4 class="text-sm font-medium mb-2">{m.page_profile_team_notif_heading()}</h4>
-						<DemoLock demo={data.demo}>
-						{#if teamNotifSettings}
-							{#if teamNotifMessage}
-							<p class="text-sm mb-2 {teamNotifError ? 'text-red-600' : 'text-green-600'}">{teamNotifMessage}</p>
-							{/if}
-							<div class="space-y-3">
-								<label class="flex flex-col gap-0.5">
-									<span class="text-xs text-neutral-500">{m.page_profile_team_notif_broadcast_email()}</span>
-									<div class="flex gap-2">
-										<input
-											type="email"
-											value={teamNotifSettings.notification_email}
-										oninput={(e) => { teamNotifSettings = { ...teamNotifSettings!, notification_email: e.currentTarget.value }; }}
-											placeholder="team@example.com"
-											class="border rounded px-2 py-1 text-sm w-full max-w-sm"
-										/>
-										<button
-											onclick={() => saveTeamNotifSettings({ notification_email: teamNotifSettings!.notification_email })}
-											disabled={teamNotifSaving}
-											class="text-sm bg-blue-700 text-white px-3 py-1 rounded disabled:opacity-50"
-										>{m.btn_save()}</button>
-									</div>
-									<span class="text-xs text-neutral-400">{m.page_profile_team_notif_broadcast_email_help()}</span>
-								</label>
-
-								<div>
-									<p class="text-xs text-neutral-500 mb-1.5">{m.page_profile_team_notif_prefs_help()}</p>
-									<table class="w-full text-sm border-collapse">
-										<thead>
-											<tr>
-											<th class="text-left py-1 pr-3 font-normal text-neutral-500 w-full"></th>
-											<th class="text-center py-1 px-2 font-normal text-neutral-500 whitespace-nowrap text-xs">{m.page_profile_teams_notif_col_gruppkanal()}</th>
-											</tr>
-										</thead>
-										<tbody>
-											<tr>
-											<td colspan="2" class="py-1 text-xs font-semibold text-neutral-400 uppercase tracking-wide">{m.page_profile_notifs_bookings_group()}</td>
-											</tr>
-											{#each allBookingEvents as row}
-												<tr class="border-t border-neutral-100">
-													<td class="py-1.5 pr-3 text-sm">{row.label()}</td>
-													<td class="py-1.5 px-2 text-center">
-														<input
-															type="checkbox"
-															checked={teamNotifSettings.notification_prefs[row.key]?.gruppkanal ?? true}
-															onchange={(e) => {
-																const prefs = { ...teamNotifSettings!.notification_prefs };
-																prefs[row.key] = { ...prefs[row.key] ?? {}, gruppkanal: e.currentTarget.checked };
-																saveTeamNotifSettings({ notification_prefs: prefs });
-															}}
-															class="h-4 w-4 accent-blue-700"
-														/>
-													</td>
-												</tr>
-											{/each}
-											<tr>
-											<td colspan="2" class="pt-2 pb-1 text-xs font-semibold text-neutral-400 uppercase tracking-wide">{m.page_profile_notifs_issues_group()}</td>
-											</tr>
-											{#each allIssueEvents as row}
-												<tr class="border-t border-neutral-100">
-													<td class="py-1.5 pr-3 text-sm">{row.label()}</td>
-													<td class="py-1.5 px-2 text-center">
-														<input
-															type="checkbox"
-															checked={teamNotifSettings.notification_prefs[row.key]?.gruppkanal ?? true}
-															onchange={(e) => {
-																const prefs = { ...teamNotifSettings!.notification_prefs };
-																prefs[row.key] = { ...prefs[row.key] ?? {}, gruppkanal: e.currentTarget.checked };
-																saveTeamNotifSettings({ notification_prefs: prefs });
-															}}
-															class="h-4 w-4 accent-blue-700"
-														/>
-													</td>
-												</tr>
-											{/each}
-										</tbody>
-									</table>
-								</div>
-							</div>
-						{:else}
-							<p class="text-xs text-neutral-400">{m.btn_loading()}</p>
-						{/if}
-						</DemoLock>
-					</div>
-				{/if}
+				<div class="border-t pt-3 mt-1">
+					<TeamSettings {team} demo={data.demo} />
+				</div>
 			</div>
 		{/if}
 	{/if}

@@ -5,6 +5,8 @@ export interface TeamMembership {
 	access_level: 'view' | 'book' | 'trusted' | 'manager';
 	/** Member of the team without a role (a scout). */
 	member_only?: boolean;
+	/** Members without a role may book for the team. */
+	members_can_book?: boolean;
 }
 
 export interface RegisteredGroup {

@@ -242,7 +242,7 @@ Du kan skriva ett meddelande till utrustningsansvarig när du skickar bokningen,
 
 ### Scouter som bokar
 
-Har utrustningsansvarig valt att scouterna i din avdelning får boka, kan du boka för avdelningen även utan roll. Du ser och kan hantera avdelningens bokningar, men dina bokningar får aldrig automatiskt godkännande som betrodd, och du kan inte ändra avdelningens inställningar. I övrigt får du göra det som kåren tillåter på nivån **Boka**, som standard även personliga bokningar och att ladda upp bilder. Du får bara mejl om bokningar du själv har skapat.
+Har en ledare eller utrustningsansvarig valt att scouterna i din avdelning får boka, kan du boka för avdelningen även utan roll. Du ser och kan hantera avdelningens bokningar, men dina bokningar får aldrig automatiskt godkännande som betrodd, och du kan inte ändra avdelningens inställningar. I övrigt får du göra det som kåren tillåter på nivån **Boka**, som standard även personliga bokningar och att ladda upp bilder. Du får bara mejl om bokningar du själv har skapat.
 
 ### Hämta ut utrustning
 
@@ -379,7 +379,7 @@ Tryck **Kompakt vy** för att visa en kompakt lista anpassad för papper. Där s
 
 ### Vem kan boka
 
-Under **Profil → Kårinställningar → Avdelningar och roller** väljer du en avdelning och ställer in **Vem kan boka**: "Ledare kan boka" eller "Ledare och scouter kan boka". Scouter är medlemmar i avdelningen utan roll. Valet finns för avdelningar med minst bokningsbehörighet.
+Under **Profil → Avdelningar och roller** väljer de som har en roll i avdelningen **Vem kan boka**: "Ledare kan boka" eller "Ledare och scouter kan boka". Utrustningsansvariga kan ändra samma val för alla avdelningar under **Profil → Kårinställningar → Avdelningar och roller**. Scouter är medlemmar i avdelningen utan ledarroll. Deras bokningar blir aldrig automatiskt godkända som betrodda. Valet finns för avdelningar med minst bokningsbehörighet.
 
 ### Hantera kit
 
@@ -556,11 +556,10 @@ När en bokning godkänns, nekas eller avbokas skrivs vem som gjorde det, även 
 
 ### Avdelningsinställningar
 
-Under **Profil → Avdelningar och roller** kan alla med en roll i avdelningen ställa in hur notiser fungerar för avdelningen:
+Under **Profil → Avdelningar och roller** kan alla med en roll i avdelningen ställa in hur notiser fungerar för avdelningen. Utrustningsansvariga gör samma sak för alla avdelningar och roller under **Profil → Kårinställningar → Avdelningar och roller**.
 
-- **Gruppmejl** - en gemensam e-postadress dit avdelningen får ett samlat utskick per händelse istället för att varje person får ett eget mail.
-- **Gemensam kanal** - välj vilka kanaler (gemensam e-post, Google Chat) som ingår i avdelningens samlade utskick.
-- **Per händelse** - välj för varje händelsetyp om gemensam kanalen ska vara aktiv, och om personlig e-post ska skickas utöver det eller inte.
+- **Gemensam kanal** - koppla en gemensam e-postadress (Grupp-e-post) och/eller ett Google Chat-rum. Dit går ett samlat utskick per händelse. **Använd för notiser** slår på eller av kanalen. Den slås på av sig själv när den kopplas första gången.
+- **Notiser per händelse** - tryck på **Anpassa** för att välja per händelse om gemensam kanal ska användas och om personlig e-post ska skickas. **Återställ till standard** tar bort valen per händelse men behåller kanalerna.
 
 ### Kårinställningar för notiser
 
@@ -593,7 +592,7 @@ Om kåren har en egen domän som pekar mot samma installation kan notisernas lä
 
 Under **Profil → Kårinställningar → Notiser → Google Chat** kan du koppla ett tjänstkonto som gör att systemet kan skicka notiser direkt till Google Chat-rum. Se installationsguiden för steg-för-steg-instruktioner för hur du skapar och konfigurerar tjänstkontot.
 
-När Google Chat är anslutet kan du under **Avdelningskopplingar** länka varje avdelning till ett specifikt Google Chat-rum. Systemet skickar då ett samlat kort till rummet vid varje händelse (som en avdelningsmedlem får notis om), med länk till bokningen eller ärendet.
+När Google Chat är anslutet länkar varje avdelning eller roll sitt rum under sin gemensamma kanal, se [Avdelningsinställningar](#avdelningsinställningar). Systemet skickar då ett samlat kort till rummet vid varje händelse (som en avdelningsmedlem får notis om), med länk till bokningen eller ärendet.
 
 ## På gång
 

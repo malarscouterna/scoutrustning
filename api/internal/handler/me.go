@@ -15,6 +15,17 @@ import (
 	"github.com/malarscouterna/scoutrustning/api/internal/notifications"
 )
 
+const invalidEmailAddress = "invalid email address"
+
+// parseEmailAddress returns the bare address of input, which may include a name.
+func parseEmailAddress(input string) (string, error) {
+	addr, err := mail.ParseAddress(input)
+	if err != nil {
+		return "", err
+	}
+	return addr.Address, nil
+}
+
 type MeHandler struct {
 	Q     *db.Queries
 	Perms *PermissionCache
@@ -180,12 +191,11 @@ func (h *MeHandler) PutNotificationEmail(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	addr, err := mail.ParseAddress(*req.Email)
+	email, err := parseEmailAddress(*req.Email)
 	if err != nil {
-		WriteError(w, http.StatusBadRequest, "invalid email address")
+		WriteError(w, http.StatusBadRequest, invalidEmailAddress)
 		return
 	}
-	email := addr.Address
 
 	if err := h.Q.SetUserNotificationEmail(r.Context(), db.SetUserNotificationEmailParams{
 		NotificationEmail: pgtype.Text{String: email, Valid: true},

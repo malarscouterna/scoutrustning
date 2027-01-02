@@ -240,8 +240,6 @@ The booking detail page (`/bookings/[id]`) shows an overview hub when `booking.s
 
 These must be resolved before the `feat/notifications` branch can merge.
 
-**Integration tests for team notification settings** - `GET /teams/{id}/notification-settings` and `PUT /teams/{id}/notification-settings` (team email, prefs, gruppkanal_channels) have zero test coverage. No external dependencies - same pattern as `notification_prefs_test.go`. Should cover: team member can read/write, non-member is rejected, gruppkanal_channels NULL/empty/explicit values resolve correctly.
-
 **Integration tests for force-notification-defaults** - `POST /group-settings/force-notification-defaults` has zero test coverage. Should verify: all users in the group have `notification_prefs` reset to `{}`, all teams have `gruppkanal_channels` reset to NULL, response contains correct reset counts.
 
 **Integration test for PUT /teams/{id}/name** - trivial, no external dependencies.
@@ -253,6 +251,8 @@ These must be resolved before the `feat/notifications` branch can merge.
 **No settings rows for `booking_archive_warning` and `booking_item_blocked`** - Both are sent but cannot be turned off in the UI.
 
 **Long repeated messages** - Chat lists every unit on its own line on each booking event and repeats the full history on each issue comment.
+
+**Team settings do not show the group's per-event defaults** - The table under "Anpassa" assumes the built-in defaults. If a manager has set an event's group default to always send personal email, a team's unticked box still means email. The API should return the resolved defaults. A team that has chosen its own channels also cannot go back to following the group's default, because `PUT /teams/{id}/notification-settings` reads `null` as "keep".
 
 **Silent actions** - Pickup, return, auto-archive, automatic item swaps, deleting a reopened draft and `PUT /issues/{id}/assignees` (bulk assignment) send nothing.
 

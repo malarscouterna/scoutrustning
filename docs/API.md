@@ -1048,7 +1048,7 @@ Remove an article from the issue. Manager only.
 Teams represent troops ("Avdelning") and roles ("Roll") - the organizational groups that bookings are made for. Each team has a configurable access level (view, book, trusted, manager). Membership comes from OIDC token claims, mapped via `team_claim_mappings`.
 
 ### `GET /api/v1/teams`
-List all teams for the group, ordered by name. Includes claim mappings and `members_can_book` per team.
+List all teams for the group, ordered by name. Includes claim mappings and `members_can_book` per team, but no notification settings, since every member can read it.
 
 **Response** `200`
 ```json
@@ -1079,10 +1079,53 @@ All fields optional - only provided fields are updated. `members_can_book: true`
 
 **Response** `200` | `400` | `403` | `404`
 
+### `PUT /api/v1/teams/{id}/members-can-book`
+Choose whether members without a role can book for the troop. For people with a role in it, and equipment managers.
+```json
+{"members_can_book": true}
+```
+**Response** `200` | `400` (not a troop) | `403` | `404`
+
 ### 🔒 `DELETE /api/v1/teams/{id}`
 Delete a team. Blocked if the team has active bookings (409).
 
 **Response** `204` | `403` | `404` | `409`
+
+### `GET /api/v1/teams/{id}/notification-settings`
+A team's notification settings. For people with a role in the team, and equipment managers.
+
+**Response** `200` | `403` | `404`
+```json
+{
+  "notification_email": "yggdrasil@example.org",
+  "notification_prefs": {"booking_confirmed": {"gruppkanal": false, "personal_email_policy": "always"}},
+  "gchat_space_id": "spaces/AAA111",
+  "gruppkanal_channels": ["email", "gchat"],
+  "default_gruppkanal_channels": []
+}
+```
+`gruppkanal_channels` is `null` while the team follows the group's `default_gruppkanal_channels`.
+
+### `PUT /api/v1/teams/{id}/notification-settings`
+Partial update, same access as above. Omitted (or `null`) fields are kept.
+```json
+{"notification_email": "yggdrasil@example.org", "notification_prefs": {}, "gruppkanal_channels": ["email"]}
+```
+- `notification_email` is trimmed; `""` clears it. Setting the first address also adds `email` to the team's channels, unless the request has `gruppkanal_channels`. Replacing or clearing it keeps the channels.
+- `notification_prefs` replaces all per-event choices; `{}` restores the defaults.
+- `gruppkanal_channels` keeps only connected channels (`email` needs an address, `gchat` a linked space).
+
+**Response** `204` | `400` (`invalid email address`) | `403` (also in demo mode) | `404`
+
+### `PUT /api/v1/teams/{id}/gchat-space`
+Link the team to a Google Chat space: `{"gchat_space_id": "spaces/AAA111"}`. Adds the bot and turns the channel on. Same access as above.
+
+**Response** `204` | `400` | `403` | `502` (the bot could not be added)
+
+### `DELETE /api/v1/teams/{id}/gchat-space`
+Unlink the space. Same access as above.
+
+**Response** `204` | `403`
 
 ---
 

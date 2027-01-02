@@ -34,6 +34,7 @@ func (h *TeamHandler) Routes() chi.Router {
 	r.Get("/{id}/notification-settings", h.GetNotificationSettings)
 	r.With(refuseInDemo(h.DemoMode)).Put("/{id}/notification-settings", h.UpdateNotificationSettings)
 	r.Put("/{id}/name", h.UpdateName)
+	r.Put("/{id}/members-can-book", h.UpdateMembersCanBook)
 	r.With(refuseInDemo(h.DemoMode)).Put("/{id}/gchat-space", h.SetGChatSpace)
 	r.With(refuseInDemo(h.DemoMode)).Delete("/{id}/gchat-space", h.ClearGChatSpace)
 	return r
@@ -77,6 +78,44 @@ func (h *TeamHandler) UpdateName(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to update team name")
+		return
+	}
+	WriteJSON(w, http.StatusOK, team)
+}
+
+// PUT /teams/{id}/members-can-book - for people with a role in the team, and managers.
+func (h *TeamHandler) UpdateMembersCanBook(w http.ResponseWriter, r *http.Request) {
+	claims, _ := auth.ClaimsFromContext(r.Context())
+	id, err := parseUUID(chi.URLParam(r, "id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	if !h.requireTeamMembership(r.Context(), claims, id) {
+		WriteError(w, http.StatusForbidden, "you are not a member of this team")
+		return
+	}
+	var req struct {
+		MembersCanBook *bool `json:"members_can_book"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MembersCanBook == nil {
+		WriteError(w, http.StatusBadRequest, "members_can_book required")
+		return
+	}
+	existing, err := h.Q.GetTeam(r.Context(), db.GetTeamParams{ID: id, GroupID: claims.GroupID})
+	if err != nil {
+		WriteError(w, http.StatusNotFound, "team not found")
+		return
+	}
+	if existing.Type != "troop" {
+		WriteError(w, http.StatusBadRequest, membersCanBookTroopOnly)
+		return
+	}
+	team, err := h.Q.SetTeamMembersCanBook(r.Context(), db.SetTeamMembersCanBookParams{
+		ID: id, GroupID: claims.GroupID, MembersCanBook: *req.MembersCanBook,
+	})
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "failed to update team")
 		return
 	}
 	WriteJSON(w, http.StatusOK, team)
@@ -313,9 +352,9 @@ func (h *TeamHandler) UpdateNotificationSettings(w http.ResponseWriter, r *http.
 	}
 
 	var req struct {
-		NotificationEmail  *string                              `json:"notification_email"`
-		NotificationPrefs  notifications.NotificationPrefs      `json:"notification_prefs"`
-		GruppkanalChannels *[]string                            `json:"gruppkanal_channels"` // null = reset to inherit
+		NotificationEmail  *string                         `json:"notification_email"`
+		NotificationPrefs  notifications.NotificationPrefs `json:"notification_prefs"`
+		GruppkanalChannels *[]string                       `json:"gruppkanal_channels"` // omitted or null keeps the stored choice
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteError(w, http.StatusBadRequest, "invalid request body")
@@ -333,7 +372,14 @@ func (h *TeamHandler) UpdateNotificationSettings(w http.ResponseWriter, r *http.
 
 	email := existing.NotificationEmail
 	if req.NotificationEmail != nil {
-		email = pgtype.Text{String: *req.NotificationEmail, Valid: *req.NotificationEmail != ""}
+		address := strings.TrimSpace(*req.NotificationEmail)
+		if address != "" {
+			if address, err = parseEmailAddress(address); err != nil {
+				WriteError(w, http.StatusBadRequest, invalidEmailAddress)
+				return
+			}
+		}
+		email = pgtype.Text{String: address, Valid: address != ""}
 	}
 
 	prefsJSON := existing.NotificationPrefs
@@ -369,6 +415,14 @@ func (h *TeamHandler) UpdateNotificationSettings(w http.ResponseWriter, r *http.
 			validated = []string{}
 		}
 		gruppkanalChannels = validated
+	} else if existing.NotificationEmail.String == "" && email.String != "" {
+		// A first address is enough to get notifications there, unless the caller
+		// chose the channels in the same request.
+		gruppkanalChannels, err = h.withChannel(r.Context(), claims.GroupID, existing.GruppkanalChannels, "email")
+		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "failed to enable email channel")
+			return
+		}
 	}
 
 	_, err = h.Q.UpdateTeamNotificationSettings(r.Context(), db.UpdateTeamNotificationSettingsParams{
@@ -444,7 +498,7 @@ func (h *TeamHandler) SetGChatSpace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.enableGchatChannel(r.Context(), claims.GroupID, id); err != nil {
+	if err := h.enableChannel(r.Context(), claims.GroupID, id, "gchat"); err != nil {
 		slog.Error("failed to enable gchat as shared channel", "team", team.Name, "err", err)
 		WriteError(w, http.StatusInternalServerError, "failed to enable gchat channel")
 		return
@@ -453,24 +507,34 @@ func (h *TeamHandler) SetGChatSpace(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// enableGchatChannel adds Google Chat to the team's shared channels, so that
-// linking a space is enough to get notifications there.
-func (h *TeamHandler) enableGchatChannel(ctx context.Context, groupID string, teamID pgtype.UUID) error {
+// enableChannel adds a channel to the team's shared channels, so that
+// connecting it is enough to get notifications there.
+func (h *TeamHandler) enableChannel(ctx context.Context, groupID string, teamID pgtype.UUID, channel string) error {
 	settings, err := h.Q.GetTeamNotificationSettings(ctx, db.GetTeamNotificationSettingsParams{ID: teamID, GroupID: groupID})
 	if err != nil {
 		return err
 	}
-	defaults, err := h.Q.GetGroupNotificationDefaults(ctx, groupID)
+	channels, err := h.withChannel(ctx, groupID, settings.GruppkanalChannels, channel)
 	if err != nil {
 		return err
 	}
-	channels := notifications.EffectiveGruppkanalChannels(settings.GruppkanalChannels, defaults.DefaultGruppkanalChannels)
-	if slices.Contains(channels, "gchat") {
-		return nil
-	}
 	return h.Q.SetTeamGruppkanalChannels(ctx, db.SetTeamGruppkanalChannelsParams{
-		ID: teamID, GroupID: groupID, GruppkanalChannels: append(slices.Clone(channels), "gchat"),
+		ID: teamID, GroupID: groupID, GruppkanalChannels: channels,
 	})
+}
+
+// withChannel returns a team's channel choice with channel turned on. A choice
+// that already has it, also through the group default, is returned unchanged.
+func (h *TeamHandler) withChannel(ctx context.Context, groupID string, choice []string, channel string) ([]string, error) {
+	defaults, err := h.Q.GetGroupNotificationDefaults(ctx, groupID)
+	if err != nil {
+		return nil, err
+	}
+	channels := notifications.EffectiveGruppkanalChannels(choice, defaults.DefaultGruppkanalChannels)
+	if slices.Contains(channels, channel) {
+		return choice, nil
+	}
+	return append(slices.Clone(channels), channel), nil
 }
 
 // gchatAddBotError converts a raw AddBotToSpace error into a user-readable message.

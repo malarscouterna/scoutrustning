@@ -144,6 +144,8 @@ type TeamMembership struct {
 	AccessLevel string `json:"access_level"`
 	// MemberOnly marks a team the user belongs to without a role (a scout).
 	MemberOnly bool `json:"member_only,omitempty"`
+	// MembersCanBook is set when the team lets members without a role book.
+	MembersCanBook bool `json:"members_can_book,omitempty"`
 }
 
 // CapMemberAccess limits a team's access level for a member without a role,

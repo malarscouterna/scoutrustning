@@ -292,6 +292,7 @@ func TestScoutRights(t *testing.T) {
 		want(t, scout, "GET", teamPath+"/notification-settings", nil, http.StatusForbidden)
 		want(t, scout, "PUT", teamPath+"/notification-settings", map[string]any{}, http.StatusForbidden)
 		want(t, scout, "PUT", teamPath+"/name", map[string]any{"name": "Scouternas"}, http.StatusForbidden)
+		want(t, scout, "PUT", teamPath+"/members-can-book", map[string]any{"members_can_book": false}, http.StatusForbidden)
 		want(t, scout, "PUT", teamPath+"/gchat-space", map[string]any{"gchat_space_id": "spaces/X"}, http.StatusForbidden)
 		want(t, scout, "DELETE", teamPath+"/gchat-space", nil, http.StatusForbidden)
 		want(t, leader, "GET", teamPath+"/notification-settings", nil, http.StatusOK)
@@ -478,6 +479,45 @@ func TestScoutNotifications(t *testing.T) {
 	if muted := send(scout); has(muted, "ellen@example.com") {
 		t.Errorf("never preference ignored: %v", muted)
 	}
+}
+
+func TestLeaderSetsMembersCanBook(t *testing.T) {
+	e := setupScoutEnv(t)
+	leader := e.member(t, "5000001", troop("leader"))
+	path := "/api/v1/teams/" + e.yggdrasilID + "/members-can-book"
+	allow := map[string]any{"members_can_book": true}
+
+	scoutTeams := func() int {
+		teams, _ := meAccess(t, e.member(t, "5000002", troop()))
+		return len(teams)
+	}
+
+	t.Run("a leader turns it on and off for the own team", func(t *testing.T) {
+		want(t, leader, "PUT", path, allow, http.StatusOK)
+		me := want(t, leader, "GET", "/api/v1/me", nil, http.StatusOK)
+		if me["teams"].([]any)[0].(map[string]any)["members_can_book"] != true {
+			t.Errorf("/me does not show the choice: %v", me["teams"])
+		}
+		if n := scoutTeams(); n != 1 {
+			t.Errorf("scout has %d teams after turning it on", n)
+		}
+		want(t, leader, "PUT", path, map[string]any{"members_can_book": false}, http.StatusOK)
+		if n := scoutTeams(); n != 0 {
+			t.Errorf("scout has %d teams after turning it off", n)
+		}
+	})
+
+	t.Run("managers may, leaders of other teams may not", func(t *testing.T) {
+		want(t, e.manager, "PUT", path, allow, http.StatusOK)
+		other := "/api/v1/teams/" + getTeamID(t, e.manager, "Spindlarna") + "/members-can-book"
+		want(t, leader, "PUT", other, allow, http.StatusForbidden)
+	})
+
+	t.Run("only a troop, and only with a value", func(t *testing.T) {
+		role := "/api/v1/teams/" + getTeamID(t, e.manager, "Utrustningsgruppen") + "/members-can-book"
+		want(t, e.manager, "PUT", role, allow, http.StatusBadRequest)
+		want(t, leader, "PUT", path, map[string]any{}, http.StatusBadRequest)
+	})
 }
 
 func TestScoutIsNeverTrustedWithoutMembership(t *testing.T) {

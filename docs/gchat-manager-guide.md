@@ -1,4 +1,4 @@
-# Google Chat Integration — Manager Setup Guide
+# Google Chat Integration - Manager Setup Guide
 
 This guide walks a scout group manager through connecting the equipment system to Google Chat so booking and issue notifications are posted to your team's chat spaces.
 
@@ -12,12 +12,12 @@ Once connected, the system can post booking and issue notifications as threaded 
 
 The setup has two parts:
 
-1. **Create a service account** in Google Cloud — this is the "bot" identity that sends messages.
-2. **Connect it in the equipment system** and map your teams to Chat spaces.
+1. **Create a service account** in Google Cloud - this is the "bot" identity that sends messages.
+2. **Connect it in the equipment system** and link each team to a Chat space.
 
 ---
 
-## Part 1 — Create a service account in Google Cloud
+## Part 1 - Create a service account in Google Cloud
 
 You need access to the **Google Cloud Console** and the **Google Workspace Admin Console**. If your group has a dedicated IT contact, they may need to do Part 1 on your behalf.
 
@@ -37,12 +37,12 @@ You need access to the **Google Cloud Console** and the **Google Workspace Admin
 2. Click **Create Service Account**.
 3. Name it something descriptive, e.g. `scout-notifications`.
 4. Click through the optional Permissions and Principals with access steps (no special IAM role is needed for Chat).
-5. Open the new service account, go to the **Keys** tab, click **Add Key > Create new key**, choose **JSON**, and download the file. Keep this file safe — it contains credentials.
+5. Open the new service account, go to the **Keys** tab, click **Add Key > Create new key**, choose **JSON**, and download the file. Keep this file safe - it contains credentials.
 
 ### 1.4 Enable Domain-Wide Delegation
 
 1. Still on the service account page, click **Details** and expand **Advanced settings**.
-2. Note the **Client ID** shown under **Domain-wide Delegation** — you will need it in step 1.6.
+2. Note the **Client ID** shown under **Domain-wide Delegation** - you will need it in step 1.6.
 
 ### 1.5 Configure a Google Chat app
 
@@ -74,33 +74,29 @@ You need access to the **Google Cloud Console** and the **Google Workspace Admin
 
 ---
 
-## Part 2 — Connect in the equipment system
+## Part 2 - Connect in the equipment system
 
 ### 2.1 Upload the service account key
 
-1. In the equipment system, go to your **Profile** and open the **Group Settings** tab.
-2. Scroll to the **Integrationer** section.
-3. Upload the JSON key file you downloaded in step 1.3.
-4. Click **Anslut Google Chat**.
-5. Enter the email address of a Google Workspace admin in your organisation (e.g. `admin@yourgroup.se`). The bot will impersonate this account to list and join spaces. The account needs no special permissions beyond being a Workspace admin.
-6. Click **Anslut**. The system will verify the credentials. If it succeeds, you'll see a list of your organisation's Chat spaces.
+1. In the equipment system, go to **Profil → Kårinställningar → Notiser** and find the **Google Chat** section.
+2. Paste the contents of the JSON key file you downloaded in step 1.3.
+3. Enter the email address of a Google Workspace admin in your organisation (e.g. `admin@yourgroup.se`). The bot will impersonate this account to list and join spaces. The account needs no special permissions beyond being a Workspace admin.
+4. Click **Anslut Google Chat**. The system will verify the credentials.
 
 If the verification fails, the most common causes are:
 - The Chat API is not enabled on the Cloud project.
 - The Domain-Wide Delegation Client ID or scope is wrong.
 - The admin email is not a Workspace admin.
 
-### 2.2 Map teams to Chat spaces
+### 2.2 Link teams to Chat spaces
 
-Once connected, a **Team mapper** table appears showing all your scout teams.
+Each team or role is linked on its own settings. As a manager, go to **Profil → Kårinställningar → Avdelningar och roller** and select the team; its members with a role can do the same under **Profil → Avdelningar och roller**.
 
-For each team you want to receive notifications:
-
-1. Open the dropdown in the **Google Chat Space** column and select the space (e.g. "Örnarnas kår").
-2. Click **Länka**. The system adds the bot to the space (acting as the admin account) and posts a welcome message.
+1. In the **Google Chat** row, click **Länka** and select the space (e.g. "Örnarnas kår").
+2. Click **Länka** again. The system adds the bot to the space (acting as the admin account), posts a welcome message and turns the channel on for the team.
 
 The dropdown has two groups:
-- **Bot already added — link directly**: the bot is already a member of this space (e.g. added manually or from a previous link). Just select and click **Länka**.
+- **Bot already added - link directly**: the bot is already a member of this space (e.g. added manually or from a previous link). Just select and click **Länka**.
 - **Add automatically**: the admin account is a member of this space, so the system can add the bot on your behalf when you click **Länka**.
 
 > **Note**: the admin account entered in step 2.1 must be a **member of each space** you want to link for automatic add to work. If a space is missing from the dropdown, use the manual method below.
@@ -113,19 +109,19 @@ If a space does not appear in the dropdown (e.g. the admin account is not a memb
 2. Click the space name at the top to open its settings.
 3. Go to **Apps & integrations** → **Add apps**.
 4. Search for your app name (e.g. `Scoutrustning`) and click **Add**.
-5. Return to the equipment system and reload the **Group Settings** page.
-6. The space will now appear in the dropdown under **Bot already added — link directly**. Select it and click **Länka**.
+5. Return to the equipment system and reload the team's settings page.
+6. The space will now appear in the dropdown under **Bot already added - link directly**. Select it and click **Länka**.
 
 > The app must be published to your domain (step 1.5) before it is searchable in step 4.
 
-### 2.3 Configure what gets sent
+### 2.4 Configure what gets sent
 
-After linking, open the team's settings page (from the team list) and go to the **Notiser** section.
+In the team's settings:
 
-- **Broadcast to space**: the toggle table controls which event types are sent to the Chat space.
-- **Suppress individual emails**: by default, team members also receive personal email notifications. Toggle "Skicka inte notiser till enskilda medlemmar som standard" if you prefer the Chat space to be the primary channel and want to reduce inbox noise. Members can still re-enable personal emails from their own profile.
+- **Använd för notiser** on the **Google Chat** row turns the channel on or off.
+- **Notiser per händelse > Anpassa** controls which event types are sent to the Chat space (**Gemensam kanal**) and which also send personal email (**Personlig e-post**). Members can still change their personal email from their own profile.
 
-Group-wide defaults (for all teams that haven't set their own preferences) are in **Group Settings > Standardinställningar för notiser**.
+Group-wide defaults (for all teams that haven't set their own preferences) are in **Kårinställningar → Notiser → Standardinställningar för notiser**.
 
 ---
 
@@ -133,10 +129,10 @@ Group-wide defaults (for all teams that haven't set their own preferences) are i
 
 To remove the integration:
 
-1. Go to **Group Settings > Integrationer**.
-2. Click **Koppla bort Google Chat**.
+1. Go to **Profil → Kårinställningar → Notiser → Google Chat**.
+2. Click **Koppla bort**.
 
-This removes the service account key, stops all Chat notifications, and removes the space mappings. The bot will remain in the spaces — remove it manually from each space if needed via the space settings in Google Chat.
+This removes the service account key, stops all Chat notifications, and removes the space mappings. The bot will remain in the spaces - remove it manually from each space if needed via the space settings in Google Chat.
 
 ---
 
@@ -147,5 +143,5 @@ This removes the service account key, stops all Chat notifications, and removes 
 | Upload fails with "invalid credentials" | Wrong JSON file, or the service account key has been revoked |
 | Upload fails with "cannot list spaces" | DWD not configured, wrong Client ID, or scope not authorised in Admin Console |
 | Space not in the dropdown | Admin account does not have access to the space |
-| Bot joined but no messages appear | Check that the correct event types are enabled in the team's Notiser section |
-| Messages appear twice | Team email broadcast and Chat space are both enabled, and the shared `notification_email` address is also in the space — disable one |
+| Bot joined but no messages appear | Check that the correct event types are enabled under the team's **Notiser per händelse** |
+| Messages appear twice | Team email broadcast and Chat space are both enabled, and the shared `notification_email` address is also in the space - disable one |

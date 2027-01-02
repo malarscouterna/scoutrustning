@@ -81,7 +81,6 @@ export interface Team {
 	access_level: string;
 	members_can_book: boolean;
 	claim_mappings: { claim_scope: string; claim_id: string }[];
-	gchat_space_id?: string | null;
 }
 
 export interface PerEventPrefs {
@@ -903,6 +902,8 @@ updateLanguage: (language: string | null) =>
 			requestMut<void>(`/teams/${id}/notification-settings`, 'PUT', data, opts),
 		updateTeamName: (id: string, name: string) =>
 			requestMut<Team>(`/teams/${id}/name`, 'PUT', { name }, opts),
+		setTeamMembersCanBook: (id: string, membersCanBook: boolean) =>
+			requestMut<Team>(`/teams/${id}/members-can-book`, 'PUT', { members_can_book: membersCanBook }, opts),
 
 		// Article links. The plain list/get responses only include links the
 		// caller may see; listArticleLinks returns all of them and requires the

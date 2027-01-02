@@ -26,10 +26,11 @@ func (r *DBTeamResolver) ResolveTeamsByNames(ctx context.Context, groupID string
 	var memberships []auth.TeamMembership
 	for _, t := range teams {
 		memberships = append(memberships, auth.TeamMembership{
-			TeamID:      t.ID.String(),
-			TeamName:    t.Name,
-			TeamType:    t.Type,
-			AccessLevel: t.AccessLevel,
+			TeamID:         t.ID.String(),
+			TeamName:       t.Name,
+			TeamType:       t.Type,
+			AccessLevel:    t.AccessLevel,
+			MembersCanBook: t.MembersCanBook,
 		})
 	}
 	return memberships, nil
@@ -37,8 +38,8 @@ func (r *DBTeamResolver) ResolveTeamsByNames(ctx context.Context, groupID string
 
 // memberOnlyMembership applies the rules for a team member without a role:
 // there is a membership only if the team lets members book, capped at book.
-func memberOnlyMembership(m auth.TeamMembership, membersCanBook bool) (auth.TeamMembership, bool) {
-	if !membersCanBook || !auth.AccessAtLeast(m.AccessLevel, auth.AccessBook) {
+func memberOnlyMembership(m auth.TeamMembership) (auth.TeamMembership, bool) {
+	if !m.MembersCanBook || !auth.AccessAtLeast(m.AccessLevel, auth.AccessBook) {
 		return auth.TeamMembership{}, false
 	}
 	m.AccessLevel = auth.CapMemberAccess(m.AccessLevel)
@@ -58,7 +59,8 @@ func (r *DBTeamResolver) ResolveRolelessTeamsByNames(ctx context.Context, groupI
 	for _, t := range teams {
 		m, ok := memberOnlyMembership(auth.TeamMembership{
 			TeamID: t.ID.String(), TeamName: t.Name, TeamType: t.Type, AccessLevel: t.AccessLevel,
-		}, t.MembersCanBook)
+			MembersCanBook: t.MembersCanBook,
+		})
 		if ok {
 			memberships = append(memberships, m)
 		}
@@ -75,15 +77,14 @@ func (r *DBTeamResolver) ResolveTeamsByClaims(ctx context.Context, groupID strin
 
 	// Build lookup: "scope:id" → team membership
 	lookup := make(map[string]auth.TeamMembership, len(mappings))
-	membersCanBook := make(map[string]bool, len(mappings))
 	for _, m := range mappings {
-		membersCanBook[m.TeamID.String()] = m.MembersCanBook
 		key := m.ClaimScope + ":" + m.ClaimID
 		lookup[key] = auth.TeamMembership{
-			TeamID:      m.TeamID.String(),
-			TeamName:    m.TeamName,
-			TeamType:    m.TeamType,
-			AccessLevel: m.AccessLevel,
+			TeamID:         m.TeamID.String(),
+			TeamName:       m.TeamName,
+			TeamType:       m.TeamType,
+			AccessLevel:    m.AccessLevel,
+			MembersCanBook: m.MembersCanBook,
 		}
 	}
 
@@ -99,7 +100,7 @@ func (r *DBTeamResolver) ResolveTeamsByClaims(ctx context.Context, groupID strin
 				continue
 			}
 			if roleless {
-				if tm, ok = memberOnlyMembership(tm, membersCanBook[tm.TeamID]); !ok {
+				if tm, ok = memberOnlyMembership(tm); !ok {
 					continue
 				}
 			}
