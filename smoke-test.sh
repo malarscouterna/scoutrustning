@@ -94,6 +94,8 @@ BOOKING_ID=$(curl -s "$API/api/v1/bookings" -H "X-Dev-Role-Override: leader-yggd
   | python3 -c "import json,sys; bs=json.load(sys.stdin); print(bs[0]['id'] if bs else '')" 2>/dev/null)
 ARTICLE_ID=$(curl -s "$API/api/v1/articles" -H "X-Dev-Role-Override: manager-equipment" \
   | python3 -c "import json,sys; arts=json.load(sys.stdin); print(arts[0]['id'] if arts else '')" 2>/dev/null)
+TEAM_ID=$(curl -s "$API/api/v1/teams" -H "X-Dev-Role-Override: manager-equipment" \
+  | python3 -c "import json,sys; teams=json.load(sys.stdin); print(teams[0]['id'] if teams else '')" 2>/dev/null)
 ISSUE_ID=$(curl -s "$API/api/v1/issues" -H "X-Dev-Role-Override: manager-equipment" \
   | python3 -c "import json,sys; issues=json.load(sys.stdin); print(issues[0]['id'] if issues else '')" 2>/dev/null)
 
@@ -158,6 +160,9 @@ else
   check "Settings team (mgr)"          "$WEB/settings/team"                "$MANAGER_COOKIE"
   check "Settings group (mgr)"         "$WEB/settings/group"               "$MANAGER_COOKIE"
   check "Settings group teams"         "$WEB/settings/group/teams"         "$MANAGER_COOKIE"
+  if [ -n "$TEAM_ID" ]; then
+    check "Settings group team dialog"   "$WEB/settings/group/teams?team=$TEAM_ID" "$MANAGER_COOKIE"
+  fi
   check "Settings group equipment"     "$WEB/settings/group/equipment"     "$MANAGER_COOKIE"
   check "Settings group notifications" "$WEB/settings/group/notifications" "$MANAGER_COOKIE"
   check "Settings kit (mgr)"           "$WEB/settings/kit"                 "$MANAGER_COOKIE"

@@ -161,8 +161,8 @@ SELECT group_id FROM group_settings
 WHERE base_url <> '';
 
 -- name: ClearAllGchatSpacesForGroup :exec
-UPDATE teams SET gchat_space_id = NULL
-WHERE group_id = @group_id;
+UPDATE teams SET gchat_space_id = NULL, gchat_space_changed_at = now()
+WHERE group_id = @group_id AND gchat_space_id IS NOT NULL;
 
 -- name: CountArticlesForLocation :one
 SELECT count(*) FROM articles

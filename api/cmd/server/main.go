@@ -144,7 +144,7 @@ func main() {
 		categories := &handler.CategoryHandler{Q: queries}
 
 		bookings := &handler.BookingHandler{Q: queries, Pool: pool, Perms: permCache, Notifier: eventNotifier, GChatNotifier: eventGChatNotifier, BaseURL: appBaseURL}
-		teams := &handler.TeamHandler{Q: queries, DemoMode: demoMode}
+		teams := &handler.TeamHandler{Q: queries, DemoMode: demoMode, PersonaIDs: personaIDs}
 		groupSettings := &handler.GroupSettingsHandler{Q: queries, Pool: pool, Perms: permCache, DemoMode: demoMode, PersonaIDs: personaIDs, Links: linkChecker, AdminTo: adminTo, BaseURL: appBaseURL}
 		issueHandler := &handler.IssueHandler{Q: queries, Perms: permCache, Notifier: eventNotifier, GChatNotifier: eventGChatNotifier, BaseURL: appBaseURL}
 		imageHandler := &images.Handler{Q: queries, ImageDir: imageDir}

@@ -36,6 +36,9 @@ RETURNING *;
 -- name: UpdateTeamNotificationSettings :one
 UPDATE teams SET
     notification_email = @notification_email,
+    notification_email_changed_at = CASE
+        WHEN notification_email IS DISTINCT FROM @notification_email THEN now()
+        ELSE notification_email_changed_at END,
     notification_prefs = @notification_prefs,
     gruppkanal_channels = @gruppkanal_channels
 WHERE id = @id AND group_id = @group_id
@@ -44,7 +47,11 @@ RETURNING *;
 -- name: SetTeamNotificationEmail :exec
 -- Targeted update used by `init-group --contact-email` to seed the manager
 -- team's shared mailbox without touching its notification prefs or channels.
-UPDATE teams SET notification_email = @notification_email
+UPDATE teams SET
+    notification_email = @notification_email,
+    notification_email_changed_at = CASE
+        WHEN notification_email IS DISTINCT FROM @notification_email THEN now()
+        ELSE notification_email_changed_at END
 WHERE id = @id AND group_id = @group_id;
 
 -- name: ListManagerTeamsWithMembers :many
@@ -113,12 +120,16 @@ SELECT * FROM teams
 WHERE group_id = @group_id AND name = ANY(@names::text[]);
 
 -- name: SetTeamGchatSpace :exec
-UPDATE teams SET gchat_space_id = @gchat_space_id
+UPDATE teams SET
+    gchat_space_id = @gchat_space_id,
+    gchat_space_changed_at = CASE
+        WHEN gchat_space_id IS DISTINCT FROM @gchat_space_id THEN now()
+        ELSE gchat_space_changed_at END
 WHERE id = @id AND group_id = @group_id;
 
 -- name: ClearTeamGchatSpace :exec
-UPDATE teams SET gchat_space_id = NULL
-WHERE id = @id AND group_id = @group_id;
+UPDATE teams SET gchat_space_id = NULL, gchat_space_changed_at = now()
+WHERE id = @id AND group_id = @group_id AND gchat_space_id IS NOT NULL;
 
 -- name: ListTeamsWithGchatInfo :many
 SELECT id, name, gchat_space_id FROM teams
@@ -132,3 +143,47 @@ WITH updated AS (
   RETURNING id
 )
 SELECT count(*) AS reset_count FROM updated;
+
+-- name: ListTeamsOverview :many
+-- The managers' team list. A channel's failure is its latest sent or failed
+-- delivery, if that one failed and concerns the current address or space.
+-- Membership comes from users.team_ids; demo mode counts only @persona_ids.
+SELECT t.id, t.name, t.type, t.access_level, t.members_can_book,
+    t.notification_email, t.gchat_space_id, t.gruppkanal_channels,
+    gs.default_gruppkanal_channels,
+    COALESCE(
+        (SELECT jsonb_agg(jsonb_build_object('claim_scope', tcm.claim_scope, 'claim_id', tcm.claim_id))
+         FROM team_claim_mappings tcm WHERE tcm.team_id = t.id AND tcm.group_id = t.group_id),
+        '[]'::jsonb
+    ) AS claim_mappings,
+    (SELECT count(*) FROM users u
+     WHERE u.group_id = t.group_id AND t.id = ANY(u.team_ids)
+       AND (@all_users::boolean OR u.id = ANY(@persona_ids::text[]))) AS member_count,
+    (SELECT CASE WHEN l.status = 'failed'
+            THEN jsonb_build_object('at', l.created_at, 'error', COALESCE(l.error, '')) END
+     FROM notification_log l
+     WHERE l.group_id = t.group_id AND l.user_id = 'broadcast:' || t.id::text AND l.channel = 'email'
+       AND l.status IN ('sent', 'failed')
+       AND (t.notification_email_changed_at IS NULL OR l.created_at >= t.notification_email_changed_at)
+     ORDER BY l.created_at DESC LIMIT 1) AS email_failure,
+    (SELECT CASE WHEN l.status = 'failed'
+            THEN jsonb_build_object('at', l.created_at, 'error', COALESCE(l.error, '')) END
+     FROM notification_log l
+     WHERE l.group_id = t.group_id AND l.user_id = 'gchat:' || t.id::text AND l.channel = 'gchat'
+       AND l.status IN ('sent', 'failed')
+       AND (t.gchat_space_changed_at IS NULL OR l.created_at >= t.gchat_space_changed_at)
+     ORDER BY l.created_at DESC LIMIT 1) AS gchat_failure
+FROM teams t
+LEFT JOIN group_settings gs ON gs.group_id = t.group_id
+WHERE t.group_id = @group_id
+ORDER BY t.name;
+
+-- name: ListTeamMembers :many
+-- Role holders first. No email addresses; demo mode returns only @persona_ids.
+SELECT u.id, u.name, u.picture,
+    (NOT t.id = ANY(u.role_team_ids))::boolean AS member_only
+FROM teams t
+JOIN users u ON u.group_id = t.group_id AND t.id = ANY(u.team_ids)
+WHERE t.id = @id AND t.group_id = @group_id
+  AND (@all_users::boolean OR u.id = ANY(@persona_ids::text[]))
+ORDER BY member_only, u.name;

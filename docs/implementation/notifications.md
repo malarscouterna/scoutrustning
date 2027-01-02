@@ -321,6 +321,8 @@ CREATE TABLE notification_log (
 CREATE INDEX ON notification_log (entity_id, event_type, user_id);
 ```
 
+The managers' team list marks a shared channel as failed when its latest `sent` or `failed` row is `failed` (`skipped` rows are ignored). Rows older than the latest change of the address or space (`teams.notification_email_changed_at` / `gchat_space_changed_at`) do not count. Only what the SMTP relay or the Chat API rejects at send time shows up; later bounces do not.
+
 Scheduled jobs check this table before sending: if a `sent` row exists for `(entity_id, event_type, user_id, channel)`, skip.
 
 ## Implementation notes

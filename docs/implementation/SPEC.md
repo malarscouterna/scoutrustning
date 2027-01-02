@@ -483,6 +483,8 @@ A booking can be compared with a package (`GET /bookings/{id}/compare-package`) 
 | gchat_webhook_url | text | Nullable, for team notifications |
 | created_at | timestamptz | |
 
+**UPDATE (2027-01)**: `gchat_webhook_url` was replaced by `gchat_space_id`. The table also has `notification_email`, `notification_prefs`, `gruppkanal_channels`, and `notification_email_changed_at` / `gchat_space_changed_at` (nullable, migration `00039`): when the address or space last changed, so that a delivery failure for the previous one is not shown.
+
 **Note**: Table is named `teams` in the database. The `type` column distinguishes troops (from `troop:*` OIDC claims) from roles (from `group:*` claims). Access level is configurable per team by equipment managers. See [access-levels.md](access-levels.md).
 
 ### bookings
@@ -613,6 +615,8 @@ Images are stored on disk as `{file_id}.webp` (source), `{file_id}_thumb.webp` (
 | created_at | timestamptz | |
 
 Deduplication table for scheduled notification jobs - prevents sending the same notification twice (e.g. overdue reminders).
+
+**UPDATE (2027-01)**: every send is logged, with `user_id` `broadcast:<teamID>` or `gchat:<teamID>` for a team's shared email or chat space (channel `email` / `gchat`). The latest `sent` or `failed` row per team and channel drives the failure mark in the managers' team list (`GET /teams/overview`), served by an index on `(group_id, user_id, channel, created_at DESC)`.
 
 ### issue_reports
 | Column | Type | Notes |
@@ -938,6 +942,7 @@ See [inventory-management.md](docs/implementation/inventory-management.md) for f
 - Settings as "Gruppinställningar" tab on profile page (`/profile`): locations, categories, CSV import, group settings ✅
   - **UPDATE**: route renamed `/profile` → `/settings` (same page, same three tabs) - "profile" undersold what's actually a settings page for managers.
   - **UPDATE (2027-01)**: the tabs are now real routes. `/settings` redirects to `/settings/profile`; `/settings/team` (own teams, selected with `?team=<id>`), `/settings/kit` (package managers) and, for managers, `/settings/group` (general), `/settings/group/teams`, `/settings/group/equipment` (locations, categories, CSV import/export, broken links) and `/settings/group/notifications`. Each page loads only its own data and checks access on the server.
+  - **UPDATE (2027-01)**: `/settings/group/teams` is a searchable list grouped by access level, showing each team's shared channels and their state. A team opens in a dialog over the list (`?team=<id>`) with its settings and members. See `GET /teams/overview` and `GET /teams/{id}/members` in [API.md](../API.md).
 - `group_settings` table with explicit columns: notification_email_from, smtp_key_encrypted (AES-256-GCM, key in `.env`), gchat_webhook_url, default_approval_level ✅
 - Location/category deletion blocked if articles reference them (409 with count) ✅
 - CSV import reads `instructions` and `manager_notes` columns ✅

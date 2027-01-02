@@ -13,8 +13,8 @@ import (
 )
 
 const clearTeamGchatSpace = `-- name: ClearTeamGchatSpace :exec
-UPDATE teams SET gchat_space_id = NULL
-WHERE id = $1 AND group_id = $2
+UPDATE teams SET gchat_space_id = NULL, gchat_space_changed_at = now()
+WHERE id = $1 AND group_id = $2 AND gchat_space_id IS NOT NULL
 `
 
 type ClearTeamGchatSpaceParams struct {
@@ -60,7 +60,7 @@ func (q *Queries) CountManagerTeams(ctx context.Context, groupID string) (int64,
 const createTeam = `-- name: CreateTeam :one
 INSERT INTO teams (group_id, name, type, access_level, members_can_book)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book
+RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at
 `
 
 type CreateTeamParams struct {
@@ -92,6 +92,8 @@ func (q *Queries) CreateTeam(ctx context.Context, arg CreateTeamParams) (Team, e
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
 		&i.MembersCanBook,
+		&i.NotificationEmailChangedAt,
+		&i.GchatSpaceChangedAt,
 	)
 	return i, err
 }
@@ -112,7 +114,7 @@ func (q *Queries) DeleteTeam(ctx context.Context, arg DeleteTeamParams) error {
 }
 
 const getTeam = `-- name: GetTeam :one
-SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book FROM teams
+SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at FROM teams
 WHERE id = $1 AND group_id = $2
 `
 
@@ -136,12 +138,14 @@ func (q *Queries) GetTeam(ctx context.Context, arg GetTeamParams) (Team, error) 
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
 		&i.MembersCanBook,
+		&i.NotificationEmailChangedAt,
+		&i.GchatSpaceChangedAt,
 	)
 	return i, err
 }
 
 const getTeamByName = `-- name: GetTeamByName :one
-SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book FROM teams
+SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at FROM teams
 WHERE group_id = $1 AND name = $2
 LIMIT 1
 `
@@ -166,6 +170,8 @@ func (q *Queries) GetTeamByName(ctx context.Context, arg GetTeamByNameParams) (T
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
 		&i.MembersCanBook,
+		&i.NotificationEmailChangedAt,
+		&i.GchatSpaceChangedAt,
 	)
 	return i, err
 }
@@ -305,6 +311,61 @@ func (q *Queries) ListManagerTeamsWithMembers(ctx context.Context, groupID strin
 	return items, nil
 }
 
+const listTeamMembers = `-- name: ListTeamMembers :many
+SELECT u.id, u.name, u.picture,
+    (NOT t.id = ANY(u.role_team_ids))::boolean AS member_only
+FROM teams t
+JOIN users u ON u.group_id = t.group_id AND t.id = ANY(u.team_ids)
+WHERE t.id = $1 AND t.group_id = $2
+  AND ($3::boolean OR u.id = ANY($4::text[]))
+ORDER BY member_only, u.name
+`
+
+type ListTeamMembersParams struct {
+	ID         pgtype.UUID `json:"id"`
+	GroupID    string      `json:"group_id"`
+	AllUsers   bool        `json:"all_users"`
+	PersonaIds []string    `json:"persona_ids"`
+}
+
+type ListTeamMembersRow struct {
+	ID         string      `json:"id"`
+	Name       string      `json:"name"`
+	Picture    pgtype.Text `json:"picture"`
+	MemberOnly bool        `json:"member_only"`
+}
+
+// Role holders first. No email addresses; demo mode returns only @persona_ids.
+func (q *Queries) ListTeamMembers(ctx context.Context, arg ListTeamMembersParams) ([]ListTeamMembersRow, error) {
+	rows, err := q.db.Query(ctx, listTeamMembers,
+		arg.ID,
+		arg.GroupID,
+		arg.AllUsers,
+		arg.PersonaIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamMembersRow{}
+	for rows.Next() {
+		var i ListTeamMembersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Picture,
+			&i.MemberOnly,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeams = `-- name: ListTeams :many
 SELECT t.id, t.group_id, t.name, t.type, t.access_level, t.members_can_book, t.created_at,
     COALESCE(
@@ -359,7 +420,7 @@ func (q *Queries) ListTeams(ctx context.Context, groupID string) ([]ListTeamsRow
 }
 
 const listTeamsByNames = `-- name: ListTeamsByNames :many
-SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book FROM teams
+SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at FROM teams
 WHERE group_id = $1 AND name = ANY($2::text[])
 `
 
@@ -389,6 +450,99 @@ func (q *Queries) ListTeamsByNames(ctx context.Context, arg ListTeamsByNamesPara
 			&i.GchatSpaceID,
 			&i.GruppkanalChannels,
 			&i.MembersCanBook,
+			&i.NotificationEmailChangedAt,
+			&i.GchatSpaceChangedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamsOverview = `-- name: ListTeamsOverview :many
+SELECT t.id, t.name, t.type, t.access_level, t.members_can_book,
+    t.notification_email, t.gchat_space_id, t.gruppkanal_channels,
+    gs.default_gruppkanal_channels,
+    COALESCE(
+        (SELECT jsonb_agg(jsonb_build_object('claim_scope', tcm.claim_scope, 'claim_id', tcm.claim_id))
+         FROM team_claim_mappings tcm WHERE tcm.team_id = t.id AND tcm.group_id = t.group_id),
+        '[]'::jsonb
+    ) AS claim_mappings,
+    (SELECT count(*) FROM users u
+     WHERE u.group_id = t.group_id AND t.id = ANY(u.team_ids)
+       AND ($1::boolean OR u.id = ANY($2::text[]))) AS member_count,
+    (SELECT CASE WHEN l.status = 'failed'
+            THEN jsonb_build_object('at', l.created_at, 'error', COALESCE(l.error, '')) END
+     FROM notification_log l
+     WHERE l.group_id = t.group_id AND l.user_id = 'broadcast:' || t.id::text AND l.channel = 'email'
+       AND l.status IN ('sent', 'failed')
+       AND (t.notification_email_changed_at IS NULL OR l.created_at >= t.notification_email_changed_at)
+     ORDER BY l.created_at DESC LIMIT 1) AS email_failure,
+    (SELECT CASE WHEN l.status = 'failed'
+            THEN jsonb_build_object('at', l.created_at, 'error', COALESCE(l.error, '')) END
+     FROM notification_log l
+     WHERE l.group_id = t.group_id AND l.user_id = 'gchat:' || t.id::text AND l.channel = 'gchat'
+       AND l.status IN ('sent', 'failed')
+       AND (t.gchat_space_changed_at IS NULL OR l.created_at >= t.gchat_space_changed_at)
+     ORDER BY l.created_at DESC LIMIT 1) AS gchat_failure
+FROM teams t
+LEFT JOIN group_settings gs ON gs.group_id = t.group_id
+WHERE t.group_id = $3
+ORDER BY t.name
+`
+
+type ListTeamsOverviewParams struct {
+	AllUsers   bool     `json:"all_users"`
+	PersonaIds []string `json:"persona_ids"`
+	GroupID    string   `json:"group_id"`
+}
+
+type ListTeamsOverviewRow struct {
+	ID                        pgtype.UUID `json:"id"`
+	Name                      string      `json:"name"`
+	Type                      string      `json:"type"`
+	AccessLevel               string      `json:"access_level"`
+	MembersCanBook            bool        `json:"members_can_book"`
+	NotificationEmail         pgtype.Text `json:"notification_email"`
+	GchatSpaceID              pgtype.Text `json:"gchat_space_id"`
+	GruppkanalChannels        []string    `json:"gruppkanal_channels"`
+	DefaultGruppkanalChannels []string    `json:"default_gruppkanal_channels"`
+	ClaimMappings             interface{} `json:"claim_mappings"`
+	MemberCount               int64       `json:"member_count"`
+	EmailFailure              interface{} `json:"email_failure"`
+	GchatFailure              interface{} `json:"gchat_failure"`
+}
+
+// The managers' team list. A channel's failure is its latest sent or failed
+// delivery, if that one failed and concerns the current address or space.
+// Membership comes from users.team_ids; demo mode counts only @persona_ids.
+func (q *Queries) ListTeamsOverview(ctx context.Context, arg ListTeamsOverviewParams) ([]ListTeamsOverviewRow, error) {
+	rows, err := q.db.Query(ctx, listTeamsOverview, arg.AllUsers, arg.PersonaIds, arg.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamsOverviewRow{}
+	for rows.Next() {
+		var i ListTeamsOverviewRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Type,
+			&i.AccessLevel,
+			&i.MembersCanBook,
+			&i.NotificationEmail,
+			&i.GchatSpaceID,
+			&i.GruppkanalChannels,
+			&i.DefaultGruppkanalChannels,
+			&i.ClaimMappings,
+			&i.MemberCount,
+			&i.EmailFailure,
+			&i.GchatFailure,
 		); err != nil {
 			return nil, err
 		}
@@ -449,7 +603,11 @@ func (q *Queries) ResetAllTeamGruppkanalChannels(ctx context.Context, groupID st
 }
 
 const setTeamGchatSpace = `-- name: SetTeamGchatSpace :exec
-UPDATE teams SET gchat_space_id = $1
+UPDATE teams SET
+    gchat_space_id = $1,
+    gchat_space_changed_at = CASE
+        WHEN gchat_space_id IS DISTINCT FROM $1 THEN now()
+        ELSE gchat_space_changed_at END
 WHERE id = $2 AND group_id = $3
 `
 
@@ -483,7 +641,7 @@ func (q *Queries) SetTeamGruppkanalChannels(ctx context.Context, arg SetTeamGrup
 const setTeamMembersCanBook = `-- name: SetTeamMembersCanBook :one
 UPDATE teams SET members_can_book = $1
 WHERE id = $2 AND group_id = $3 AND type = 'troop'
-RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book
+RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at
 `
 
 type SetTeamMembersCanBookParams struct {
@@ -507,12 +665,18 @@ func (q *Queries) SetTeamMembersCanBook(ctx context.Context, arg SetTeamMembersC
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
 		&i.MembersCanBook,
+		&i.NotificationEmailChangedAt,
+		&i.GchatSpaceChangedAt,
 	)
 	return i, err
 }
 
 const setTeamNotificationEmail = `-- name: SetTeamNotificationEmail :exec
-UPDATE teams SET notification_email = $1
+UPDATE teams SET
+    notification_email = $1,
+    notification_email_changed_at = CASE
+        WHEN notification_email IS DISTINCT FROM $1 THEN now()
+        ELSE notification_email_changed_at END
 WHERE id = $2 AND group_id = $3
 `
 
@@ -536,7 +700,7 @@ UPDATE teams SET
     access_level = $3,
     members_can_book = $4
 WHERE id = $5 AND group_id = $6
-RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book
+RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at
 `
 
 type UpdateTeamParams struct {
@@ -570,6 +734,8 @@ func (q *Queries) UpdateTeam(ctx context.Context, arg UpdateTeamParams) (Team, e
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
 		&i.MembersCanBook,
+		&i.NotificationEmailChangedAt,
+		&i.GchatSpaceChangedAt,
 	)
 	return i, err
 }
@@ -577,7 +743,7 @@ func (q *Queries) UpdateTeam(ctx context.Context, arg UpdateTeamParams) (Team, e
 const updateTeamName = `-- name: UpdateTeamName :one
 UPDATE teams SET name = $1
 WHERE id = $2 AND group_id = $3
-RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book
+RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at
 `
 
 type UpdateTeamNameParams struct {
@@ -601,6 +767,8 @@ func (q *Queries) UpdateTeamName(ctx context.Context, arg UpdateTeamNameParams) 
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
 		&i.MembersCanBook,
+		&i.NotificationEmailChangedAt,
+		&i.GchatSpaceChangedAt,
 	)
 	return i, err
 }
@@ -608,10 +776,13 @@ func (q *Queries) UpdateTeamName(ctx context.Context, arg UpdateTeamNameParams) 
 const updateTeamNotificationSettings = `-- name: UpdateTeamNotificationSettings :one
 UPDATE teams SET
     notification_email = $1,
+    notification_email_changed_at = CASE
+        WHEN notification_email IS DISTINCT FROM $1 THEN now()
+        ELSE notification_email_changed_at END,
     notification_prefs = $2,
     gruppkanal_channels = $3
 WHERE id = $4 AND group_id = $5
-RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book
+RETURNING id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book, notification_email_changed_at, gchat_space_changed_at
 `
 
 type UpdateTeamNotificationSettingsParams struct {
@@ -643,6 +814,8 @@ func (q *Queries) UpdateTeamNotificationSettings(ctx context.Context, arg Update
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
 		&i.MembersCanBook,
+		&i.NotificationEmailChangedAt,
+		&i.GchatSpaceChangedAt,
 	)
 	return i, err
 }

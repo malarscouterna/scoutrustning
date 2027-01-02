@@ -13,8 +13,8 @@ import (
 )
 
 const clearAllGchatSpacesForGroup = `-- name: ClearAllGchatSpacesForGroup :exec
-UPDATE teams SET gchat_space_id = NULL
-WHERE group_id = $1
+UPDATE teams SET gchat_space_id = NULL, gchat_space_changed_at = now()
+WHERE group_id = $1 AND gchat_space_id IS NOT NULL
 `
 
 func (q *Queries) ClearAllGchatSpacesForGroup(ctx context.Context, groupID string) error {

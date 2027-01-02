@@ -60,7 +60,7 @@ ms-utrustning/
 │   │   │   ├── +page.server.ts     # Dashboard data (bookings, issues, pending approval count)
 │   │   │   └── settings/           # /settings redirects to profile/; layout holds the main tabs
 │   │   │       ├── profile/, team/, kit/
-│   │   │       └── group/          # Manager only: general, teams/, equipment/, notifications/ (sections in lib/components/settings/)
+│   │   │       └── group/          # Manager only: general, teams/, equipment/, notifications/ (sections in lib/components/settings/; teams/ is a list with a per-team dialog, TeamDialog.svelte, opened by `?team=<id>`)
 │   │   ├── hooks.server.ts         # API proxy, auth header injection
 │   │   └── app.html
 │   ├── static/

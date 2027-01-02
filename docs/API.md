@@ -1058,6 +1058,33 @@ List all teams for the group, ordered by name. Includes claim mappings and `memb
 ]
 ```
 
+### 🔒 `GET /api/v1/teams/overview`
+The equipment managers' team list, ordered by name.
+
+**Response** `200` | `403`
+```json
+[
+  {
+    "id": "uuid", "name": "Yggdrasil", "type": "troop", "access_level": "book", "members_can_book": false,
+    "claim_mappings": [{"claim_scope": "troop", "claim_id": "17443"}],
+    "member_count": 3,
+    "email": {"connected": true, "used": true, "failure": {"at": "2027-01-02T12:00:00+00:00", "error": "550 user unknown"}},
+    "gchat": {"connected": false, "used": false, "failure": null}
+  }
+]
+```
+- `connected`: the team has a group email address / a linked space. `used`: the channel is also among the effective ones (the team's choice, else the group default).
+- `failure` is set when the latest delivery to that channel failed, ignoring skipped ones and failures from before the address or space was last changed.
+- `member_count` counts people who have logged in, as of their latest visit. In demo mode only the personas are counted.
+
+### 🔒 `GET /api/v1/teams/{id}/members`
+Everyone connected to the team, those with a role first, then by name. No email addresses. `member_only` marks a member without a role (a scout). In demo mode only the personas are listed.
+
+**Response** `200` | `400` | `403` | `404`
+```json
+[{"id": "3000006", "name": "Fredrik Flaskpost", "picture": null, "member_only": false}]
+```
+
 ### 🔒 `POST /api/v1/teams`
 Create a team with optional claim mapping.
 ```json

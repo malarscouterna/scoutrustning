@@ -53,6 +53,33 @@
 		open = false;
 	}
 
+	// The card takes focus while open and hands it back, as it may be stacked on
+	// another dialog.
+	let dialogEl = $state<HTMLDivElement | null>(null);
+
+	$effect(() => {
+		const el = dialogEl;
+		if (!el) return;
+		const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		el.focus({ preventScroll: true });
+		return () => {
+			const active = document.activeElement;
+			if (active === document.body || el.contains(active)) previous?.focus({ preventScroll: true });
+		};
+	});
+
+	function trapFocus(e: KeyboardEvent) {
+		if (e.key !== 'Tab' || !dialogEl) return;
+		const focusable = dialogEl.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]');
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		const active = document.activeElement;
+		if (e.shiftKey ? active === first || active === dialogEl : active === last) {
+			e.preventDefault();
+			(e.shiftKey ? last : first)?.focus();
+		}
+	}
+
 	const highlightedTeamId = $derived(
 		contextBookingId
 			? info?.open_bookings.find((b) => b.id === contextBookingId)?.used_by_team_id
@@ -95,9 +122,12 @@
 
 	<div class="fixed inset-0 z-[70] flex items-center justify-center p-4 pointer-events-none print:hidden">
 		<div
-			class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5 pointer-events-auto"
+			class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-5 pointer-events-auto outline-none"
 			role="dialog"
 			aria-modal="true"
+			tabindex="-1"
+			bind:this={dialogEl}
+			onkeydown={trapFocus}
 		>
 			{#if loading}
 				<p class="text-sm text-neutral-500">{m.user_info_card_loading()}</p>

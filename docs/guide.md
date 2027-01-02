@@ -35,6 +35,8 @@ Längst upp på alla sidor finns en menyrad med logotypen till vänster och län
   - [Godkänna bokningar](#godkänna-bokningar)
   - [Bokningar som inte avslutats](#bokningar-som-inte-avslutats)
   - [Hantera ärenden](#hantera-ärenden)
+  - [Avdelningar och roller](#avdelningar-och-roller)
+  - [Vem kan boka](#vem-kan-boka)
   - [Hantera kit](#hantera-kit)
   - [Artikelstatus](#artikelstatus)
   - [Hantera bilder](#hantera-bilder)
@@ -376,6 +378,21 @@ Tryck **Kompakt vy** för att visa en kompakt lista anpassad för papper. Där s
 - Filerna får automatiskt ett namn med kår, plats och datum.
 - **Standardvy** tar dig tillbaka till den vanliga ärendelistan.
 - Navigation, filter och knappar tas bort automatiskt i utskriften.
+
+### Avdelningar och roller
+
+*(Kräver utrustningsansvarig)*
+
+Under **Profil → Kårinställningar → Avdelningar och roller** visas alla avdelningar och roller efter åtkomstnivå. Sök på namn, eller kryssa i **Ingen gemensam kanal används**, för att korta ner listan. Dra en avdelning eller roll till en annan åtkomstnivå för att ändra den. På mobilen håller du först in fingret på raden. **Ångra** visas en stund efteråt. Skulle du sänka din egen behörighet får du en varning först. Klicka på en avdelning eller roll för att öppna den: där byter du namn, ändrar åtkomstnivå, ställer in notiser och ser medlemmarna.
+
+Symbolerna i listan visar den gemensamma kanalen, ett brev för Grupp-e-post och en pratbubbla för Google Chat:
+
+- **Ingen symbol** - kanalen är inte kopplad.
+- **Grå kontur** - kopplad, men används inte för notiser.
+- **Ifylld** - används för notiser.
+- **Röd med varningstriangel** - senaste utskicket misslyckades. Öppna avdelningen eller rollen för att se när och varför. Markeringen försvinner när ett utskick går fram eller när adressen eller rummet byts.
+
+Under **Medlemmar** visas bara de som har loggat in, så som det såg ut vid deras senaste besök. Scouter utan roll är märkta **Scout** och visas bara för avdelningar där scouter kan boka. Klicka på en person för att se profilkortet.
 
 ### Vem kan boka
 

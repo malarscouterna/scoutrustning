@@ -20,6 +20,8 @@ import (
 type TeamHandler struct {
 	Q        *db.Queries
 	DemoMode bool
+	// PersonaIDs are the only users listed as members in demo mode.
+	PersonaIDs map[string]bool
 	// AddBotFn is called to add the service account bot to a GChat space.
 	// Defaults to notifications.AddBotToSpace when nil.
 	AddBotFn func(ctx context.Context, saJSON []byte, adminEmail, spaceID, teamName string) error
@@ -31,6 +33,8 @@ func (h *TeamHandler) Routes() chi.Router {
 	r.With(auth.RequireRole("equipment_manager")).Post("/", h.Create)
 	r.With(auth.RequireRole("equipment_manager")).Put("/{id}", h.Update)
 	r.With(auth.RequireRole("equipment_manager")).Delete("/{id}", h.Delete)
+	r.With(auth.RequireRole("equipment_manager")).Get("/overview", h.Overview)
+	r.With(auth.RequireRole("equipment_manager")).Get("/{id}/members", h.Members)
 	r.Get("/{id}/notification-settings", h.GetNotificationSettings)
 	r.With(refuseInDemo(h.DemoMode)).Put("/{id}/notification-settings", h.UpdateNotificationSettings)
 	r.Put("/{id}/name", h.UpdateName)

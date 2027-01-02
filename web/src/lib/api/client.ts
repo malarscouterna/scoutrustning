@@ -408,6 +408,32 @@ export interface GroupSettings {
 }
 
 /** A member of a manager-level team, reachable by members with a question. */
+export interface TeamChannelState {
+	connected: boolean;
+	used: boolean;
+	/** Set when the latest delivery to the current address or space failed. */
+	failure: { at: string; error: string } | null;
+}
+
+export interface TeamOverview {
+	id: string;
+	name: string;
+	type: string;
+	access_level: string;
+	members_can_book: boolean;
+	claim_mappings: { claim_scope: string; claim_id: string }[];
+	member_count: number;
+	email: TeamChannelState;
+	gchat: TeamChannelState;
+}
+
+export interface TeamMember {
+	id: string;
+	name: string;
+	picture: string | null;
+	member_only: boolean;
+}
+
 export interface ContactPerson {
 	id: string;
 	name: string;
@@ -807,6 +833,8 @@ export function createApiClient(opts: FetchOptions = {}) {
 		updateItemReturn: (bookingId: string, itemId: string, data: { return_status: string; expected_return_date?: string; image_ids?: string[] }) =>
 			requestMut<BookingItem>(`/bookings/${bookingId}/items/${itemId}/return`, 'PUT', data, opts),
 		listTeams: () => request<Team[]>('/teams', opts),
+		getTeamsOverview: () => request<TeamOverview[]>('/teams/overview', opts),
+		listTeamMembers: (id: string) => request<TeamMember[]>(`/teams/${id}/members`, opts),
 		createTeam: (data: { name: string; type: string; access_level?: string; members_can_book?: boolean; claim_scope?: string; claim_id?: string }) =>
 			requestMut<Team>('/teams', 'POST', data, opts),
 		updateTeam: (id: string, data: { name?: string; type?: string; access_level?: string; members_can_book?: boolean }) =>

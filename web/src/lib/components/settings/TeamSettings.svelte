@@ -8,6 +8,7 @@
 		createApiClient,
 		type GChatSpace,
 		type PerEventPrefs,
+		type TeamChannelState,
 		type TeamNotifSettings
 	} from '#lib/api/client.ts';
 	import DemoLock from '#lib/components/DemoLock.svelte';
@@ -20,9 +21,11 @@
 		team: { id: string; type: string; access_level: string };
 		demo?: boolean;
 		onsaved?: () => void;
+		/** Channels whose latest delivery failed. */
+		failures?: Partial<Record<'email' | 'gchat', TeamChannelState['failure']>>;
 	}
 
-	let { team, demo, onsaved }: Props = $props();
+	let { team, demo, onsaved, failures }: Props = $props();
 
 	const api = createApiClient();
 
@@ -172,6 +175,16 @@
 	let botSpaces = $derived(s.spaces.filter((sp) => sp.bot_is_member));
 	let addableSpaces = $derived(s.spaces.filter((sp) => sp.can_auto_add && !sp.bot_is_member));
 
+	let timeLocale = $derived(page.data.user?.language === 'en' ? 'en-GB' : 'sv-SE');
+
+	function formatTime(iso: string): string {
+		return new Date(iso).toLocaleString(timeLocale, {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+			timeZone: 'Europe/Stockholm'
+		});
+	}
+
 	function toggleChannel(channel: Channel, used: boolean) {
 		const current = effectiveChannels.filter((ch) => ch !== channel);
 		update('channels', { gruppkanal_channels: used ? [...current, channel] : current });
@@ -247,6 +260,16 @@
 	</div>
 {/snippet}
 
+{#snippet failureNote(channel: Channel)}
+	{@const failure = failures?.[channel]}
+	{#if failure && connected[channel]}
+		<div class="mb-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-red-800">
+			<p class="text-sm font-medium">{m.team_channel_failed_at({ time: formatTime(failure.at) })}</p>
+			<p class="text-xs break-words">{failure.error}</p>
+		</div>
+	{/if}
+{/snippet}
+
 {#if s.loadError}
 	<p class="text-sm text-red-600" role="alert">{s.loadError}</p>
 {:else if !settings}
@@ -263,6 +286,7 @@
 			<ul class="border rounded-lg divide-y bg-white">
 				<li class="p-3">
 					{@render channelHeader('email', m.page_profile_teams_gruppkanal_channel_email())}
+					{@render failureNote('email')}
 					{#if s.editing === 'email'}
 						<form
 							class="flex flex-wrap items-center gap-2"
@@ -302,6 +326,7 @@
 
 				<li class="p-3">
 					{@render channelHeader('gchat', m.page_profile_teams_gruppkanal_channel_gchat())}
+					{@render failureNote('gchat')}
 					{#if settings.gchat_space_id}
 						{#if linkedSpace}
 							<a

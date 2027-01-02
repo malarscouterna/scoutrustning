@@ -8,7 +8,7 @@ A notification about `confirmed` and `approved` bookings past their end date wit
 
 ## Detect invalid team email addresses
 
-Sending over SMTP only reveals addresses that the relay itself rejects. Most bounces arrive later at the sender address, which nothing reads. A bounce's `Final-Recipient` tells whether the team address itself failed or someone behind a forward did. Detecting this requires access to the sender mailbox or provider webhooks, and each group can have its own SMTP. A confirmation email step was considered and rejected.
+Sending over SMTP only reveals addresses that the relay itself rejects. Most bounces arrive later at the sender address, which nothing reads. A bounce's `Final-Recipient` tells whether the team address itself failed or someone behind a forward did. Detecting this requires access to the sender mailbox or provider webhooks, and each group can have its own SMTP. A confirmation email step was considered and rejected. Addresses that the relay rejects are now shown to equipment managers with a red symbol in the team list.
 
 ## Let member groups book a district's equipment
 

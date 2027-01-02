@@ -286,17 +286,19 @@ type ProductImage struct {
 }
 
 type Team struct {
-	ID                 pgtype.UUID        `json:"id"`
-	GroupID            string             `json:"group_id"`
-	Name               string             `json:"name"`
-	Type               string             `json:"type"`
-	AccessLevel        string             `json:"access_level"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	NotificationEmail  pgtype.Text        `json:"notification_email"`
-	NotificationPrefs  json.RawMessage    `json:"notification_prefs"`
-	GchatSpaceID       pgtype.Text        `json:"gchat_space_id"`
-	GruppkanalChannels []string           `json:"gruppkanal_channels"`
-	MembersCanBook     bool               `json:"members_can_book"`
+	ID                         pgtype.UUID        `json:"id"`
+	GroupID                    string             `json:"group_id"`
+	Name                       string             `json:"name"`
+	Type                       string             `json:"type"`
+	AccessLevel                string             `json:"access_level"`
+	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
+	NotificationEmail          pgtype.Text        `json:"notification_email"`
+	NotificationPrefs          json.RawMessage    `json:"notification_prefs"`
+	GchatSpaceID               pgtype.Text        `json:"gchat_space_id"`
+	GruppkanalChannels         []string           `json:"gruppkanal_channels"`
+	MembersCanBook             bool               `json:"members_can_book"`
+	NotificationEmailChangedAt pgtype.Timestamptz `json:"notification_email_changed_at"`
+	GchatSpaceChangedAt        pgtype.Timestamptz `json:"gchat_space_changed_at"`
 }
 
 type TeamClaimMapping struct {

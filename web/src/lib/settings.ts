@@ -1,6 +1,25 @@
 // Helpers shared by the pages under /settings.
+import { msg } from '#lib/msg.ts';
 import * as m from '#lib/paraglide/messages.js';
-import type { TeamMembership, User } from '#lib/user.ts';
+import { accessAtLeast, type TeamMembership, type User } from '#lib/user.ts';
+
+/** A team's access levels, lowest first. */
+export const accessLevels = ['view', 'book', 'trusted', 'manager'] as const;
+
+/**
+ * Asks before a team's level is changed so that the user's own access drops,
+ * which they may not be able to undo. Returns true without asking otherwise.
+ */
+export function confirmOwnAccess(
+	user: User | null,
+	team: { id: string; name: string },
+	level: string
+): boolean {
+	const own = user?.teams.find((t) => t.team_id === team.id);
+	if (!user || !own || own.member_only || accessAtLeast(level, user.max_access)) return true;
+	const kept = user.teams.some((t) => t !== own && accessAtLeast(t.access_level, user.max_access));
+	return kept || confirm(m.team_own_access_confirm({ teamName: team.name, level: msg(`team_access_${level}`) ?? level }));
+}
 
 /** Teams the user has a role in; a scout's membership gives no team settings. */
 export function roleTeams(user: User | null): TeamMembership[] {

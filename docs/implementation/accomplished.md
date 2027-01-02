@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2027-01-02
 
+### Team overview for equipment managers
+
+`/settings/group/teams` was four columns by access level, with the selected team's panel below and often off screen. It is now a searchable list grouped by access level that shows member count, whether scouts can book, and the state of each shared channel: not connected, connected but unused, used, or last send failed. A team opens in a dialog over the list (`?team=<id>`) with its settings, the time and error of a failed send, and its members. New manager-only endpoints `GET /teams/overview` and `GET /teams/{id}/members`; migration 00039 records when a team's address or space last changed, so old failures are not shown for new ones.
+
 ### One team settings panel for leaders and managers
 
 The team page and the manager's team list had separate editors that had drifted apart: managers could not choose channels or link a Chat space. Both now use `TeamSettings.svelte`, with one row per shared channel and the per-event choices collapsed behind "Anpassa". Setting a team's first group email address turns the channel on, as linking a space already did, and invalid addresses are refused. The team-to-space table under Google Chat in Kårinställningar is gone. Save errors are now shown. Integration tests cover the team notification settings endpoints.
