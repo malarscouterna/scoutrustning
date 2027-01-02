@@ -111,7 +111,7 @@ På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Dä
 - Ett utkast som inte skickas in i tid arkiveras automatiskt. Se avsnittet Automatisk arkivering nedan.
 - Du kan ha flera utkast igång samtidigt. Startsidan visar alla - klicka på ett för att aktivera det och fortsätta bygga.
 - Bokningen förväljer din första avdelning eller roll. Du kan ändra till en annan avdelning eller roll, eller till en personlig bokning, även efter att bokningen är skapad.
-- Du kan bara boka för de avdelningar och roller du tillhör. Utrustningsansvariga kan boka för alla.
+- Du kan bara boka för de avdelningar och roller du tillhör och har minst bokningsbehörighet i. Utrustningsansvariga kan boka för alla.
 - Samma produkttyp i olika förråd visas separat. Tänk på att välja rätt förråd om det spelar roll var du hämtar.
 - Om en artikel kräver godkännande visas ett märke (gult eller rött) i utrustningslistan. Se avsnittet Godkännande nedan.
 
@@ -239,6 +239,10 @@ Om bokningen nekas får den status **Nekad**, och en eventuell kommentar från u
 **Vill du ha bekräftelse ändå?** Även om alla artiklar är fritt bokbara kan du kryssa i "Vill ha bekräftelse från ansvarig" när du skickar. Då går bokningen till godkännandekön istället för att bekräftas direkt.
 
 Du kan skriva ett meddelande till utrustningsansvarig när du skickar bokningen, och lägga till kommentarer i bokningens konversationstråd.
+
+### Scouter som bokar
+
+Har utrustningsansvarig valt att scouterna i din avdelning får boka, kan du boka för avdelningen även utan roll. Du ser och kan hantera avdelningens bokningar, men dina bokningar får aldrig automatiskt godkännande som betrodd, och du kan inte ändra avdelningens inställningar. I övrigt får du göra det som kåren tillåter på nivån **Boka**, som standard även personliga bokningar och att ladda upp bilder. Du får bara mejl om bokningar du själv har skapat.
 
 ### Hämta ut utrustning
 
@@ -372,6 +376,10 @@ Tryck **Kompakt vy** för att visa en kompakt lista anpassad för papper. Där s
 - Filerna får automatiskt ett namn med kår, plats och datum.
 - **Standardvy** tar dig tillbaka till den vanliga ärendelistan.
 - Navigation, filter och knappar tas bort automatiskt i utskriften.
+
+### Vem kan boka
+
+Under **Profil → Kårinställningar** väljer du en avdelning och ställer in **Vem kan boka**: "Ledare kan boka" eller "Ledare och scouter kan boka". Scouter är medlemmar i avdelningen utan roll. Valet finns för avdelningar med minst bokningsbehörighet.
 
 ### Hantera kit
 
@@ -548,7 +556,7 @@ När en bokning godkänns, nekas eller avbokas skrivs vem som gjorde det, även 
 
 ### Avdelningsinställningar
 
-Under **Profil → Avdelningar och roller** kan alla avdelningsmedlemmar ställa in hur notiser fungerar för avdelningen:
+Under **Profil → Avdelningar och roller** kan alla med en roll i avdelningen ställa in hur notiser fungerar för avdelningen:
 
 - **Gruppmejl** - en gemensam e-postadress dit avdelningen får ett samlat utskick per händelse istället för att varje person får ett eget mail.
 - **Gemensam kanal** - välj vilka kanaler (gemensam e-post, Google Chat) som ingår i avdelningens samlade utskick.

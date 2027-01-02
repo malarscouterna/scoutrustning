@@ -22,10 +22,14 @@ func UpsertUserMiddleware(queries *db.Queries) func(http.Handler) http.Handler {
 			}
 
 			teamIDs := make([]pgtype.UUID, 0, len(claims.Teams))
+			roleTeamIDs := make([]pgtype.UUID, 0, len(claims.Teams))
 			for _, t := range claims.Teams {
 				var uid pgtype.UUID
 				if err := uid.Scan(t.TeamID); err == nil {
 					teamIDs = append(teamIDs, uid)
+					if !t.MemberOnly {
+						roleTeamIDs = append(roleTeamIDs, uid)
+					}
 				}
 			}
 
@@ -37,6 +41,7 @@ func UpsertUserMiddleware(queries *db.Queries) func(http.Handler) http.Handler {
 				Picture:        pgtype.Text{String: claims.Picture, Valid: claims.Picture != ""},
 				MaxAccessLevel: claims.MaxAccess,
 				TeamIds:        teamIDs,
+				RoleTeamIds:    roleTeamIDs,
 			})
 			if err != nil {
 				if pgErr, ok := err.(*pgconn.PgError); ok && pgErr.Code == "23503" && strings.Contains(pgErr.ConstraintName, "group_id") {

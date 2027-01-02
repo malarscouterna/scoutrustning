@@ -1,14 +1,15 @@
 -- name: UpsertUser :one
-INSERT INTO users (id, group_id, name, email, picture, max_access_level, team_ids)
-VALUES (@id, @group_id, @name, @email, @picture, @max_access_level, @team_ids::uuid[])
+INSERT INTO users (id, group_id, name, email, picture, max_access_level, team_ids, role_team_ids)
+VALUES (@id, @group_id, @name, @email, @picture, @max_access_level, @team_ids::uuid[], @role_team_ids::uuid[])
 ON CONFLICT (id, group_id) DO UPDATE SET
     name = EXCLUDED.name,
     email = EXCLUDED.email,
     picture = EXCLUDED.picture,
     max_access_level = EXCLUDED.max_access_level,
     team_ids = EXCLUDED.team_ids,
+    role_team_ids = EXCLUDED.role_team_ids,
     updated_at = now()
-RETURNING id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture;
+RETURNING id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture, role_team_ids;
 
 -- name: ListUsersByGroup :many
 SELECT id, name, email, max_access_level FROM users
@@ -27,11 +28,12 @@ ORDER BY name
 LIMIT 20;
 
 -- name: GetUser :one
-SELECT id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture FROM users
+SELECT id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture, role_team_ids FROM users
 WHERE id = @id AND group_id = @group_id;
 
 -- name: GetUserTeamAffiliations :many
-SELECT t.id, t.name, t.type, t.access_level
+SELECT t.id, t.name, t.type, t.access_level,
+    (NOT t.id = ANY(u.role_team_ids))::boolean AS member_only
 FROM teams t
 JOIN users u ON t.id = ANY(u.team_ids) AND u.group_id = t.group_id
 WHERE u.id = @id AND u.group_id = @group_id AND t.group_id = @group_id
@@ -84,12 +86,13 @@ WITH updated AS (
 SELECT count(*) AS reset_count FROM updated;
 
 -- name: GetTeamMembersWithEmails :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
-WHERE group_id = @group_id AND @team_id::uuid = ANY(team_ids)
+-- Only members with a role: a scout is not notified about the team's bookings.
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, role_team_ids FROM users
+WHERE group_id = @group_id AND @team_id::uuid = ANY(role_team_ids)
 ORDER BY name;
 
 -- name: GetGroupManagers :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, role_team_ids FROM users
 WHERE group_id = @group_id AND max_access_level = 'manager'
 ORDER BY name;
 
@@ -116,6 +119,7 @@ UPDATE users SET
   notification_email = NULL,
   notification_prefs = '{}',
   team_ids = '{}',
+  role_team_ids = '{}',
   max_access_level = 'view',
   updated_at = now()
 WHERE id = @id;

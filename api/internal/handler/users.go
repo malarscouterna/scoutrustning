@@ -155,14 +155,20 @@ func (h *UserHandler) Get(w http.ResponseWriter, r *http.Request) {
 		Name        string `json:"name"`
 		Type        string `json:"type"`
 		AccessLevel string `json:"access_level"`
+		MemberOnly  bool   `json:"member_only,omitempty"`
 	}
 	teamResults := make([]teamAffiliation, 0, len(teams))
 	for _, t := range teams {
+		level := t.AccessLevel
+		if t.MemberOnly {
+			level = auth.CapMemberAccess(level)
+		}
 		teamResults = append(teamResults, teamAffiliation{
 			ID:          formatUUID(t.ID),
 			Name:        t.Name,
 			Type:        t.Type,
-			AccessLevel: t.AccessLevel,
+			AccessLevel: level,
+			MemberOnly:  t.MemberOnly,
 		})
 	}
 

@@ -64,10 +64,10 @@ func setupDispatchEnv(t *testing.T) *dispatchEnv {
 	managerID := "dispatch-mgr-1"
 	reporterID := "dispatch-usr-1"
 	_, err = env.Pool.Exec(ctx, `
-		INSERT INTO users (id, group_id, name, email, max_access_level, team_ids)
+		INSERT INTO users (id, group_id, name, email, max_access_level, team_ids, role_team_ids)
 		VALUES
-			($1, $3, 'Test Manager', 'manager@test.example', 'manager', ARRAY[$4::uuid]),
-			($2, $3, 'Test User',    'user@test.example',    'book',    ARRAY[$5::uuid])
+			($1, $3, 'Test Manager', 'manager@test.example', 'manager', ARRAY[$4::uuid], ARRAY[$4::uuid]),
+			($2, $3, 'Test User',    'user@test.example',    'book',    ARRAY[$5::uuid], ARRAY[$5::uuid])
 	`, managerID, reporterID, groupID, mgrTeamID, unitTeamID)
 	if err != nil {
 		t.Fatalf("insert users: %v", err)

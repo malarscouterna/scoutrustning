@@ -43,7 +43,7 @@ func (q *Queries) ClearUserNotificationPrefs(ctx context.Context, arg ClearUserN
 }
 
 const getGroupManagers = `-- name: GetGroupManagers :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, role_team_ids FROM users
 WHERE group_id = $1 AND max_access_level = 'manager'
 ORDER BY name
 `
@@ -56,7 +56,7 @@ type GetGroupManagersRow struct {
 	MaxAccessLevel    string          `json:"max_access_level"`
 	NotificationPrefs json.RawMessage `json:"notification_prefs"`
 	NotificationEmail pgtype.Text     `json:"notification_email"`
-	TeamIds           []pgtype.UUID   `json:"team_ids"`
+	RoleTeamIds       []pgtype.UUID   `json:"role_team_ids"`
 }
 
 func (q *Queries) GetGroupManagers(ctx context.Context, groupID string) ([]GetGroupManagersRow, error) {
@@ -76,7 +76,7 @@ func (q *Queries) GetGroupManagers(ctx context.Context, groupID string) ([]GetGr
 			&i.MaxAccessLevel,
 			&i.NotificationPrefs,
 			&i.NotificationEmail,
-			&i.TeamIds,
+			&i.RoleTeamIds,
 		); err != nil {
 			return nil, err
 		}
@@ -89,8 +89,8 @@ func (q *Queries) GetGroupManagers(ctx context.Context, groupID string) ([]GetGr
 }
 
 const getTeamMembersWithEmails = `-- name: GetTeamMembersWithEmails :many
-SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, team_ids FROM users
-WHERE group_id = $1 AND $2::uuid = ANY(team_ids)
+SELECT id, name, email, language, max_access_level, notification_prefs, notification_email, role_team_ids FROM users
+WHERE group_id = $1 AND $2::uuid = ANY(role_team_ids)
 ORDER BY name
 `
 
@@ -107,9 +107,10 @@ type GetTeamMembersWithEmailsRow struct {
 	MaxAccessLevel    string          `json:"max_access_level"`
 	NotificationPrefs json.RawMessage `json:"notification_prefs"`
 	NotificationEmail pgtype.Text     `json:"notification_email"`
-	TeamIds           []pgtype.UUID   `json:"team_ids"`
+	RoleTeamIds       []pgtype.UUID   `json:"role_team_ids"`
 }
 
+// Only members with a role: a scout is not notified about the team's bookings.
 func (q *Queries) GetTeamMembersWithEmails(ctx context.Context, arg GetTeamMembersWithEmailsParams) ([]GetTeamMembersWithEmailsRow, error) {
 	rows, err := q.db.Query(ctx, getTeamMembersWithEmails, arg.GroupID, arg.TeamID)
 	if err != nil {
@@ -127,7 +128,7 @@ func (q *Queries) GetTeamMembersWithEmails(ctx context.Context, arg GetTeamMembe
 			&i.MaxAccessLevel,
 			&i.NotificationPrefs,
 			&i.NotificationEmail,
-			&i.TeamIds,
+			&i.RoleTeamIds,
 		); err != nil {
 			return nil, err
 		}
@@ -140,7 +141,7 @@ func (q *Queries) GetTeamMembersWithEmails(ctx context.Context, arg GetTeamMembe
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture FROM users
+SELECT id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture, role_team_ids FROM users
 WHERE id = $1 AND group_id = $2
 `
 
@@ -165,6 +166,7 @@ func (q *Queries) GetUser(ctx context.Context, arg GetUserParams) (User, error) 
 		&i.TeamIds,
 		&i.NotificationEmail,
 		&i.Picture,
+		&i.RoleTeamIds,
 	)
 	return i, err
 }
@@ -256,7 +258,8 @@ func (q *Queries) GetUserOpenBookings(ctx context.Context, arg GetUserOpenBookin
 }
 
 const getUserTeamAffiliations = `-- name: GetUserTeamAffiliations :many
-SELECT t.id, t.name, t.type, t.access_level
+SELECT t.id, t.name, t.type, t.access_level,
+    (NOT t.id = ANY(u.role_team_ids))::boolean AS member_only
 FROM teams t
 JOIN users u ON t.id = ANY(u.team_ids) AND u.group_id = t.group_id
 WHERE u.id = $1 AND u.group_id = $2 AND t.group_id = $2
@@ -273,6 +276,7 @@ type GetUserTeamAffiliationsRow struct {
 	Name        string      `json:"name"`
 	Type        string      `json:"type"`
 	AccessLevel string      `json:"access_level"`
+	MemberOnly  bool        `json:"member_only"`
 }
 
 func (q *Queries) GetUserTeamAffiliations(ctx context.Context, arg GetUserTeamAffiliationsParams) ([]GetUserTeamAffiliationsRow, error) {
@@ -289,6 +293,7 @@ func (q *Queries) GetUserTeamAffiliations(ctx context.Context, arg GetUserTeamAf
 			&i.Name,
 			&i.Type,
 			&i.AccessLevel,
+			&i.MemberOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -352,6 +357,7 @@ UPDATE users SET
   notification_email = NULL,
   notification_prefs = '{}',
   team_ids = '{}',
+  role_team_ids = '{}',
   max_access_level = 'view',
   updated_at = now()
 WHERE id = $3
@@ -483,16 +489,17 @@ func (q *Queries) UpdateUserLanguage(ctx context.Context, arg UpdateUserLanguage
 }
 
 const upsertUser = `-- name: UpsertUser :one
-INSERT INTO users (id, group_id, name, email, picture, max_access_level, team_ids)
-VALUES ($1, $2, $3, $4, $5, $6, $7::uuid[])
+INSERT INTO users (id, group_id, name, email, picture, max_access_level, team_ids, role_team_ids)
+VALUES ($1, $2, $3, $4, $5, $6, $7::uuid[], $8::uuid[])
 ON CONFLICT (id, group_id) DO UPDATE SET
     name = EXCLUDED.name,
     email = EXCLUDED.email,
     picture = EXCLUDED.picture,
     max_access_level = EXCLUDED.max_access_level,
     team_ids = EXCLUDED.team_ids,
+    role_team_ids = EXCLUDED.role_team_ids,
     updated_at = now()
-RETURNING id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture
+RETURNING id, group_id, name, email, created_at, updated_at, language, max_access_level, notification_prefs, team_ids, notification_email, picture, role_team_ids
 `
 
 type UpsertUserParams struct {
@@ -503,6 +510,7 @@ type UpsertUserParams struct {
 	Picture        pgtype.Text   `json:"picture"`
 	MaxAccessLevel string        `json:"max_access_level"`
 	TeamIds        []pgtype.UUID `json:"team_ids"`
+	RoleTeamIds    []pgtype.UUID `json:"role_team_ids"`
 }
 
 func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) (User, error) {
@@ -514,6 +522,7 @@ func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) (User, e
 		arg.Picture,
 		arg.MaxAccessLevel,
 		arg.TeamIds,
+		arg.RoleTeamIds,
 	)
 	var i User
 	err := row.Scan(
@@ -529,6 +538,7 @@ func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) (User, e
 		&i.TeamIds,
 		&i.NotificationEmail,
 		&i.Picture,
+		&i.RoleTeamIds,
 	)
 	return i, err
 }

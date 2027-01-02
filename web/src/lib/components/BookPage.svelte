@@ -9,7 +9,7 @@
 		type Team,
 		ApiError
 	} from '#lib/api/client.ts';
-	import { isManager as isManagerUser, canBookPersonal } from '#lib/user.ts';
+	import { isManager as isManagerUser, canBookPersonal, accessAtLeast, bookingAccess, type TeamMembership } from '#lib/user.ts';
 	import { articleRemovalPriority, productName } from '#lib/articles.ts';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -43,11 +43,20 @@
 
 	let isManager = $derived(isManagerUser(page.data.user));
 	let canPersonal = $derived(canBookPersonal(page.data.user));
-	let myTeamSet = $derived(new Set((page.data.user?.teams ?? []).map((t: { team_name: string }) => t.team_name)));
+	// A team the caller can only view in cannot be booked for; managers can book for any.
+	let myTeamSet = $derived(
+		new Set(
+			(page.data.user?.teams ?? [])
+				.filter((t: TeamMembership) => isManager || accessAtLeast(t.access_level, 'book'))
+				.map((t: TeamMembership) => t.team_name)
+		)
+	);
+	// The edit form keeps showing the booking's current team even if the caller could not pick it.
+	let currentTeamId = $derived(data.existing?.booking.used_by_team_id);
 	let userTeams = $derived.by(() => {
 		const all = isManager
 			? data.teams
-			: data.teams.filter((u) => myTeamSet.has(u.name));
+			: data.teams.filter((u) => myTeamSet.has(u.name) || u.id === currentTeamId);
 
 		return [...all].sort((a, b) => {
 			const aIsMine = myTeamSet.has(a.name) ? 0 : 2;
@@ -472,7 +481,7 @@
 				>
 					{#each userTeams.filter((u) => myTeamSet.has(u.name)) as unit (unit.id)}
 						<option value={unit.id}>
-							{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})
+							{unit.name} ({msg(`team_access_${bookingAccess(page.data.user, unit)}`)})
 						</option>
 					{/each}
 					{#if canPersonal}
@@ -483,7 +492,7 @@
 						{#if otherTeams.length > 0}
 							<option disabled>───</option>
 							{#each otherTeams as unit (unit.id)}
-								<option value={unit.id}>{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})</option>
+								<option value={unit.id}>{unit.name} ({msg(`team_access_${bookingAccess(page.data.user, unit)}`)})</option>
 							{/each}
 						{/if}
 					{/if}
@@ -581,9 +590,9 @@
 						bind:value={selectedUnit}
 						class="border rounded px-3 py-2"
 					>
-						{#each userTeams.filter((u) => myTeamSet.has(u.name)) as unit (unit.id)}
+						{#each userTeams.filter((u) => myTeamSet.has(u.name) || (!isManager && u.id === currentTeamId)) as unit (unit.id)}
 							<option value={unit.id}>
-								{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})
+								{unit.name} ({msg(`team_access_${bookingAccess(page.data.user, unit)}`)})
 							</option>
 						{/each}
 						{#if canPersonal}
@@ -594,7 +603,7 @@
 							{#if otherTeams.length > 0}
 								<option disabled>───</option>
 								{#each otherTeams as unit (unit.id)}
-									<option value={unit.id}>{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})</option>
+									<option value={unit.id}>{unit.name} ({msg(`team_access_${bookingAccess(page.data.user, unit)}`)})</option>
 								{/each}
 							{/if}
 						{/if}

@@ -97,6 +97,7 @@ A booking is a reservation of articles for a date range (day granularity), creat
   - `view` shares may still read the booking and add notes. The booking detail response exposes `shares`, `caller_access` (`owner`/`manager`/`edit`/`view`/`""`) and `can_manage_shares`. Booking lists include shared bookings but expose no share flag or count - shared bookings are not distinguished in lists. Adding or removing a share logs a merged `shares_changed` event in the booking thread (no notification is sent). Copying a booking needs book access, view access to the source, and the same ownership rights as creating that owner (manager, member of the source team, or the personal-booking permission for a personal source).
 - **UPDATE (2026-12-02): Approval follows the primary team.** Approval decisions no longer use the acting user's team membership. They read the booking's `used_by_team_id` team `access_level` from the database (falling back to `book` for personal bookings), so an editor from a trusted team cannot upgrade a book-level booking and a manager booking on behalf of a trusted team gets that team's approval treatment. See [access-levels.md](docs/implementation/access-levels.md).
 
+- **UPDATE (2027-01-02): Scouts can book.** A troop entry without any role in the ScoutID token is a plain member. Per troop, managers choose whether such members can book (`teams.members_can_book`, off by default). A member without a role gets at most `book` access in the team, cannot change its settings, and gets no team notifications beyond their own bookings. Booking for a team now requires `book` access in that team and the group's booking permission, also in the API. See "Members without a role" in [access-levels.md](access-levels.md).
 This means partial returns by different leaders are natural: leader A picks up on Friday, leader B returns half on Sunday, leader C returns the rest on Monday. All see the same booking because they share the unit.
 
 **Date limits.** The server refuses a start date before today in `Europe/Stockholm`, except for equipment managers, and any date more than 3 years (`maxBookingYears`) from today in either direction, for everyone. On update only changed dates are checked, so ongoing bookings stay editable. Submitting does not re-check the dates. The web form mirrors the rules in `$lib/bookingDates.ts`.
@@ -112,6 +113,7 @@ Draft → Submitted → [Approved] → Confirmed → Picked up → Returned
 - **Draft** - user is building their cart
 - **Submitted** - booking requested. If no articles have `approval_level` != `none`, auto-transitions to Confirmed. If any article has `low` approval and user is a project leader, auto-confirms. If any article has `high` approval, only managers auto-confirm. Otherwise waits for manager approval. Leaders can set `force_approval` on submit to request manager review even when all items are freely bookable.
 - **UPDATE**: Approval is now based on the booking's team access level, not user roles. `low` auto-confirms for `trusted` and `manager` teams. `high` always needs approval (including managers - they can approve their own bookings but must go through the flow). Personal bookings (no team) use `book` level. See [access-levels.md](docs/implementation/access-levels.md).
+- **UPDATE (2027-01-02)**: When the person submitting or changing a booking belongs to its primary team without a role (and is not an equipment manager), the team counts as `book` at most. A scout is never auto-approved as trusted, while a leader submitting the same booking gets the team's level.
 - **Approved/Rejected** - equipment manager acts on bookings that need approval. Approval auto-transitions to Confirmed. Rejection reverts to Draft with a message so the leader can edit and resubmit.
 - **Confirmed** - booking is locked in, articles reserved
 - **Picked up** - user has collected the equipment. Per-article checklist shows which specific items to collect and where to find them. Tick off each item. Can swap assigned items for other available ones and add extras during pickup.
@@ -389,6 +391,8 @@ All tables have `group_id` (text, FK → groups). Omitted below for brevity.
 | email | text | From token |
 | language | text | Nullable, user language preference (sv/en) |
 | max_access_level | text | Denormalized highest access level across all teams, updated on login |
+| team_ids | uuid[] | All teams the user belongs to, updated on login |
+| role_team_ids | uuid[] | The subset of `team_ids` where the user holds a role; used for team settings and notifications |
 | notification_prefs | jsonb | Per-user notification preference overrides (falls back to group defaults, then system defaults) |
 | created_at / updated_at | timestamptz | |
 
@@ -473,6 +477,7 @@ A booking can be compared with a package (`GET /bookings/{id}/compare-package`) 
 | name | text | e.g. "Yggdrasil", unique per group + type |
 | type | text | `troop` or `role` |
 | access_level | text | `view`, `book`, `trusted`, `manager` - default `book` |
+| members_can_book | boolean | Troops only: members without a role may book - default `false` |
 | gchat_webhook_url | text | Nullable, for team notifications |
 | created_at | timestamptz | |
 

@@ -166,6 +166,12 @@ curl -sf -X POST "$API/api/v1/teams" \
   -H "X-Dev-Role-Override: other-kar-leader" -H "Content-Type: application/json" \
   -d '{"name":"Avdelning 1","type":"troop","access_level":"book","claim_scope":"troop","claim_id":"99901"}' > /dev/null && echo "  Created: Avdelning 1 (book, test group)" || echo "  Exists: Avdelning 1"
 
+# Flaskpostorné's scouts (members without a role) may book for the troop.
+SCOUT_TEAM_ID=$(curl -s "$API/api/v1/teams" -H "$HEADER" | python3 -c "import json,sys; print([t['id'] for t in json.load(sys.stdin) if t['name']=='Flaskpostorné'][0])")
+curl -sf -X PUT "$API/api/v1/teams/$SCOUT_TEAM_ID" \
+  -H "$HEADER" -H "Content-Type: application/json" \
+  -d '{"members_can_book":true}' > /dev/null && echo "  Flaskpostorné: scouts can book" || echo "  Flaskpostorné: members_can_book FAILED"
+
 echo "Configuring team notification emails..."
 # Shared addresses, with email opted into each team's Gruppkanal. Set in the
 # database because the API refuses these changes in demo mode.
@@ -929,7 +935,7 @@ echo "  Booking 12 (confirmed, blocked): 1x Fana — same physical flag as booki
 
 echo ""
 echo "Upserting personas into users table..."
-for PERSONA in manager-equipment project-unit-leader project-leader leader-team-it leader-yggdrasil leader-flaskpost view-only; do
+for PERSONA in manager-equipment project-unit-leader project-leader leader-team-it leader-yggdrasil leader-flaskpost scout-flaskpost view-only; do
   curl -sf "$API/api/v1/me" -H "X-Dev-Role-Override: $PERSONA" > /dev/null && echo "  Upserted: $PERSONA" || echo "  Skipped: $PERSONA"
 done
 

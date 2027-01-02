@@ -240,24 +240,11 @@ func (h *BookingHandler) Create(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusBadRequest, "invalid used_by_team_id")
 			return
 		}
-		// Always resolve the team inside the caller's group - a manager may
-		// book for any team in the group, but never for another tenant's team.
-		team, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: id, GroupID: claims.GroupID})
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, "team not found")
-			return
-		}
-		if !claims.IsManager() && !callerInTeam(claims, team) {
-			WriteError(w, http.StatusForbidden, "you are not a member of this team")
-			return
-		}
 		params.UsedByTeamID = id
-	} else if !claims.IsManager() {
-		perms := h.Perms.Get(r, claims.GroupID)
-		if !auth.AccessAtLeast(claims.MaxAccess, perms.PersonalBooking) {
-			WriteError(w, http.StatusForbidden, "you are not allowed to create personal bookings")
-			return
-		}
+	}
+	if status, message := h.bookingOwnerRefusal(r, claims, params.UsedByTeamID); status != 0 {
+		WriteError(w, status, message)
+		return
 	}
 	if req.UsedByExternal != nil {
 		params.UsedByExternal = pgtype.Text{String: *req.UsedByExternal, Valid: true}
@@ -293,50 +280,68 @@ func teamIDsForAccess(claims auth.Claims) []pgtype.UUID {
 }
 
 // callerInTeam reports whether the caller's memberships include the given team.
+func callerInTeam(claims auth.Claims, team db.Team) bool {
+	_, ok := callerMembership(claims, team)
+	return ok
+}
+
+// callerMembership returns the caller's membership in the given team.
 // Memberships are matched by team ID; only a membership without a usable UUID
 // (a placeholder from a dev persona without a resolver) falls back to the team
 // name. Team names are not unique per group, so name matching must never decide
 // access for a real membership.
-func callerInTeam(claims auth.Claims, team db.Team) bool {
+func callerMembership(claims auth.Claims, team db.Team) (auth.TeamMembership, bool) {
 	id := formatUUID(team.ID)
 	for _, t := range claims.Teams {
 		if t.TeamID != "" {
 			if _, err := parseUUID(t.TeamID); err == nil {
 				if t.TeamID == id {
-					return true
+					return t, true
 				}
 				continue
 			}
 		}
 		if t.TeamName != "" && t.TeamName == team.Name {
-			return true
+			return t, true
 		}
 	}
-	return false
+	return auth.TeamMembership{}, false
 }
 
-// canOwnBookingAs reports whether the caller may create or reassign a booking
-// owned by the given primary team (or personally, when no team is set).
-// Managers may target any owner; everyone else must belong to the team, or hold
-// the personal-booking permission when the booking is personal.
-func (h *BookingHandler) canOwnBookingAs(r *http.Request, claims auth.Claims, teamID pgtype.UUID) bool {
+// bookingOwnerRefusal says why the caller may not create or reassign a booking
+// for the given primary team (or personally, when no team is set). The status
+// is 0 when it is allowed. Managers may target any owner in their group;
+// everyone else needs book access in a team they belong to and the group's
+// booking permission, or the personal-booking permission when the booking is
+// personal.
+func (h *BookingHandler) bookingOwnerRefusal(r *http.Request, claims auth.Claims, teamID pgtype.UUID) (int, string) {
 	if !teamID.Valid {
 		if claims.IsManager() {
-			return true
+			return 0, ""
 		}
-		perms := h.Perms.Get(r, claims.GroupID)
-		return auth.AccessAtLeast(claims.MaxAccess, perms.PersonalBooking)
+		if !auth.AccessAtLeast(claims.MaxAccess, h.Perms.Get(r, claims.GroupID).PersonalBooking) {
+			return http.StatusForbidden, "you are not allowed to create personal bookings"
+		}
+		return 0, ""
 	}
 	// Resolve the team group-scoped even for managers: a manager may book for
 	// any team in their own group, but never for another tenant's team.
 	team, err := h.Q.GetTeamByID(r.Context(), db.GetTeamByIDParams{ID: teamID, GroupID: claims.GroupID})
 	if err != nil {
-		return false
+		return http.StatusBadRequest, "team not found"
 	}
 	if claims.IsManager() {
-		return true
+		return 0, ""
 	}
-	return callerInTeam(claims, team)
+	membership, ok := callerMembership(claims, team)
+	if !ok {
+		return http.StatusForbidden, "you are not a member of this team"
+	}
+	if !auth.AccessAtLeast(membership.AccessLevel, auth.AccessBook) ||
+		!auth.AccessAtLeast(claims.MaxAccess, h.Perms.Get(r, claims.GroupID).Booking) {
+		return http.StatusForbidden, "you are not allowed to book for this team"
+	}
+	return 0, ""
 }
 
 // optionalTextUnchanged reports whether a requested optional text value matches
@@ -389,7 +394,7 @@ func (h *BookingHandler) Get(w http.ResponseWriter, r *http.Request) {
 		BookingID: id, GroupID: claims.GroupID,
 	})
 	if err == nil {
-		teamAccess := h.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
+		teamAccess := h.resolveBookingAccess(r.Context(), claims, booking.UsedByTeamID)
 		autoApproves = !needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess)
 	}
 
@@ -631,8 +636,8 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusForbidden, "forbidden")
 			return
 		}
-		if !txh.canOwnBookingAs(r, claims, params.UsedByTeamID) {
-			WriteError(w, http.StatusForbidden, "forbidden")
+		if status, message := txh.bookingOwnerRefusal(r, claims, params.UsedByTeamID); status != 0 {
+			WriteError(w, status, message)
 			return
 		}
 	}
@@ -763,7 +768,7 @@ func (h *BookingHandler) Update(w http.ResponseWriter, r *http.Request) {
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := txh.resolveBookingAccess(r.Context(), claims.GroupID, updated.UsedByTeamID)
+			teamAccess := txh.resolveBookingAccess(r.Context(), claims, updated.UsedByTeamID)
 			needs := needsApprovalForLevel(maxLevel.(string), updated.UsedByTeamID, teamAccess)
 
 			if needs && (updated.Status == "confirmed" || updated.Status == "approved") {
@@ -919,7 +924,7 @@ func pickAvailable(available []db.AvailableArticlesExcludingBookingRow, match fu
 func (h *BookingHandler) addArticlesToBooking(ctx context.Context, claims auth.Claims, booking *db.GetBookingRow, articles []db.AvailableArticlesExcludingBookingRow, fromPickupList bool) ([]db.BookingItem, error) {
 	// Only downgrade the booking once the request is valid and the items are
 	// actually available: a failed add must leave the status untouched.
-	keepStatus := fromPickupList && !h.anyNeedsApproval(ctx, claims.GroupID, booking.UsedByTeamID, articles)
+	keepStatus := fromPickupList && !h.anyNeedsApproval(ctx, claims, booking.UsedByTeamID, articles)
 	if !keepStatus {
 		booking.Status = h.reopenForEdit(ctx, claims.GroupID, claims.MemberID, booking.ID, booking.Status)
 	}
@@ -948,7 +953,7 @@ func (h *BookingHandler) addArticlesToBooking(ctx context.Context, claims auth.C
 			BookingID: booking.ID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := h.resolveBookingAccess(ctx, claims.GroupID, booking.UsedByTeamID)
+			teamAccess := h.resolveBookingAccess(ctx, claims, booking.UsedByTeamID)
 			if needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess) {
 				h.Q.UpdateBookingStatus(ctx, db.UpdateBookingStatusParams{
 					ID: booking.ID, GroupID: claims.GroupID, Status: "submitted",
@@ -1029,7 +1034,7 @@ func (h *BookingHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 			BookingID: bookingID, GroupID: claims.GroupID,
 		})
 		if err == nil {
-			teamAccess := txh.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
+			teamAccess := txh.resolveBookingAccess(r.Context(), claims, booking.UsedByTeamID)
 			if !needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess) {
 				txh.Q.UpdateBookingStatus(r.Context(), db.UpdateBookingStatusParams{
 					ID: bookingID, GroupID: claims.GroupID, Status: "confirmed",
@@ -1131,7 +1136,7 @@ func (h *BookingHandler) Submit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		teamAccess := txh.resolveBookingAccess(r.Context(), claims.GroupID, booking.UsedByTeamID)
+		teamAccess := txh.resolveBookingAccess(r.Context(), claims, booking.UsedByTeamID)
 		needsApproval = needsApprovalForLevel(maxLevel.(string), booking.UsedByTeamID, teamAccess)
 	}
 
@@ -2172,8 +2177,8 @@ func (h *BookingHandler) Copy(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
-	if !h.canOwnBookingAs(r, claims, source.UsedByTeamID) {
-		WriteError(w, http.StatusForbidden, "forbidden")
+	if status, message := h.bookingOwnerRefusal(r, claims, source.UsedByTeamID); status != 0 {
+		WriteError(w, status, message)
 		return
 	}
 
@@ -2307,18 +2312,24 @@ func copyAssignments(items []db.ListBookingItemsRow, available []db.AvailableArt
 }
 
 // resolveBookingAccess returns the effective access level for a booking from
-// the booking's own primary team, independent of who is acting. Approval must
-// follow the team that will use the equipment: an editor from a trusted team
-// cannot upgrade a book-level booking, and a manager booking on behalf of a
-// trusted team gets that team's approval treatment. Personal bookings (no
-// team) use "book" level, which always requires approval.
-func (h *BookingHandler) resolveBookingAccess(ctx context.Context, groupID string, usedByTeamID pgtype.UUID) string {
+// the booking's own primary team, not the caller's teams. Approval must follow
+// the team that will use the equipment: an editor from a trusted team cannot
+// upgrade a book-level booking, and a manager booking on behalf of a trusted
+// team gets that team's approval treatment. The one exception is scouts, who get
+// at most "book" so that they are never trusted: callers who belong to the
+// primary team without a role, or who have no role in any team. The latter can
+// still edit a booking they created earlier or that is shared with them.
+// Personal bookings (no team) use "book" level, which always requires approval.
+func (h *BookingHandler) resolveBookingAccess(ctx context.Context, claims auth.Claims, usedByTeamID pgtype.UUID) string {
 	if !usedByTeamID.Valid {
 		return auth.AccessBook
 	}
-	team, err := h.Q.GetTeamByID(ctx, db.GetTeamByIDParams{ID: usedByTeamID, GroupID: groupID})
+	team, err := h.Q.GetTeamByID(ctx, db.GetTeamByIDParams{ID: usedByTeamID, GroupID: claims.GroupID})
 	if err != nil {
 		return auth.AccessBook
+	}
+	if !claims.IsManager() && (claims.MemberOnlyIn(formatUUID(usedByTeamID)) || !claims.HoldsRole()) {
+		return auth.CapMemberAccess(team.AccessLevel)
 	}
 	return team.AccessLevel
 }

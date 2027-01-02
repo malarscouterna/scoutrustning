@@ -39,8 +39,8 @@ func (h *TeamHandler) Routes() chi.Router {
 	return r
 }
 
-// requireTeamMembership returns true if the requesting user is a member of the
-// given team (via users.team_ids) OR is an equipment manager in the group.
+// requireTeamMembership returns true if the requesting user has a role in the
+// given team (via users.role_team_ids) OR is an equipment manager in the group.
 func (h *TeamHandler) requireTeamMembership(ctx context.Context, claims auth.Claims, teamID pgtype.UUID) bool {
 	if claims.IsManager() {
 		return true
@@ -95,11 +95,12 @@ func (h *TeamHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *TeamHandler) Create(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.ClaimsFromContext(r.Context())
 	var req struct {
-		Name         string `json:"name"`
-		Type         string `json:"type"`
-		AccessLevel  string `json:"access_level"`
-		ClaimScope   string `json:"claim_scope"`
-		ClaimID      string `json:"claim_id"`
+		Name           string `json:"name"`
+		Type           string `json:"type"`
+		AccessLevel    string `json:"access_level"`
+		MembersCanBook bool   `json:"members_can_book"`
+		ClaimScope     string `json:"claim_scope"`
+		ClaimID        string `json:"claim_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
 		WriteError(w, http.StatusBadRequest, "name is required")
@@ -119,9 +120,14 @@ func (h *TeamHandler) Create(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "access_level must be view, book, trusted, or manager")
 		return
 	}
+	if req.MembersCanBook && req.Type != "troop" {
+		WriteError(w, http.StatusBadRequest, membersCanBookTroopOnly)
+		return
+	}
 
 	team, err := h.Q.CreateTeam(r.Context(), db.CreateTeamParams{
 		GroupID: claims.GroupID, Name: req.Name, Type: req.Type, AccessLevel: req.AccessLevel,
+		MembersCanBook: req.MembersCanBook,
 	})
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to create team")
@@ -151,9 +157,10 @@ func (h *TeamHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Name        string `json:"name"`
-		Type        string `json:"type"`
-		AccessLevel string `json:"access_level"`
+		Name           string `json:"name"`
+		Type           string `json:"type"`
+		AccessLevel    string `json:"access_level"`
+		MembersCanBook *bool  `json:"members_can_book"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteError(w, http.StatusBadRequest, "invalid request body")
@@ -184,6 +191,18 @@ func (h *TeamHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	membersCanBook := existing.MembersCanBook
+	if req.MembersCanBook != nil {
+		membersCanBook = *req.MembersCanBook
+		if membersCanBook && req.Type != "troop" {
+			WriteError(w, http.StatusBadRequest, membersCanBookTroopOnly)
+			return
+		}
+	}
+	if req.Type != "troop" {
+		membersCanBook = false
+	}
+
 	// Protect last manager team from demotion
 	if existing.AccessLevel == "manager" && req.AccessLevel != "manager" {
 		count, err := h.Q.CountManagerTeams(r.Context(), claims.GroupID)
@@ -195,6 +214,7 @@ func (h *TeamHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	team, err := h.Q.UpdateTeam(r.Context(), db.UpdateTeamParams{
 		ID: id, GroupID: claims.GroupID, Name: req.Name, Type: req.Type, AccessLevel: req.AccessLevel,
+		MembersCanBook: membersCanBook,
 	})
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "failed to update team")
@@ -243,6 +263,8 @@ func (h *TeamHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+const membersCanBookTroopOnly = "only a troop can let its members book"
 
 func validAccessLevel(level string) bool {
 	return level == "view" || level == "book" || level == "trusted" || level == "manager"

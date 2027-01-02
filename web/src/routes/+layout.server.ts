@@ -23,6 +23,7 @@ interface DevPersona {
 	name: string;
 	email: string;
 	groups: Record<string, string[]>;
+	roleless_teams?: Record<string, string[]>;
 }
 
 let cachedPersonas: Record<string, DevPersona> | null = null;

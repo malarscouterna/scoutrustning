@@ -79,6 +79,7 @@ export interface Team {
 	name: string;
 	type: string;
 	access_level: string;
+	members_can_book: boolean;
 	claim_mappings: { claim_scope: string; claim_id: string }[];
 	gchat_space_id?: string | null;
 }
@@ -472,6 +473,7 @@ export interface UserTeamAffiliation {
 	name: string;
 	type: string;
 	access_level: string;
+	member_only?: boolean;
 }
 
 export interface UserOpenBooking {
@@ -806,9 +808,9 @@ export function createApiClient(opts: FetchOptions = {}) {
 		updateItemReturn: (bookingId: string, itemId: string, data: { return_status: string; expected_return_date?: string; image_ids?: string[] }) =>
 			requestMut<BookingItem>(`/bookings/${bookingId}/items/${itemId}/return`, 'PUT', data, opts),
 		listTeams: () => request<Team[]>('/teams', opts),
-		createTeam: (data: { name: string; type: string; access_level?: string; claim_scope?: string; claim_id?: string }) =>
+		createTeam: (data: { name: string; type: string; access_level?: string; members_can_book?: boolean; claim_scope?: string; claim_id?: string }) =>
 			requestMut<Team>('/teams', 'POST', data, opts),
-		updateTeam: (id: string, data: { name?: string; type?: string; access_level?: string }) =>
+		updateTeam: (id: string, data: { name?: string; type?: string; access_level?: string; members_can_book?: boolean }) =>
 			requestMut<Team>(`/teams/${id}`, 'PUT', data, opts),
 		deleteTeam: (id: string) =>
 			requestMut<void>(`/teams/${id}`, 'DELETE', undefined, opts),

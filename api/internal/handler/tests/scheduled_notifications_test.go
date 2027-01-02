@@ -50,11 +50,11 @@ func seedSchedulerUsers(t *testing.T, env *testutil.TestEnv) (creatorID, teamMem
 	managerID = "sched-manager-1"
 
 	_, err = env.Pool.Exec(ctx, `
-		INSERT INTO users (id, group_id, name, email, max_access_level, team_ids, notification_prefs)
+		INSERT INTO users (id, group_id, name, email, max_access_level, team_ids, role_team_ids, notification_prefs)
 		VALUES
-			($1, '766', 'Scheduler Creator', 'sched-creator@test.example', 'book', $4::uuid[], '{}'),
-			($2, '766', 'Scheduler Member',  'sched-member@test.example',  'book', $4::uuid[], '{}'),
-			($3, '766', 'Scheduler Manager', 'sched-manager@test.example', 'manager', $5::uuid[], '{}')
+			($1, '766', 'Scheduler Creator', 'sched-creator@test.example', 'book', $4::uuid[], $4::uuid[], '{}'),
+			($2, '766', 'Scheduler Member',  'sched-member@test.example',  'book', $4::uuid[], $4::uuid[], '{}'),
+			($3, '766', 'Scheduler Manager', 'sched-manager@test.example', 'manager', $5::uuid[], $5::uuid[], '{}')
 	`,
 		creatorID, teamMemberID, managerID,
 		[]pgtype.UUID{yggdrasilID},

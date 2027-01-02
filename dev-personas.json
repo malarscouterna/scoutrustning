@@ -49,6 +49,17 @@
         "766": ["Flaskpostorné"]
       }
     },
+    "scout-flaskpost": {
+      "member_id": "3000009",
+      "name": "Ellen Flaskpost",
+      "email": "ellen@example.com",
+      "groups": {
+        "766": []
+      },
+      "roleless_teams": {
+        "766": ["Flaskpostorné"]
+      }
+    },
     "other-kar-leader": {
       "member_id": "4000001",
       "name": "Linn Annan-Kår",

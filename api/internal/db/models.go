@@ -296,6 +296,7 @@ type Team struct {
 	NotificationPrefs  json.RawMessage    `json:"notification_prefs"`
 	GchatSpaceID       pgtype.Text        `json:"gchat_space_id"`
 	GruppkanalChannels []string           `json:"gruppkanal_channels"`
+	MembersCanBook     bool               `json:"members_can_book"`
 }
 
 type TeamClaimMapping struct {
@@ -320,4 +321,5 @@ type User struct {
 	TeamIds           []pgtype.UUID      `json:"team_ids"`
 	NotificationEmail pgtype.Text        `json:"notification_email"`
 	Picture           pgtype.Text        `json:"picture"`
+	RoleTeamIds       []pgtype.UUID      `json:"role_team_ids"`
 }

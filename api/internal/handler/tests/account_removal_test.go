@@ -45,6 +45,9 @@ func TestAccountRemoval(t *testing.T) {
 		if len(u.TeamIds) != 0 {
 			t.Errorf("team_ids = %v, want empty", u.TeamIds)
 		}
+		if len(u.RoleTeamIds) != 0 {
+			t.Errorf("role_team_ids = %v, want empty", u.RoleTeamIds)
+		}
 	})
 
 	t.Run("re-login restores the full profile", func(t *testing.T) {

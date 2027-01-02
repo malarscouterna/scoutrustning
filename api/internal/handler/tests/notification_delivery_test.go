@@ -76,7 +76,7 @@ func TestNotificationDelivery(t *testing.T) {
 
 	t.Run("a booking team's never does not mute a manager", func(t *testing.T) {
 		d := setupDispatchEnv(t)
-		if _, err := d.env.Pool.Exec(ctx, `UPDATE users SET team_ids = ARRAY[$1::uuid, $2::uuid] WHERE id = $3`, d.mgrTeamID, d.unitTeamID, d.managerID); err != nil {
+		if _, err := d.env.Pool.Exec(ctx, `UPDATE users SET team_ids = ARRAY[$1::uuid, $2::uuid], role_team_ids = ARRAY[$1::uuid, $2::uuid] WHERE id = $3`, d.mgrTeamID, d.unitTeamID, d.managerID); err != nil {
 			t.Fatal(err)
 		}
 		setTeamPolicy(t, d, d.unitTeamID, "never")

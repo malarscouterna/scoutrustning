@@ -193,7 +193,7 @@
 								<li
 									class="text-sm flex items-center justify-between gap-2 rounded px-2 py-1 {team.id === highlightedTeamId ? 'bg-blue-50 font-medium' : ''}"
 								>
-									<span>{team.name} <span class="text-neutral-400">({msg('team_type_' + team.type)})</span></span>
+									<span>{team.name} <span class="text-neutral-400">({msg('team_type_' + team.type)}{team.member_only ? ` · ${m.team_member_scout()}` : ''})</span></span>
 									<span class="text-neutral-500 text-xs">{msg('team_access_' + team.access_level)}</span>
 								</li>
 							{/each}

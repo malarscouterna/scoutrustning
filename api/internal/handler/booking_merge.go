@@ -331,7 +331,7 @@ func (h *BookingHandler) Merge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var unapproved []db.ListBookingItemsRow
-	teamAccess := txh.resolveBookingAccess(ctx, claims.GroupID, target.UsedByTeamID)
+	teamAccess := txh.resolveBookingAccess(ctx, claims, target.UsedByTeamID)
 	for _, item := range moving {
 		if !covered && needsApprovalForLevel(item.ApprovalLevel, target.UsedByTeamID, teamAccess) {
 			unapproved = append(unapproved, item)

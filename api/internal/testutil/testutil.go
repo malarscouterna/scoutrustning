@@ -232,10 +232,21 @@ func (e *TestEnv) ClientWithClaims(claims auth.Claims) *TestClient {
 	}
 }
 
+// ClientWithToken returns an HTTP client that authenticates with a Bearer
+// token, for routers whose auth middleware validates JWTs.
+func (e *TestEnv) ClientWithToken(token string) *TestClient {
+	return &TestClient{
+		baseURL: e.Server.URL,
+		token:   token,
+		client:  &http.Client{Timeout: 10 * time.Second},
+	}
+}
+
 type TestClient struct {
 	baseURL     string
 	persona     string
 	rawClaims   string
+	token       string
 	activeGroup string
 	client      *http.Client
 }
@@ -254,7 +265,9 @@ func (c *TestClient) Do(method, path string, body io.Reader) (*http.Response, er
 	if err != nil {
 		return nil, err
 	}
-	if c.rawClaims != "" {
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	} else if c.rawClaims != "" {
 		req.Header.Set("X-Dev-Claims", c.rawClaims)
 	} else {
 		req.Header.Set("X-Dev-Role-Override", c.persona)

@@ -30,9 +30,9 @@ func duringPickup(r *http.Request, status string) bool {
 }
 
 // anyNeedsApproval reports whether adding any of the articles would need
-// approval for a booking owned by the given team.
-func (h *BookingHandler) anyNeedsApproval(ctx context.Context, groupID string, teamID pgtype.UUID, articles []db.AvailableArticlesExcludingBookingRow) bool {
-	teamAccess := h.resolveBookingAccess(ctx, groupID, teamID)
+// approval, made by the caller, for a booking owned by the given team.
+func (h *BookingHandler) anyNeedsApproval(ctx context.Context, claims auth.Claims, teamID pgtype.UUID, articles []db.AvailableArticlesExcludingBookingRow) bool {
+	teamAccess := h.resolveBookingAccess(ctx, claims, teamID)
 	return slices.ContainsFunc(articles, func(a db.AvailableArticlesExcludingBookingRow) bool {
 		return needsApprovalForLevel(a.ApprovalLevel, teamID, teamAccess)
 	})

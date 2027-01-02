@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createApiClient, type Booking, type Team } from '#lib/api/client.ts';
 	import { page } from '$app/state';
-	import { hasRole, canBookPersonal } from '#lib/user.ts';
+	import { hasRole, canBookPersonal, accessAtLeast, bookingAccess, type TeamMembership } from '#lib/user.ts';
 	import { msg } from '#lib/msg.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { translateError } from '#lib/errors.ts';
@@ -42,7 +42,14 @@
 	let limits = $derived(bookingDateLimits(isManager));
 	let dateProblem = $derived(bookingDateProblem(startDate, endDate, isManager));
 	let canPersonal = $derived(canBookPersonal(page.data.user));
-	let myTeamSet = $derived(new Set((page.data.user?.teams ?? []).map((t: { team_name: string }) => t.team_name)));
+	// A team the caller can only view in cannot be booked for; managers can book for any.
+	let myTeamSet = $derived(
+		new Set(
+			(page.data.user?.teams ?? [])
+				.filter((t: TeamMembership) => isManager || accessAtLeast(t.access_level, 'book'))
+				.map((t: TeamMembership) => t.team_name)
+		)
+	);
 	let myTeams = $derived(teams.filter((u) => myTeamSet.has(u.name)));
 	let otherTeams = $derived(teams.filter((u) => !myTeamSet.has(u.name)));
 
@@ -119,7 +126,7 @@
 				<span class="text-sm">{m.page_book_booked_for()}</span>
 				<select bind:value={selectedUnit} class="border rounded px-3 py-2 w-full">
 					{#each myTeams as unit}
-						<option value={unit.id}>{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})</option>
+						<option value={unit.id}>{unit.name} ({msg(`team_access_${bookingAccess(page.data.user, unit)}`)})</option>
 					{/each}
 					{#if canPersonal}
 						<option value="">{m.page_book_personal()}</option>
@@ -127,7 +134,7 @@
 					{#if isManager && otherTeams.length > 0}
 						<option disabled>───</option>
 						{#each otherTeams as unit}
-							<option value={unit.id}>{unit.name} ({msg(`team_access_${unit.access_level}`) ?? unit.access_level})</option>
+							<option value={unit.id}>{unit.name} ({msg(`team_access_${bookingAccess(page.data.user, unit)}`)})</option>
 						{/each}
 					{/if}
 				</select>

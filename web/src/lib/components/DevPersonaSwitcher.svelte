@@ -38,6 +38,9 @@
 		for (const teamNames of Object.values(persona.groups) as string[][]) {
 			names.push(...teamNames);
 		}
+		for (const teamNames of Object.values(persona.roleless_teams ?? {}) as string[][]) {
+			names.push(...teamNames.map((name) => `${name} (scout)`));
+		}
 		return names.join(', ') || 'Inga team';
 	}
 </script>

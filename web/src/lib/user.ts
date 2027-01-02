@@ -3,6 +3,8 @@ export interface TeamMembership {
 	team_name: string;
 	team_type: 'troop' | 'role';
 	access_level: 'view' | 'book' | 'trusted' | 'manager';
+	/** Member of the team without a role (a scout). */
+	member_only?: boolean;
 }
 
 export interface RegisteredGroup {
@@ -52,6 +54,15 @@ export function accessAtLeast(level: string | undefined, required: string): bool
 
 export function isManager(user: User | null): boolean {
 	return user?.max_access === 'manager';
+}
+
+/**
+ * The level that decides approval when the user books for a team: the team's
+ * own, except for a scout, whose membership is capped below it.
+ */
+export function bookingAccess(user: User | null, team: { id: string; access_level: string }): string {
+	const membership = user?.teams.find((t) => t.team_id === team.id);
+	return membership?.member_only && !isManager(user) ? membership.access_level : team.access_level;
 }
 
 export function canBook(user: User | null): boolean {

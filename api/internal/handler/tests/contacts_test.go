@@ -50,7 +50,9 @@ func seedContactUsers(t *testing.T, env *testutil.TestEnv) {
 			 NULL),
 			('4999999', '999', 'Annan Manager', 'annan@other.example.com', NULL, 'manager',
 			 ARRAY[(SELECT id FROM teams WHERE group_id = '999' AND name = 'Annans utrustningsgrupp')],
-			 NULL)
+			 NULL);
+
+		UPDATE users SET role_team_ids = team_ids
 	`)
 	if err != nil {
 		t.Fatalf("seed contact users: %v", err)

@@ -60,19 +60,20 @@ func (q *Queries) DeleteTeamClaimMapping(ctx context.Context, arg DeleteTeamClai
 }
 
 const getTeamClaimMappingsByClaims = `-- name: GetTeamClaimMappingsByClaims :many
-SELECT tcm.claim_scope, tcm.claim_id, t.id AS team_id, t.name AS team_name, t.type AS team_type, t.access_level
+SELECT tcm.claim_scope, tcm.claim_id, t.id AS team_id, t.name AS team_name, t.type AS team_type, t.access_level, t.members_can_book
 FROM team_claim_mappings tcm
 JOIN teams t ON t.id = tcm.team_id
 WHERE tcm.group_id = $1
 `
 
 type GetTeamClaimMappingsByClaimsRow struct {
-	ClaimScope  string      `json:"claim_scope"`
-	ClaimID     string      `json:"claim_id"`
-	TeamID      pgtype.UUID `json:"team_id"`
-	TeamName    string      `json:"team_name"`
-	TeamType    string      `json:"team_type"`
-	AccessLevel string      `json:"access_level"`
+	ClaimScope     string      `json:"claim_scope"`
+	ClaimID        string      `json:"claim_id"`
+	TeamID         pgtype.UUID `json:"team_id"`
+	TeamName       string      `json:"team_name"`
+	TeamType       string      `json:"team_type"`
+	AccessLevel    string      `json:"access_level"`
+	MembersCanBook bool        `json:"members_can_book"`
 }
 
 func (q *Queries) GetTeamClaimMappingsByClaims(ctx context.Context, groupID string) ([]GetTeamClaimMappingsByClaimsRow, error) {
@@ -91,6 +92,7 @@ func (q *Queries) GetTeamClaimMappingsByClaims(ctx context.Context, groupID stri
 			&i.TeamName,
 			&i.TeamType,
 			&i.AccessLevel,
+			&i.MembersCanBook,
 		); err != nil {
 			return nil, err
 		}

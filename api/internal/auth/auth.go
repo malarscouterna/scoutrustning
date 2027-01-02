@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -141,6 +142,17 @@ type TeamMembership struct {
 	TeamName    string `json:"team_name"`
 	TeamType    string `json:"team_type"`
 	AccessLevel string `json:"access_level"`
+	// MemberOnly marks a team the user belongs to without a role (a scout).
+	MemberOnly bool `json:"member_only,omitempty"`
+}
+
+// CapMemberAccess limits a team's access level for a member without a role,
+// who can book at most.
+func CapMemberAccess(level string) string {
+	if AccessAtLeast(level, AccessBook) {
+		return AccessBook
+	}
+	return level
 }
 
 type Claims struct {
@@ -185,6 +197,21 @@ func (c Claims) TeamIDs() []string {
 	return ids
 }
 
+// MemberOnlyIn reports whether the user belongs to the team without a role.
+func (c Claims) MemberOnlyIn(teamID string) bool {
+	for _, t := range c.Teams {
+		if t.TeamID == teamID {
+			return t.MemberOnly
+		}
+	}
+	return false
+}
+
+// HoldsRole reports whether the user has a role in at least one team.
+func (c Claims) HoldsRole() bool {
+	return slices.ContainsFunc(c.Teams, func(t TeamMembership) bool { return !t.MemberOnly })
+}
+
 // HasRole is a compatibility shim during migration. Maps old role names to access checks.
 // TODO: Remove once all call sites are migrated.
 func (c Claims) HasRole(role string) bool {
@@ -218,6 +245,8 @@ type devPersona struct {
 	Name     string              `json:"name"`
 	Email    string              `json:"email"`
 	Groups   map[string][]string `json:"groups"` // group_id → team names
+	// RolelessTeams lists teams (by group_id) the persona belongs to without a role.
+	RolelessTeams map[string][]string `json:"roleless_teams"`
 }
 
 func loadDevPersonas(path string) map[string]devPersona {
@@ -301,6 +330,26 @@ func parseOrgMemberships(ms tokenMemberships) []OrgMembership {
 		}
 	}
 	return out
+}
+
+// troopClaims builds one claim per troop, with groupId so auto-create can gate
+// on it. A troop entry without any role is a plain member.
+func troopClaims(troops map[string]tokenTroopMembership) []OIDCClaim {
+	var claims []OIDCClaim
+	for troopID, tm := range troops {
+		var troopGroupID string
+		if tm.GroupID != nil {
+			troopGroupID = strconv.Itoa(*tm.GroupID)
+		}
+		claims = append(claims, OIDCClaim{
+			Scope:        "troop",
+			ID:           troopID,
+			Name:         tm.Name,
+			TroopGroupID: troopGroupID,
+			Roleless:     len(tm.Roles) == 0,
+		})
+	}
+	return claims
 }
 
 // pickActiveGroup chooses which of a member's registered organisations is
@@ -500,19 +549,7 @@ func Middleware(cfg MiddlewareConfig) func(http.Handler) http.Handler {
 				break
 			}
 
-			// One claim per troop; pass groupId so auto-create can gate on it
-			for troopID, tm := range ms.Troops {
-				var troopGroupID string
-				if tm.GroupID != nil {
-					troopGroupID = strconv.Itoa(*tm.GroupID)
-				}
-				oidcClaims = append(oidcClaims, OIDCClaim{
-					Scope:        "troop",
-					ID:           troopID,
-					Name:         tm.Name,
-					TroopGroupID: troopGroupID,
-				})
-			}
+			oidcClaims = append(oidcClaims, troopClaims(ms.Troops)...)
 
 			// Resolve teams from claim mappings
 			var teams []TeamMembership
@@ -612,6 +649,19 @@ func resolveDevPersona(ctx context.Context, personas map[string]devPersona, name
 			teams = append(teams, TeamMembership{
 				TeamID: tn, TeamName: tn, TeamType: "troop", AccessLevel: AccessBook,
 			})
+		}
+	}
+
+	if rolelessNames := p.RolelessTeams[groupID]; resolver != nil && len(rolelessNames) > 0 {
+		resolved, err := resolver.ResolveRolelessTeamsByNames(ctx, groupID, rolelessNames)
+		if err != nil {
+			slog.Warn("failed to resolve teams for persona", "persona", name, "error", err)
+		}
+		for _, rt := range resolved {
+			// A role in the same team wins.
+			if !slices.ContainsFunc(teams, func(t TeamMembership) bool { return t.TeamID == rt.TeamID }) {
+				teams = append(teams, rt)
+			}
 		}
 	}
 

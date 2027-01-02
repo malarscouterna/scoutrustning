@@ -1102,7 +1102,7 @@ func (q *Queries) GetLatestSubmittedBookingEvent(ctx context.Context, arg GetLat
 }
 
 const getTeamByID = `-- name: GetTeamByID :one
-SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels FROM teams
+SELECT id, group_id, name, type, access_level, created_at, notification_email, notification_prefs, gchat_space_id, gruppkanal_channels, members_can_book FROM teams
 WHERE id = $1 AND group_id = $2
 `
 
@@ -1125,6 +1125,7 @@ func (q *Queries) GetTeamByID(ctx context.Context, arg GetTeamByIDParams) (Team,
 		&i.NotificationPrefs,
 		&i.GchatSpaceID,
 		&i.GruppkanalChannels,
+		&i.MembersCanBook,
 	)
 	return i, err
 }

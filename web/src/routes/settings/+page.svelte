@@ -33,7 +33,7 @@
 	let mgr = $derived(user?.max_access === 'manager');
 	let canPackages = $derived(canManagePackages(user));
 
-	import { canManagePackages, type TeamMembership } from '#lib/user.ts';
+	import { accessAtLeast, canManagePackages, type TeamMembership } from '#lib/user.ts';
 
 	let teamsByAccess = $derived(
 		(user?.teams ?? []).reduce((acc: Record<string, TeamMembership[]>, t) => {
@@ -48,6 +48,9 @@
 	let expandedArticles = $state<{ commercial_name: string; location_name: string; article_id: string }[]>([]);
 	// A package the user cannot see comes back with a null id and name.
 	let expandedPackages = $state<{ id: string | null; name: string | null }[]>([]);
+
+	// Teams the user has a role in; a scout's membership gives no team settings.
+	let roleTeams = $derived((user?.teams ?? []).filter((t) => !t.member_only));
 
 	// Team management state
 	let allTeams = $state<Team[]>([]);
@@ -76,6 +79,14 @@
 		} catch(e) {
 			teamError = translateError(e);
 		}
+	}
+
+	async function changeMembersCanBook(teamId: string, membersCanBook: boolean) {
+		teamError = '';
+		try {
+			const updated = await api.updateTeam(teamId, { members_can_book: membersCanBook });
+			allTeams = allTeams.map((t) => t.id === teamId ? { ...t, ...updated } : t);
+		} catch (e) { teamError = translateError(e); }
 	}
 
 	async function renameTeam(teamId: string) {
@@ -805,8 +816,8 @@
 
 	function switchToTeamsTab() {
 		tab = 'teams';
-		if (!selectedUserTeamId && user && user.teams?.length > 0) {
-			const first = user.teams[0];
+		if (!selectedUserTeamId && roleTeams.length > 0) {
+			const first = roleTeams[0];
 			selectUserTeam(first.team_id, first.team_name);
 		}
 	}
@@ -1242,7 +1253,7 @@
 				onclick={() => tab = 'profile'}
 			class="px-3 py-2 text-sm -mb-px {tab === 'profile' ? 'border-b-2 border-blue-700 font-medium text-blue-700' : 'text-neutral-500'}"
 			>{m.page_profile_tab_profile()}</button>
-			{#if user && user.teams?.length > 0}
+			{#if roleTeams.length > 0}
 				<button
 					onclick={() => switchToTeamsTab()}
 				class="px-3 py-2 text-sm -mb-px {tab === 'teams' ? 'border-b-2 border-blue-700 font-medium text-blue-700' : 'text-neutral-500'}"
@@ -1281,7 +1292,7 @@
 											{team.team_name}
 
 											<span class="text-neutral-400">
-												{team.team_type === 'troop' ? m.team_type_troop() : m.team_type_role()}
+												{team.team_type === 'troop' ? m.team_type_troop() : m.team_type_role()}{team.member_only ? ` · ${m.team_member_scout()}` : ''}
 											</span>
 										</span>
 									{/each}
@@ -1463,7 +1474,7 @@
 									{m.page_profile_notifs_restore()}
 								</button>
 							{/if}
-							{#if user && user.teams?.length > 0}
+							{#if roleTeams.length > 0}
 								<button type="button" onclick={() => switchToTeamsTab()} class="text-xs text-blue-700 underline">{m.page_profile_notifs_manage_teams_link()}</button>
 							{/if}
 						</div>
@@ -1614,12 +1625,12 @@
 
 			<!-- Teams tab -->
 		{:else if tab === 'teams'}
-			{#if !user || user.teams?.length === 0}
+			{#if roleTeams.length === 0}
 				<p class="text-sm text-neutral-500">{m.page_profile_teams_no_teams()}</p>
 			{:else}
 				<!-- Team picker -->
 				<div class="flex flex-wrap gap-2 mb-6">
-					{#each user.teams as membership}
+					{#each roleTeams as membership}
 						<button
 							onclick={() => selectUserTeam(membership.team_id, membership.team_name)}
 						class="px-3 py-1.5 text-sm rounded-full border {selectedUserTeamId === membership.team_id ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-neutral-700 border-neutral-300 hover:border-blue-400'}"
@@ -1631,7 +1642,7 @@
 				</div>
 
 				{#if selectedUserTeamId}
-					{@const selectedMembership = user.teams.find((t) => t.team_id === selectedUserTeamId)}
+					{@const selectedMembership = roleTeams.find((t) => t.team_id === selectedUserTeamId)}
 
 					<div class="border rounded-lg divide-y">
 						<!-- Team name -->
@@ -2002,9 +2013,25 @@
 											{/each}
 										</select>
 									</label>
+									{#if team.type === 'troop' && accessAtLeast(team.access_level, 'book')}
+										<label class="flex items-center gap-1.5 text-sm">
+											<span class="text-neutral-600">{m.page_profile_who_can_book_label()}</span>
+											<select
+												value={team.members_can_book ? 'members' : 'leaders'}
+												onchange={(e) => changeMembersCanBook(team.id, e.currentTarget.value === 'members')}
+												class="border rounded px-2 py-1 text-sm"
+											>
+												<option value="leaders">{m.page_profile_who_can_book_leaders()}</option>
+												<option value="members">{m.page_profile_who_can_book_members()}</option>
+											</select>
+										</label>
+									{/if}
 								<button onclick={() => { editingTeamId = team.id; editingTeamName = team.name; }} class="text-sm text-blue-700 underline">{m.page_profile_btn_rename()}</button>
 								<button onclick={() => deleteTeam(team.id, team.name)} class="text-sm text-red-600 underline">{m.btn_delete()}</button>
 								</div>
+								{#if team.type === 'troop' && accessAtLeast(team.access_level, 'book')}
+									<p class="text-xs text-neutral-500">{m.page_profile_who_can_book_help()}</p>
+								{/if}
 							{/if}
 
 							<!-- Team notification settings -->

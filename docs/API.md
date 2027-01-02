@@ -479,7 +479,7 @@ Access errors are deliberate: a booking ID from another tenant returns `404`, wh
 **Response** `200`
 
 ### `POST /api/v1/bookings`
-Create a draft booking. When `used_by_team_id` is set, the user must be a member of that team (the team ID must appear in their token claims); a personal booking (no team) needs the group's personal-booking permission. Equipment managers are exempt from both checks.
+Create a draft booking. When `used_by_team_id` is set, the user must be a member of that team (the team ID must appear in their token claims), have at least `book` access in that team and meet the group's booking permission; the same applies when a booking is moved to a team or copied. A personal booking (no team) needs the group's personal-booking permission. Equipment managers are exempt from both checks.
 
 **Body**
 ```json
@@ -496,7 +496,7 @@ Required: `start_date`, `end_date`, `title` (non-empty). `end_date` must not be 
 
 **Date limits** (also applied by `PUT` and `copy`): a `start_date` before today in Sweden (`Europe/Stockholm`) is refused with `start_date_in_past`, except for equipment managers, who may record bookings afterwards. No one may set a date more than 3 years from today, in either direction: `date_too_distant` with `params.years`.
 
-**Response** `201` | `400` | `403` (not a member of the team)
+**Response** `201` | `400` | `403` (not a member of the team, or not allowed to book for it)
 
 ### `GET /api/v1/bookings/{id}`
 Get booking with its items (including article details) and shares. Access: creator, equipment manager, primary-team member, or anyone the booking is shared with.
@@ -776,7 +776,7 @@ An item already collected only has to be free of other bookings for the dates; o
 ```
 
 ### `POST /api/v1/bookings/{id}/copy`
-Create a new draft booking with the same team, title, and items as the source. The body is optional: `{"start_date": "2026-06-01", "end_date": "2026-06-05"}` sets the copy's dates, otherwise today (in Sweden) + 7 days is used as a placeholder. Given dates follow the date limits under `POST /bookings`. Availability is checked for those dates: an item whose article is taken or no longer bookable gets an equivalent free unit (same product type and location), and is left out when there is none, so `items_copied` can be lower than `items_total`. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team, or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.
+Create a new draft booking with the same team, title, and items as the source. The body is optional: `{"start_date": "2026-06-01", "end_date": "2026-06-05"}` sets the copy's dates, otherwise today (in Sweden) + 7 days is used as a placeholder. Given dates follow the date limits under `POST /bookings`. Availability is checked for those dates: an item whose article is taken or no longer bookable gets an equivalent free unit (same product type and location), and is left out when there is none, so `items_copied` can be lower than `items_total`. Requires `book` access, view access to the source, and ownership rights over the source: the caller must be an equipment manager, a member of the source's team who may book for it (see `POST /bookings`), or (for a personal/external source with no team) hold the personal-booking permission. The copy is created by the caller but keeps the source's team (or personal/external borrower), so a caller cannot use it to create a booking for a team they do not belong to.
 
 **Response** `201` | `400` | `403` | `404`
 ```json
@@ -1048,7 +1048,7 @@ Remove an article from the issue. Manager only.
 Teams represent troops ("Avdelning") and roles ("Roll") - the organizational groups that bookings are made for. Each team has a configurable access level (view, book, trusted, manager). Membership comes from OIDC token claims, mapped via `team_claim_mappings`.
 
 ### `GET /api/v1/teams`
-List all teams for the group, ordered by name. Includes claim mappings per team.
+List all teams for the group, ordered by name. Includes claim mappings and `members_can_book` per team.
 
 **Response** `200`
 ```json
@@ -1066,15 +1066,16 @@ Create a team with optional claim mapping.
 `type` defaults to `troop`. Valid values: `troop`, `role`.
 `access_level` defaults to `book`. Valid values: `view`, `book`, `trusted`, `manager`.
 `claim_scope` and `claim_id` are optional - creates a claim mapping if both provided.
+`members_can_book` defaults to `false` and may only be `true` for a `troop` (`400` otherwise). It lets members of the troop without a role (scouts) book for it; see "Members without a role" under `GET /me`.
 
 **Response** `201` | `400` | `403`
 
 ### 🔒 `PUT /api/v1/teams/{id}`
-Update a team's name, type, or access level.
+Update a team's name, type, access level, or whether members without a role can book.
 ```json
-{"name": "Yggdrasil", "type": "troop", "access_level": "trusted"}
+{"name": "Yggdrasil", "type": "troop", "access_level": "trusted", "members_can_book": true}
 ```
-All fields optional - only provided fields are updated.
+All fields optional - only provided fields are updated. `members_can_book: true` on a non-troop is `400`; changing the type to `role` sets it to `false`. `GET /teams` returns the field.
 
 **Response** `200` | `400` | `403` | `404`
 
@@ -1408,6 +1409,8 @@ Share picker for bookings. Requires at least `book` access (view-level users get
 ### `GET /api/v1/users/{id}`
 Returns another group member's info for the user info card: name, profile picture, notification email, team affiliations, and open bookings. Any authenticated group member can call this.
 
+A team the user belongs to without a role has `member_only: true` (omitted otherwise) and an `access_level` capped at `book`.
+
 `open_bookings` includes bookings the user owns, or has participated in via a non-management action (add or remove items, pickup, return - logged on `article_events`). Submit/approve/reject don't count. Status filter depends on the caller's role: managers see all non-terminal statuses (`draft, submitted, approved, rejected, confirmed, picked_up`); non-managers see only `submitted, approved, confirmed, picked_up`.
 
 `issues` lists open/in-progress issues the target user reported or is assigned to. Only populated when the *caller* has `issue_resolve` permission - otherwise an empty array (not a 403, since the rest of the response is still valid).
@@ -1419,7 +1422,7 @@ Returns another group member's info for the user info card: name, profile pictur
   "name": "string",
   "picture": "string | null",
   "notification_email": "string | null",
-  "teams": [{"id": "string", "name": "string", "type": "troop", "access_level": "trusted"}],
+  "teams": [{"id": "string", "name": "string", "type": "troop", "access_level": "trusted", "member_only": true}],
   "open_bookings": [{"id": "string", "status": "submitted", "start_date": "2026-06-01", "end_date": "2026-06-05", "used_by_team_id": "string", "team_name": "string", "used_by_external": "string", "title": "string"}],
   "issues": [{"id": "string", "title": "string", "severity": "unusable", "status": "open", "created_at": "2026-06-01"}]
 }
@@ -1462,12 +1465,14 @@ Returns the authenticated user's resolved profile.
 ```
 `permissions.package_manage` is the minimum access level that may create, edit, archive and delete equipment packages (`book`, `trusted` or `manager`). A user may manage packages when `max_access` is at least that level.
 
+**Members without a role.** A troop entry in the token with `roles` empty, `null` or missing is a plain member (a scout). It gives a membership only if the team has `members_can_book` and an access level of at least `book`; the entry in `teams` then has `member_only: true` and `access_level: "book"`, never `trusted` or `manager`. A role in the same team wins. Such a member can see and handle the team's bookings, but not its settings (name, notification settings, Chat space), is never given trusted auto-approval for it, and gets no team notifications beyond their own bookings.
+
 `language` is the resolved language (`sv` or `en`): user preference → group default → `sv`.
 
 `groups` lists every registered organisation the member belongs to (from all entity types in the JWT's `memberships` claim, filtered to ones with a matching DB tenant) - normally just one entry. `id` is the internal tenant key (`766` for a group, `district:111` for a district), while `scoutnet_id` is the entity ID in its own Scoutnet namespace; `type` is the Scoutnet entity type. `group_id`/`group_name`/`group_type` reflect whichever organisation is currently active, resolved from an `X-Active-Group-Id` header (set by the frontend from an `active-group-id` cookie) if present and valid, else the primary org, else the first match.
 
 ### `DELETE /api/v1/me`
-Self-service removal of the caller's own profile - **global, across every registered group the member belongs to**, not just the currently-active one. Does not delete any row - scrubs `name`, `email`, `picture`, `notification_email`, `notification_prefs`, `team_ids`, and resets `max_access_level` to `view` on all of the member's `(id, group_id)` rows in one statement, so existing bookings/events/etc. authored by this member stay linked but are no longer attributable. Logging in again with the same member ID restores the full profile for whichever group they log back into (the existing upsert-on-login overwrites the scrubbed fields).
+Self-service removal of the caller's own profile - **global, across every registered group the member belongs to**, not just the currently-active one. Does not delete any row - scrubs `name`, `email`, `picture`, `notification_email`, `notification_prefs`, `team_ids`, `role_team_ids`, and resets `max_access_level` to `view` on all of the member's `(id, group_id)` rows in one statement, so existing bookings/events/etc. authored by this member stay linked but are no longer attributable. Logging in again with the same member ID restores the full profile for whichever group they log back into (the existing upsert-on-login overwrites the scrubbed fields).
 
 **Response** `204` on success.
 

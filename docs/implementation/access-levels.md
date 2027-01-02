@@ -71,6 +71,8 @@ team_claim_mappings (
 
 The `role_name` part of the claim (e.g. `vice_leader`, `leader`) is ignored for mapping purposes — any role within a troop or group grants membership in the corresponding team. This matches reality: a `vice_leader` and a `leader` in the same troop have the same access.
 
+**UPDATE**: A troop entry without any role is no longer treated like one with a role, see "Members without a role".
+
 One claim maps to one team. Multiple claims can map to the same team (e.g. if two troop IDs should be treated as one team).
 
 ### Auto-discovery on login
@@ -136,7 +138,7 @@ The old `project` type and `project_leader` role are removed entirely. Committee
 
 ### Booking team picker
 
-When creating a booking, the team picker shows all teams the user belongs to. Each option shows the team name and its access level as a hint, so the user understands the approval implications:
+When creating a booking, the team picker shows all teams the user belongs to (**UPDATE**: and can book for; view-level teams are left out, and the API enforces `book` access in the team). Each option shows the team name and its access level as a hint, so the user understands the approval implications:
 
 ```
 Yggdrasil (Boka)
@@ -191,6 +193,17 @@ user_max_access = max(access_level of all user's teams)
 | Manage group settings | `manager` |
 
 A user with at least one `manager`-level unit gets full admin access to the group's inventory and settings. The manager role is not scoped to a team — it's a group-wide admin capability.
+
+## Members without a role
+
+ScoutID's token lists `memberships.troops[id].roles`. Any role there makes the person a leader of the troop. An entry with `roles` empty, `null` or missing is a plain member (a scout).
+
+- The membership exists only if the mapped team has `members_can_book` (troops only, off by default) and an access level of at least `book`. It is marked `member_only` and capped at `book`. Without it, and with no other team, the user gets `default_access_unknown`.
+- A role wins when two claims map to the same team. A roleless claim never auto-creates a team. Group-scope claims are unaffected, and `patrols` are ignored.
+- `users.team_ids` holds all memberships and `users.role_team_ids` those with a role. Bookings are visible and manageable through `team_ids`; team settings, notifications and the contact list use `role_team_ids`.
+- Approval: the team counts as `book` at most when the acting user is `member_only` in the booking's primary team, or has no role in any team, and is not an equipment manager. The second case covers scouts who edit a booking through a share, or one they created before they lost the membership. Approval decisions are only made while a person acts; no scheduled job makes them.
+- Notifications: a scout is only mailed about bookings they created, also when the team's shared channel got the message.
+- `max_access` counts the capped level, so a scout has `book` in the group and whatever the group's permissions give to `book`, including personal bookings.
 
 ## Group defaults
 

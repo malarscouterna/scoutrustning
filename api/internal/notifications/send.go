@@ -20,7 +20,8 @@ type recipient struct {
 	lang           string
 	maxAccessLevel string
 	notifPrefs     []byte
-	teamIDs        []pgtype.UUID
+	// teamIDs holds the teams the user has a role in.
+	teamIDs []pgtype.UUID
 }
 
 // deliveryEmail returns the address to use for personal notifications.
@@ -39,15 +40,15 @@ func langOrDefault(v pgtype.Text) string {
 }
 
 func fromGetGroupManagersRow(r db.GetGroupManagersRow) recipient {
-	return recipient{id: r.ID, name: r.Name, email: r.Email, notifEmail: r.NotificationEmail.String, lang: langOrDefault(r.Language), maxAccessLevel: r.MaxAccessLevel, notifPrefs: r.NotificationPrefs, teamIDs: r.TeamIds}
+	return recipient{id: r.ID, name: r.Name, email: r.Email, notifEmail: r.NotificationEmail.String, lang: langOrDefault(r.Language), maxAccessLevel: r.MaxAccessLevel, notifPrefs: r.NotificationPrefs, teamIDs: r.RoleTeamIds}
 }
 
 func fromGetTeamMembersRow(r db.GetTeamMembersWithEmailsRow) recipient {
-	return recipient{id: r.ID, name: r.Name, email: r.Email, notifEmail: r.NotificationEmail.String, lang: langOrDefault(r.Language), maxAccessLevel: r.MaxAccessLevel, notifPrefs: r.NotificationPrefs, teamIDs: r.TeamIds}
+	return recipient{id: r.ID, name: r.Name, email: r.Email, notifEmail: r.NotificationEmail.String, lang: langOrDefault(r.Language), maxAccessLevel: r.MaxAccessLevel, notifPrefs: r.NotificationPrefs, teamIDs: r.RoleTeamIds}
 }
 
 func fromGetUserRow(r db.User) recipient {
-	return recipient{id: r.ID, name: r.Name, email: r.Email, notifEmail: r.NotificationEmail.String, lang: langOrDefault(r.Language), maxAccessLevel: r.MaxAccessLevel, notifPrefs: r.NotificationPrefs, teamIDs: r.TeamIds}
+	return recipient{id: r.ID, name: r.Name, email: r.Email, notifEmail: r.NotificationEmail.String, lang: langOrDefault(r.Language), maxAccessLevel: r.MaxAccessLevel, notifPrefs: r.NotificationPrefs, teamIDs: r.RoleTeamIds}
 }
 
 // bookingCreator fetches the booking creator as a recipient.
@@ -59,7 +60,7 @@ func bookingCreator(ctx context.Context, q *db.Queries, groupID, createdBy strin
 	return fromGetUserRow(u), true
 }
 
-// teamMembers fetches all users whose team_ids include the given team.
+// teamMembers fetches all users with a role in the given team.
 func teamMembers(ctx context.Context, q *db.Queries, groupID string, teamID pgtype.UUID) []recipient {
 	if !teamID.Valid {
 		return nil

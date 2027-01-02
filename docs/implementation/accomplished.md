@@ -4,6 +4,12 @@ A living log of completed work - what was built, when, and why. Major features a
 
 When finishing a backlog item or spec milestone, log it here and remove it from the backlog / mark it done in the spec.
 
+## 2027-01-02
+
+### Scouts can book for their avdelning
+
+Members of a troop without a role in ScoutID no longer get the leaders' access. Per troop, managers choose whether they can book (migration 00038). They get at most `book`, no team settings, no trusted auto-approval and no team notifications beyond their own bookings. The API now also requires `book` access in the team to create, move or copy a booking to it. Dev persona `scout-flaskpost` tries it out. See "Members without a role" in [access-levels.md](access-levels.md).
+
 ## 2027-01-01
 
 ### Demo mode reaches the API, and logs mask email addresses
