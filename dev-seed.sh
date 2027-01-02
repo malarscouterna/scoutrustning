@@ -97,7 +97,7 @@ $DB_PSQL -c "
   DELETE FROM groups;
 " || echo "Warning: cleanup had errors, continuing..."
 # Clear image files, including legacy ones directly in the image folder.
-$API_EXEC sh -c 'cd "${IMAGE_DIR:-/data/images}" && rm -f -- */articles/*.webp */issues/*.webp *.webp' \
+$API_EXEC sh -c 'cd "${IMAGE_DIR:-/data/images}" && rm -f -- */articles/*.webp */issues/*.webp logos/* *.webp' \
   || echo "Warning: could not clear image files, continuing..."
 echo "Cleared."
 
@@ -117,6 +117,16 @@ $API_EXEC $SERVER_BIN init-group \
 $API_EXEC $SERVER_BIN init-group \
   --org-type district --org-id "111" --group-name "Mälardalens distrikt" \
   --role-key "distriktsstyrelsen" --team-name "Distriktsstyrelsen"
+
+# Compact logo for the main group. Written directly, since the API refuses logo
+# uploads in demo mode. The file is sent as an argument because API_EXEC may not
+# pass stdin on.
+echo "Adding the group logo..."
+LOGO_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
+$API_EXEC sh -c 'd="${IMAGE_DIR:-/data/images}/logos"; mkdir -p "$d" && echo "$1" | base64 -d > "$d/$2.square.webp"' \
+  sh "$(base64 < docs/seed-logo.webp | tr -d '\n')" "$LOGO_ID" \
+  && $DB_PSQL -q -c "UPDATE group_settings SET logo_square_file_id = '$LOGO_ID' WHERE group_id = '$GROUP_ID';" \
+  || echo "Warning: could not add the group logo, continuing..."
 
 # Check that the API is in dev mode (X-Dev-Role-Override must work)
 HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/locations" -H "$HEADER")

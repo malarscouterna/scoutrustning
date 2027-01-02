@@ -42,6 +42,20 @@
 
 </script>
 
+<!-- Phones use the compact logo and wider screens the wide one. Either is used everywhere
+     when it is the only one. -->
+{#snippet groupIdentity()}
+	{#if squareLogoUrl}
+		<img src={squareLogoUrl} alt={data.user?.group_name ?? ''} class="h-10 sm:h-12 max-w-[6rem] object-contain {logoUrl ? 'sm:hidden' : ''}" />
+	{/if}
+	{#if logoUrl}
+		<img src={logoUrl} alt={data.user?.group_name ?? ''} class="h-12 max-w-[14rem] object-contain {squareLogoUrl ? 'hidden sm:block' : ''}" />
+	{/if}
+	{#if !squareLogoUrl && !logoUrl}
+		<span class="text-sm text-neutral-500">{data.user?.group_name}</span>
+	{/if}
+{/snippet}
+
 <div class="max-w-4xl mx-auto p-4">
 	<!-- Group identity (logo) + primary CTAs on one row. The group block uses ml-auto rather than
 	     justify-between on the parent, so on wrap it flows right after the CTAs instead of landing
@@ -58,19 +72,10 @@
 					<button
 						type="button"
 						onclick={() => (groupMenuOpen = !groupMenuOpen)}
-						class="flex items-center gap-1 {logoUrl ? '' : 'text-sm text-neutral-500 hover:text-neutral-900'}"
-						aria-label={logoUrl ? data.user?.group_name : undefined}
+						class="flex items-center gap-1"
+						aria-label={data.user?.group_name}
 					>
-						{#if logoUrl}
-							{#if squareLogoUrl}
-								<img src={squareLogoUrl} alt={data.user?.group_name ?? ''} class="h-12 max-w-[6rem] object-contain sm:hidden" />
-								<img src={logoUrl} alt={data.user?.group_name ?? ''} class="hidden sm:block h-12 max-w-[14rem] object-contain" />
-							{:else}
-								<img src={logoUrl} alt={data.user?.group_name ?? ''} class="h-12 max-w-[14rem] object-contain" />
-							{/if}
-						{:else}
-							{data.user?.group_name}
-						{/if}
+						{@render groupIdentity()}
 						<span class="text-xs text-neutral-500">▾</span>
 					</button>
 					{#if groupMenuOpen}
@@ -94,15 +99,8 @@
 						</ul>
 					{/if}
 				</div>
-			{:else if logoUrl}
-				{#if squareLogoUrl}
-					<img src={squareLogoUrl} alt={data.user?.group_name ?? ''} class="h-12 max-w-[6rem] object-contain sm:hidden" />
-					<img src={logoUrl} alt={data.user?.group_name ?? ''} class="hidden sm:block h-12 max-w-[14rem] object-contain" />
-				{:else}
-					<img src={logoUrl} alt={data.user?.group_name ?? ''} class="h-12 max-w-[14rem] object-contain" />
-				{/if}
 			{:else if data.user?.group_name}
-				<p class="text-sm text-neutral-500">{data.user.group_name}</p>
+				{@render groupIdentity()}
 			{/if}
 		</div>
 	</div>

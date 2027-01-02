@@ -169,9 +169,6 @@
 				/>
 			{/if}
 		</div>
-		{#if canLetMembersBook}
-			<p class="text-xs text-neutral-500">{m.page_profile_who_can_book_help()}</p>
-		{/if}
 	</div>
 
 	<div class="border-t pt-3">

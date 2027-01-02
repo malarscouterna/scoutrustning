@@ -385,7 +385,7 @@ Tryck **Kompakt vy** för att visa en kompakt lista anpassad för papper. Där s
 
 Under **Profil → Kårinställningar → Avdelningar och roller** visas alla avdelningar och roller efter åtkomstnivå. Sök på namn, eller kryssa i **Ingen gemensam kanal används**, för att korta ner listan. Dra en avdelning eller roll till en annan åtkomstnivå för att ändra den. På mobilen håller du först in fingret på raden. **Ångra** visas en stund efteråt. Skulle du sänka din egen behörighet får du en varning först. Klicka på en avdelning eller roll för att öppna den: där byter du namn, ändrar åtkomstnivå, ställer in notiser och ser medlemmarna.
 
-Symbolerna i listan visar den gemensamma kanalen, ett brev för Grupp-e-post och en pratbubbla för Google Chat:
+Symbolerna i listan visar den gemensamma kanalen, ett brev för gemensam e-post och en pratbubbla för Google Chat:
 
 - **Ingen symbol** - kanalen är inte kopplad.
 - **Grå kontur** - kopplad, men används inte för notiser.
@@ -396,7 +396,7 @@ Under **Medlemmar** visas bara de som har loggat in, så som det såg ut vid der
 
 ### Vem kan boka
 
-Under **Profil → Avdelningar och roller** väljer de som har en roll i avdelningen **Vem kan boka**: "Ledare kan boka" eller "Ledare och scouter kan boka". Utrustningsansvariga kan ändra samma val för alla avdelningar under **Profil → Kårinställningar → Avdelningar och roller**. Scouter är medlemmar i avdelningen utan ledarroll. Deras bokningar blir aldrig automatiskt godkända som betrodda. Valet finns för avdelningar med minst bokningsbehörighet.
+Under **Profil → Avdelningar och roller** väljer de som har en roll i avdelningen **Vem kan boka**: "Bara med ledarroll" eller "Hela avdelningen". Utrustningsansvariga kan ändra samma val för alla avdelningar under **Profil → Kårinställningar → Avdelningar och roller**. Scouter är medlemmar i avdelningen utan ledarroll. Deras bokningar blir aldrig automatiskt godkända som betrodda. Valet finns för avdelningar med minst bokningsbehörighet.
 
 ### Hantera kit
 
@@ -575,7 +575,7 @@ När en bokning godkänns, nekas eller avbokas skrivs vem som gjorde det, även 
 
 Under **Profil → Avdelningar och roller** kan alla med en roll i avdelningen ställa in hur notiser fungerar för avdelningen. Utrustningsansvariga gör samma sak för alla avdelningar och roller under **Profil → Kårinställningar → Avdelningar och roller**.
 
-- **Gemensam kanal** - koppla en gemensam e-postadress (Grupp-e-post) och/eller ett Google Chat-rum. Dit går ett samlat utskick per händelse. **Använd för notiser** slår på eller av kanalen. Den slås på av sig själv när den kopplas första gången.
+- **Gemensam kanal** - koppla en gemensam e-postadress och/eller ett Google Chat-rum. Dit går ett samlat utskick per händelse. **Använd för notiser** slår på eller av kanalen. Den slås på av sig själv när den kopplas första gången.
 - **Notiser per händelse** - tryck på **Anpassa** för att välja per händelse om gemensam kanal ska användas och om personlig e-post ska skickas. **Återställ till standard** tar bort valen per händelse men behåller kanalerna.
 
 ### Kårinställningar för notiser

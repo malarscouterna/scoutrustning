@@ -41,7 +41,7 @@
 		for (const teamNames of Object.values(persona.roleless_teams ?? {}) as string[][]) {
 			names.push(...teamNames.map((name) => `${name} (scout)`));
 		}
-		return names.join(', ') || 'Inga team';
+		return names.join(', ') || 'Inga avdelningar eller roller';
 	}
 </script>
 

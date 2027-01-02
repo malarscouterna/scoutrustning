@@ -121,7 +121,6 @@
 						onchoose={(value) => saveMembersCanBook(teamId, value)}
 					/>
 				{/key}
-				<p class="text-xs text-neutral-500 mt-1">{m.page_profile_who_can_book_help()}</p>
 				{#if bookingError}
 					<p class="text-sm text-red-600 mt-1" role="alert">{bookingError}</p>
 				{/if}
