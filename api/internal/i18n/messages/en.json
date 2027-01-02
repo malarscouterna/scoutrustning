@@ -1114,6 +1114,7 @@
   "image_upload_empty_hint": "Images are shared per product and location, so every copy uses the same images. Upload a new image or pick a shared one.",
   "image_upload_btn_upload": "Upload",
   "image_upload_btn_browse": "Browse",
+  "page_settings_group_general": "General",
   "page_settings_admin_contact_heading": "System administrator",
   "page_settings_admin_contact_desc": "For problems with the service itself - not equipment or bookings.",
   "page_join_system_contact_text": "Questions about the service? Contact the system administrator:",

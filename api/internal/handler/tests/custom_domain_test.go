@@ -125,7 +125,7 @@ func TestNotificationDispatch_CustomBaseURL(t *testing.T) {
 		n := &notifications.CapturingNotifier{}
 		notifications.SendIssueCreated(context.Background(), d.q, n, &notifications.NoopNotifier{}, issue, canonical)
 		if !containsBody(n.Messages(), custom+"/issues/"+uuid.UUID(issue.ID.Bytes).String()) ||
-			!containsBody(n.Messages(), custom+"/settings") {
+			!containsBody(n.Messages(), custom+"/settings/profile") {
 			t.Error("expected issue email to use the custom domain for issue and settings links")
 		}
 	})

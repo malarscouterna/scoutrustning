@@ -144,7 +144,8 @@ else
   check "Issues new" "$WEB/issues/new" "$LEADER_COOKIE"
   check "Guide"      "$WEB/guide"     "$LEADER_COOKIE"
   check "GDPR"       "$WEB/gdpr"      "$LEADER_COOKIE"
-  check "Settings"   "$WEB/settings"  "$LEADER_COOKIE"
+  check "Settings profile" "$WEB/settings/profile" "$LEADER_COOKIE"
+  check "Settings team"    "$WEB/settings/team"    "$LEADER_COOKIE"
   check "Welcome"    "$WEB/welcome"   "$LEADER_COOKIE"
   check "Join"       "$WEB/join"      "$LEADER_COOKIE"
 
@@ -153,7 +154,13 @@ else
   check "Browse (mgr)"     "$WEB/browse"        "$MANAGER_COOKIE"
   check "Issues (mgr)"     "$WEB/issues"        "$MANAGER_COOKIE"
   check "Issues new (mgr)" "$WEB/issues/new"    "$MANAGER_COOKIE"
-  check "Settings (mgr)"   "$WEB/settings"      "$MANAGER_COOKIE"
+  check "Settings profile (mgr)"       "$WEB/settings/profile"             "$MANAGER_COOKIE"
+  check "Settings team (mgr)"          "$WEB/settings/team"                "$MANAGER_COOKIE"
+  check "Settings group (mgr)"         "$WEB/settings/group"               "$MANAGER_COOKIE"
+  check "Settings group teams"         "$WEB/settings/group/teams"         "$MANAGER_COOKIE"
+  check "Settings group equipment"     "$WEB/settings/group/equipment"     "$MANAGER_COOKIE"
+  check "Settings group notifications" "$WEB/settings/group/notifications" "$MANAGER_COOKIE"
+  check "Settings kit (mgr)"           "$WEB/settings/kit"                 "$MANAGER_COOKIE"
   check "New article"      "$WEB/articles/new"   "$MANAGER_COOKIE"
 
   # --- Dynamic pages ---
@@ -183,12 +190,19 @@ else
     check "Article edit (leader->redirect)"  "$WEB/articles/$ARTICLE_ID/edit"  "$LEADER_COOKIE"  "302"
   fi
 
+  # /settings is linked from emails, so it redirects to the profile page.
+  check "Settings (redirect)"  "$WEB/settings"  "$LEADER_COOKIE"  "307"
+  for page in group group/teams group/equipment group/notifications; do
+    check "Settings $page (leader->redirect)" "$WEB/settings/$page" "$LEADER_COOKIE" "302"
+  done
+
   # --- View-only persona ---
   echo "Testing view-only persona..."
   VIEW_COOKIE="Cookie: dev-persona=view-only"
   check "Browse (view-only)"   "$WEB/browse"    "$VIEW_COOKIE"
   check "Issues (view-only)"   "$WEB/issues"    "$VIEW_COOKIE"
-  check "Settings (view-only)" "$WEB/settings"  "$VIEW_COOKIE"
+  check "Settings (view-only)" "$WEB/settings/profile"  "$VIEW_COOKIE"
+  check "Settings kit (view-only->redirect)" "$WEB/settings/kit" "$VIEW_COOKIE" "302"
 
   # --- Invalid persona cookie should not crash ---
   echo "Testing invalid persona..."

@@ -122,7 +122,6 @@ The browse page still loads every non-archived article for the group (including 
 
 Deferred while tightening the settings page and the contact/broken-link queries. None is urgent at the documented per-group bounds.
 
-- **Settings tabs are not lazy components.** `/settings` renders all three tabs from one large `+page.svelte` with `{#if tab === ...}`; only the data loads in parallel. Extracting each tab (and lazy-loading the manager-only tab) would ship and hydrate less code.
 - **Per-request user upsert.** `UpsertUserMiddleware` runs `UpsertUser` on every authenticated API request to refresh claims-derived fields. Most requests only need to read the user; consider writing only when the claims/name/picture/teams actually changed, or caching per token.
 - **CSV import preview runs two queries per row.** `ImportPreview` calls `FindArticleImportMatch` and `CountMatchedArticles` for every duplicate row. Batch by `(common_name, location)` or fold the count into the match query for large files.
 - **Image list correlated counts lack a `file_id` index.** `ListProductImagesByUploader` computes `own_group_count`/`other_group_count` with correlated subqueries on `product_images.file_id`, but there is no index on `file_id`. Add one if the uploads list grows.
@@ -218,10 +217,6 @@ It should be possible to create additional fields about each object. The user ch
 ## Bokningar booking flow - remove the Skicka button from the cart
 
 The `notes` field was renamed to `title` and the booking comment thread (including posting comments while the booking is in `draft`) has shipped, so the naming and comments parts of this item are done. Remaining: remove the Skicka (submit) button from the floating cart, so users always review the booking on the dedicated booking page before submitting - which is also where they can write their comment.
-
-## Group settings on tab bar
-
-The group settings page has too many fields to fit comfortably. Consider a compact layout where the most important fields are always visible on the tab bar area, with a "Fler inställningar" expander for the rest. Needs design thinking about which fields are most-used (locations, categories) vs rarely changed (SMTP key, webhook URL, image upload role). Possibly a two-column layout on wider screens with sections collapsed by default on mobile.
 
 ## Quantity-tracked items - issue reporting during pickup
 

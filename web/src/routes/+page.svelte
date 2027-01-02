@@ -108,7 +108,7 @@
 	</div>
 	<div class="flex flex-wrap gap-2 mb-6">
 		<scout-button type="link" href="/browse" variant="outlined">{m.page_home_btn_browse()}</scout-button>
-		<scout-button type="link" href="/settings" variant="outlined">{m.page_home_btn_settings()}</scout-button>
+		<scout-button type="link" href="/settings/profile" variant="outlined">{m.page_home_btn_settings()}</scout-button>
 		<scout-button type="link" href="/guide" variant="outlined">{m.page_home_btn_guide()}</scout-button>
 		<scout-button type="link" href="/welcome" variant="outlined">{m.page_home_btn_about()}</scout-button>
 	</div>

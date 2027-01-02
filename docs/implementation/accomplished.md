@@ -6,6 +6,10 @@ When finishing a backlog item or spec milestone, log it here and remove it from 
 
 ## 2027-01-02
 
+### Settings split into pages
+
+The four tabs on `/settings` were local state in one 3000-line page. They are now routes with their own server loads and access checks, and Kårinställningar is split into Allmänt, Avdelningar och roller, Utrustning and Notiser. The selected team is in the URL (`?team=<id>`). `/settings` redirects to `/settings/profile`, so links in old emails keep working. The Utrustning pill shows a dot while there are unacknowledged broken links.
+
 ### Scouts can book for their avdelning
 
 Members of a troop without a role in ScoutID no longer get the leaders' access. Per troop, managers choose whether they can book (migration 00038). They get at most `book`, no team settings, no trusted auto-approval and no team notifications beyond their own bookings. The API now also requires `book` access in the team to create, move or copy a booking to it. Dev persona `scout-flaskpost` tries it out. See "Members without a role" in [access-levels.md](access-levels.md).

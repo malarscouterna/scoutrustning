@@ -23,7 +23,7 @@ Two separate problems with the current CSV tools:
 
 Server-side, manager-only endpoint `GET /articles/export.csv` (or an equivalent
 route under the article handler), with a button next to Import in the
-`/settings` "group" tab. This is separate from the browse export, which stays
+`/settings/group/equipment` page. This is separate from the browse export, which stays
 as the day-to-day inventory/status report.
 
 Format rules:

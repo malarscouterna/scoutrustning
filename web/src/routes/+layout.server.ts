@@ -59,7 +59,10 @@ function setLangCookie(cookies: import('@sveltejs/kit').Cookies, lang: string) {
 	cookies.set('paraglide_lang', lang, { path: '/', httpOnly: false, secure: false, sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 });
 }
 
-export const load: LayoutServerLoad = async ({ cookies, locals, url, fetch: skFetch }) => {
+export const load: LayoutServerLoad = async ({ cookies, locals, url, fetch: skFetch, depends }) => {
+	// Reloaded by pages that change what the user object shows, e.g. a team name.
+	depends('app:user');
+
 	if (PERSONAS_ENABLED) {
 		const personaCookie = cookies.get(PERSONA_COOKIE);
 		const personas = loadPersonas();

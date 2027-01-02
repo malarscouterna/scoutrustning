@@ -47,7 +47,7 @@ Article fields:
 - Whether it's individually tracked or quantity-tracked
 - Approval level (none/low/high) - controls whether booking requires manager approval
 
-**Article links**: reusable resources (user guides, repair manuals, videos) are stored per product type, not per physical copy - the same scope as description and instructions (commercial name, falling back to common name). Links carry a free-text label, an http(s) URL and `public` or `trusted` visibility; trusted links are filtered server-side by access level. A hardened background checker runs daily (10 minutes in dev, plus "Check now") and the manager-only Kårinställningar section surfaces failures, including acknowledged ones with an undo. Each broken-link row carries the representative article id (the oldest matching article, `null` once all copies are gone) so the UI deep-links to the article editor. See [article-links.md](article-links.md).
+**Article links**: reusable resources (user guides, repair manuals, videos) are stored per product type, not per physical copy - the same scope as description and instructions (commercial name, falling back to common name). Links carry a free-text label, an http(s) URL and `public` or `trusted` visibility; trusted links are filtered server-side by access level. A hardened background checker runs daily (10 minutes in dev, plus "Check now") and the manager-only Kårinställningar → Utrustning page surfaces failures, including acknowledged ones with an undo. Each broken-link row carries the representative article id (the oldest matching article, `null` once all copies are gone) so the UI deep-links to the article editor. See [article-links.md](article-links.md).
 
 ### Locations
 
@@ -935,6 +935,7 @@ See [inventory-management.md](docs/implementation/inventory-management.md) for f
 - Article detail page: quantity tracked status summary, aggregated purchase info, collapsed group events, comment input ✅
 - Settings as "Gruppinställningar" tab on profile page (`/profile`): locations, categories, CSV import, group settings ✅
   - **UPDATE**: route renamed `/profile` → `/settings` (same page, same three tabs) - "profile" undersold what's actually a settings page for managers.
+  - **UPDATE (2027-01)**: the tabs are now real routes. `/settings` redirects to `/settings/profile`; `/settings/team` (own teams, selected with `?team=<id>`), `/settings/kit` (package managers) and, for managers, `/settings/group` (general), `/settings/group/teams`, `/settings/group/equipment` (locations, categories, CSV import/export, broken links) and `/settings/group/notifications`. Each page loads only its own data and checks access on the server.
 - `group_settings` table with explicit columns: notification_email_from, smtp_key_encrypted (AES-256-GCM, key in `.env`), gchat_webhook_url, default_approval_level ✅
 - Location/category deletion blocked if articles reference them (409 with count) ✅
 - CSV import reads `instructions` and `manager_notes` columns ✅

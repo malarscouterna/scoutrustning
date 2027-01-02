@@ -1114,6 +1114,7 @@
   "image_upload_empty_hint": "Bilderna delas per produkt och plats, så alla kopior använder samma bilder. Ladda upp en ny bild eller välj en delad bild.",
   "image_upload_btn_upload": "Ladda upp",
   "image_upload_btn_browse": "Bläddra",
+  "page_settings_group_general": "Allmänt",
   "page_settings_admin_contact_heading": "Systemadministratör",
   "page_settings_admin_contact_desc": "För problem med själva tjänsten - inte utrustning eller bokningar.",
   "page_join_system_contact_text": "Frågor om tjänsten? Kontakta systemadministratören:",

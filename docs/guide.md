@@ -59,7 +59,7 @@ Startsidan visar en översikt av dina bokningar och ärenden. Härifrån kan du:
 
 - Klicka **Boka utrustning** för att starta en ny bokning.
 - Klicka **Visa utrustning** för att bläddra bland allt som finns.
-- Klicka **Inställningar** för att hantera din profil och, om du är utrustningsansvarig, kårinställningar.
+- Klicka **Inställningar** för att hantera din profil och, om du är utrustningsansvarig, kårinställningar. Inställningarna är uppdelade i sidorna **Profil**, **Avdelningar och roller**, **Kårinställningar** och **Kit** - du ser de sidor du har tillgång till. Kårinställningar har i sin tur undersidorna **Allmänt**, **Avdelningar och roller**, **Utrustning** och **Notiser**.
 - Klicka **Användarguide** för att öppna den här guiden.
 
 Dina aktiva bokningar visas direkt på startsidan, sorterade efter status. Utkast (ej skickade bokningar) visas överst - klicka på ett utkast för att aktivera det och fortsätta lägga till utrustning.
@@ -117,7 +117,7 @@ På din **profilsida** under "Mina bilder" ser du alla bilder du laddat upp. Dä
 
 #### Automatisk arkivering av utkast och nekade bokningar
 
-Ett utkast som inte skickas in arkiveras automatiskt efter ett antal dagar som kåren har ställt in (standard 3 dagar). Det gäller både tomma utkast och utkast med utrustning. Så länge utkastet finns kvar är utrustningen reserverad åt dig. Slår du ihop en annan bokning med utkastet börjar dagarna räknas om från sammanslagningen. Likaså när en inskickad, godkänd eller nekad bokning öppnas som utkast igen: dagarna räknas från återöppningen, och du får en ny varning inför den nya tidsgränsen. En nekad bokning som väntar på att skickas in igen har sin egen tidsgräns (standard 7 dagar). Utrustningsansvariga ändrar dagarna under **Kårinställningar → Automatisk arkivering**; sätter man 0 stängs automatisk arkivering av för det steget.
+Ett utkast som inte skickas in arkiveras automatiskt efter ett antal dagar som kåren har ställt in (standard 3 dagar). Det gäller både tomma utkast och utkast med utrustning. Så länge utkastet finns kvar är utrustningen reserverad åt dig. Slår du ihop en annan bokning med utkastet börjar dagarna räknas om från sammanslagningen. Likaså när en inskickad, godkänd eller nekad bokning öppnas som utkast igen: dagarna räknas från återöppningen, och du får en ny varning inför den nya tidsgränsen. En nekad bokning som väntar på att skickas in igen har sin egen tidsgräns (standard 7 dagar). Utrustningsansvariga ändrar dagarna under **Kårinställningar → Allmänt → Automatisk arkivering**; sätter man 0 stängs automatisk arkivering av för det steget.
 
 På bokningssidan, och när du bygger bokningen, visas en nedräkning: "Arkiveras om 2d 4h" när det är mer än ett dygn kvar, annars "Arkiveras om 5h 30m". När det är mindre än ett dygn kvar blir rutan röd. Skickar du in bokningen hålls den aktiv - du kan fortfarande ändra den efteråt. Om tiden går ut avbokas bokningen automatiskt, eventuell utrustning släpps och det syns i kommentarstråden.
 
@@ -379,7 +379,7 @@ Tryck **Kompakt vy** för att visa en kompakt lista anpassad för papper. Där s
 
 ### Vem kan boka
 
-Under **Profil → Kårinställningar** väljer du en avdelning och ställer in **Vem kan boka**: "Ledare kan boka" eller "Ledare och scouter kan boka". Scouter är medlemmar i avdelningen utan roll. Valet finns för avdelningar med minst bokningsbehörighet.
+Under **Profil → Kårinställningar → Avdelningar och roller** väljer du en avdelning och ställer in **Vem kan boka**: "Ledare kan boka" eller "Ledare och scouter kan boka". Scouter är medlemmar i avdelningen utan roll. Valet finns för avdelningar med minst bokningsbehörighet.
 
 ### Hantera kit
 
@@ -398,7 +398,7 @@ Under **Profil → Kit** skapar och underhåller du kiten som ledare kan fylla e
 - **Lägg till från en artikel** - på en artikels sida finns **Lägg till i kit**. Välj ett eller flera kit (sök på namn eller tagg) och antal, och spara. Raden gäller utrustningstypen på artikelns plats, inte bara just den artikeln. Kit som redan har raden visas med sitt antal och kan inte väljas igen. Varje kit sparas för sig: om något misslyckas ser du vilket och kan försöka igen bara för det. Knappen finns inte för arkiverade artiklar. I samma dialog kan du skapa ett **Nytt kit** som börjar med utrustningstypen.
 - **Ändra från en artikel** - klicka på ett kit under **Ingår i kit** för att ändra antalet av utrustningstypen eller ta bort den från kitet.
 
-Utrustningsansvariga väljer vilken åtkomstnivå som får hantera kit under **Profil → Kårinställningar → Behörigheter → Hantera kit**.
+Utrustningsansvariga väljer vilken åtkomstnivå som får hantera kit under **Profil → Kårinställningar → Allmänt → Behörigheter → Hantera kit**.
 
 ### Artikelstatus
 
@@ -426,7 +426,7 @@ Som utrustningsansvarig kan du hantera bilder för alla artikelgrupper:
 - **Ordna om**: använd pilknapparna under varje bild för att ändra ordning.
 - **Ta bort**: tar bort bilden från artikelgruppen. Filen raderas bara om ingen annan artikel refererar till den.
 
-Vem som får ladda upp bilder styrs av inställningen "Vem kan ladda upp bilder?" under Kårinställningar.
+Vem som får ladda upp bilder styrs av inställningen "Vem kan ladda upp bilder?" under Kårinställningar → Allmänt.
 
 Har artikeln inga bilder ännu visas en påminnelse om att bilder delas per produkt och plats - alla kopior av samma produkt på samma plats använder samma bilder. Ladda upp en ny bild eller välj en delad bild.
 
@@ -434,7 +434,7 @@ Har artikeln inga bilder ännu visas en påminnelse om att bilder delas per prod
 
 *(Kräver utrustningsansvarig)*
 
-Artiklar kan ha länkar till användarguider, reparationsmanualer och liknande. Systemet kontrollerar länkarna automatiskt varje dag och samlar trasiga länkar under **Kårinställningar → Trasiga länkar**.
+Artiklar kan ha länkar till användarguider, reparationsmanualer och liknande. Systemet kontrollerar länkarna automatiskt varje dag och samlar trasiga länkar under **Kårinställningar → Utrustning → Trasiga länkar**. Finns det trasiga länkar att åtgärda visas en röd prick vid **Utrustning**.
 
 - Varje trasig länk visas som ett kort med artikel, länk och felorsak.
 - Tryck på artikelnamnet för att öppna artikelns redigeringssida. Saknas artikeln går länken till en sökning på produktnamnet i stället.
@@ -447,7 +447,7 @@ Korten anpassar sig efter skärmbredden, så listan går att läsa och trycka p�
 
 *(Kräver utrustningsansvarig)*
 
-Under **Kårinställningar → Exportera och importera artiklar (CSV)** kan du ta ut hela inventariet som en fil, redigera den och importera tillbaka den.
+Under **Kårinställningar → Utrustning → Exportera och importera artiklar (CSV)** kan du ta ut hela inventariet som en fil, redigera den och importera tillbaka den.
 
 #### Exportera CSV
 
@@ -566,7 +566,7 @@ Under **Profil → Avdelningar och roller** kan alla med en roll i avdelningen s
 
 *(Kräver utrustningsansvarig)*
 
-Under **Profil → Kårinställningar → Standardinställningar för notiser** sätter du standardvärden för alla avdelningar i kåren. Avdelningar och enskilda användare kan alltid välja att avvika från standarden.
+Under **Profil → Kårinställningar → Notiser → Standardinställningar för notiser** sätter du standardvärden för alla avdelningar i kåren. Avdelningar och enskilda användare kan alltid välja att avvika från standarden.
 
 Knappen **Återställ alla användares notiser till standard** skriver över alla personliga och avdelningsvisa val med kårens nuvarande standardvärden - använd med försiktighet.
 
@@ -574,7 +574,7 @@ Knappen **Återställ alla användares notiser till standard** skriver över all
 
 *(Kräver utrustningsansvarig)*
 
-Under **Profil → Kårinställningar → Aviseringar** väljer du om kåren ska använda egna SMTP-inställningar eller systemets standardavsändare. Överst i avsnittet ser du vilken avsändare som används just nu.
+Under **Profil → Kårinställningar → Notiser → Aviseringar** väljer du om kåren ska använda egna SMTP-inställningar eller systemets standardavsändare. Överst i avsnittet ser du vilken avsändare som används just nu.
 
 - **Utan eget SMTP**: systemets avsändaradress och avsändarnamn visas som information. Om ingen systemstandard är konfigurerad visas en varning.
 - **Med eget SMTP**: markera kryssrutan för att visa formuläret. Fyll i avsändaradress och avsändarnamn, SMTP-server, port, TLS-läge samt användarnamn och lösenord om leverantören kräver det (t.ex. SendGrid, Gmail med applösenord, Mailgun). Lösenordet lagras krypterat. En relay som autentiserar via IP behöver inget användarnamn eller lösenord - lämna båda tomma.
@@ -585,13 +585,13 @@ Det finns ingen separat spara-knapp. **Skicka testnotis** skickar ett testmeddel
 
 *(Visas för utrustningsansvarig; hanteras av plattformsadministratören)*
 
-Om kåren har en egen domän som pekar mot samma installation kan notisernas länkar använda den i stället för systemets standardadress. Under **Profil → Kårinställningar → Egen domän** ser du vilken adress som används och om den är verifierad. Det går inte att ändra adressen där - kontakta plattformsadministratören. Tills domänen är verifierad, eller om kontrollen misslyckas, används standardadressen.
+Om kåren har en egen domän som pekar mot samma installation kan notisernas länkar använda den i stället för systemets standardadress. Under **Profil → Kårinställningar → Allmänt → Egen domän** ser du vilken adress som används och om den är verifierad. Det går inte att ändra adressen där - kontakta plattformsadministratören. Tills domänen är verifierad, eller om kontrollen misslyckas, används standardadressen.
 
 ### Google Chat
 
 *(Kräver utrustningsansvarig och Google Workspace)*
 
-Under **Profil → Kårinställningar → Google Chat** kan du koppla ett tjänstkonto som gör att systemet kan skicka notiser direkt till Google Chat-rum. Se installationsguiden för steg-för-steg-instruktioner för hur du skapar och konfigurerar tjänstkontot.
+Under **Profil → Kårinställningar → Notiser → Google Chat** kan du koppla ett tjänstkonto som gör att systemet kan skicka notiser direkt till Google Chat-rum. Se installationsguiden för steg-för-steg-instruktioner för hur du skapar och konfigurerar tjänstkontot.
 
 När Google Chat är anslutet kan du under **Avdelningskopplingar** länka varje avdelning till ett specifikt Google Chat-rum. Systemet skickar då ett samlat kort till rummet vid varje händelse (som en avdelningsmedlem får notis om), med länk till bokningen eller ärendet.
 
